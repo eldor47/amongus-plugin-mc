@@ -1,0 +1,289 @@
+package com.eldor.speedrunimpostor.commands;
+
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.game.BarterManager;
+import com.eldor.speedrunimpostor.game.GameManager;
+import com.eldor.speedrunimpostor.game.PlayerData;
+import com.eldor.speedrunimpostor.game.Role;
+import com.eldor.speedrunimpostor.game.SabotageManager.SabotageType;
+import com.eldor.speedrunimpostor.util.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** /impostor - match administration. */
+public final class AdminCommand implements CommandExecutor, TabCompleter {
+
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "reveal", "skip", "sabotage", "seed", "trades", "reload", "set", "unset");
+    private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
+
+    private final SpeedrunImpostorPlugin plugin;
+
+    public AdminCommand(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        GameManager game = plugin.game();
+        String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "start" -> game.start(sender, args.length > 1 && args[1].equalsIgnoreCase("force"));
+            case "stop" -> {
+                if (!game.isActive()) {
+                    sender.sendMessage(Text.prefixed("<gray>There is no match to stop."));
+                } else {
+                    game.stop("The match was stopped by an admin.");
+                }
+            }
+            case "reset" -> game.reset(sender);
+            case "status" -> status(sender);
+            case "assign" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " assign <player> <impostor|crewmate>"));
+                    return true;
+                }
+                Player target = Bukkit.getPlayerExact(args[1]);
+                Role role = Role.parse(args[2]);
+                if (target == null) {
+                    sender.sendMessage(Text.prefixed("<red>That player is not online."));
+                } else if (role == null) {
+                    sender.sendMessage(Text.prefixed("<red>Role must be impostor or crewmate."));
+                } else {
+                    game.assign(sender, target, role);
+                }
+            }
+            case "reveal" -> reveal(sender);
+            case "skip" -> sender.sendMessage(Text.prefixed(plugin.meetings().skipPhase()
+                    ? "<green>Skipping to the next meeting phase." : "<gray>There is no meeting in progress."));
+            case "sabotage" -> {
+                SabotageType type = args.length > 1 ? SabotageType.parse(args[1]) : null;
+                if (type == null) {
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " sabotage <" + String.join("|", SabotageType.commands()) + ">"));
+                } else {
+                    plugin.sabotage().test(sender, type);
+                }
+            }
+            case "seed" -> seed(sender, args, label);
+            case "trades" -> trades(sender, args, label);
+            case "reload" -> {
+                if (game.isActive()) {
+                    sender.sendMessage(Text.prefixed("<red>Stop the match before reloading the config."));
+                } else {
+                    plugin.reload();
+                    sender.sendMessage(Text.prefixed("<green>Configuration reloaded."));
+                }
+            }
+            case "set", "unset" -> location(sender, sub.equals("set"), args, label);
+            default -> help(sender, label);
+        }
+        return true;
+    }
+
+    private void status(CommandSender sender) {
+        GameManager game = plugin.game();
+        if (!game.isActive()) {
+            sender.sendMessage(Text.prefixed("<gray>No match in progress. Last result: <white><result>", "result", game.lastResult()));
+            return;
+        }
+        int dead = (int) game.participants().stream().filter(pd -> !pd.alive).count();
+        int[] meter = plugin.tasks().meter();
+        sender.sendMessage(Text.prefixed("<yellow>State: <white><state></white>  Time left: <white><time></white>  Alive: <white><alive></white>  Eliminated: <white><dead></white>",
+                "state", game.state().name(), "time", Text.time(game.remaining()),
+                "alive", String.valueOf(game.participants().size() - dead), "dead", String.valueOf(dead)));
+        sender.sendMessage(Text.mm("<gray>Crew tasks: <white><done>/<total></white>  Meetings left: <white><meetings></white>  Sabotages used: <white><sab></white><test>",
+                "done", String.valueOf(meter[0]), "total", String.valueOf(meter[1]),
+                "meetings", String.valueOf(plugin.settings().meetingsPerPlayer > 0
+                        ? game.living().stream().mapToInt(pd -> pd.meetingsLeft).sum() : game.emergencyLeft()),
+                "sab", String.valueOf(plugin.sabotage().count()), "test", game.testMode() ? "  (test mode)" : ""));
+        sender.sendMessage(Text.mm("<dark_gray>Roles are hidden here. /impostor reveal shows them to you privately."));
+    }
+
+    private void trades(CommandSender sender, String[] args, String label) {
+        BarterManager barter = plugin.barter();
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        int rolls = 0;
+        if (action.equals("reset")) {
+            barter.restoreDefaults();
+            sender.sendMessage(Text.prefixed("<green>Piglin trades are back to the table that ships with the plugin (Java 1.16.1 odds)."));
+        } else if (!action.isEmpty()) {
+            try {
+                rolls = Math.clamp(Integer.parseInt(action), 1, 1_000_000);
+            } catch (NumberFormatException e) {
+                sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " trades [number of trades to try out|reset]"));
+                return;
+            }
+        }
+        if (!barter.active()) {
+            sender.sendMessage(Text.prefixed("<gray>Piglins use the game's own trades: <white>piglin-trades.enabled</white> is off or the table is empty."));
+            return;
+        }
+        sender.sendMessage(Text.prefixed("<yellow>Piglin trades <gray>(<when>; pearl guarantee: <guarantee>)",
+                "when", barter.matchOnly() ? "during a match" : "always",
+                "guarantee", barter.pearlGuarantee() > 0 ? "every " + barter.pearlGuarantee() + " trades at most" : "off"));
+        for (BarterManager.Line line : barter.lines(rolls)) {
+            String tried = rolls == 0 ? "" : String.format(Locale.ROOT, "  (%d of %d tried, %.2f%%)", line.hits(), rolls, 100.0 * line.hits() / rolls);
+            sender.sendMessage(Text.mm("<white><chance>%</white> <gray><item><dark_gray><tried>",
+                    "chance", String.format(Locale.ROOT, "%5.2f", line.chance()), "item", line.label(), "tried", tried));
+        }
+    }
+
+    private void seed(CommandSender sender, String[] args, String label) {
+        List<String> seeds = new ArrayList<>(plugin.settings().seeds);
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "info";
+        String value = args.length > 2 ? String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).trim() : "";
+        switch (action) {
+            case "info", "list" -> {
+                if (!plugin.settings().freshWorld) {
+                    sender.sendMessage(Text.prefixed("<gray>Matches are played in the server's own world "
+                            + "(<white>world.fresh-each-match: false</white>), so seeds are not used."));
+                }
+                String current = plugin.worlds().currentSeed();
+                sender.sendMessage(Text.prefixed("<yellow>Current match world: <white><current></white>  Next match: <white><next></white>",
+                        "current", current.isEmpty() ? "none" : current, "next", plugin.worlds().upcomingSeed()));
+                if (seeds.isEmpty()) {
+                    sender.sendMessage(Text.mm("<gray>The seed list is empty, so every match gets a random seed. Add one with <white>/<label> seed add <seed>",
+                            "label", label));
+                } else {
+                    sender.sendMessage(Text.mm("<gray>Seed list (<order>):", "order", plugin.settings().seedsRandomOrder ? "picked at random" : "played in order"));
+                    for (int i = 0; i < seeds.size(); i++) {
+                        boolean next = !plugin.settings().seedsRandomOrder && plugin.worlds().nextPosition() == i + 1;
+                        sender.sendMessage(Text.mm("<gray> <n>. <white><seed></white><mark>", "n", String.valueOf(i + 1), "seed", seeds.get(i),
+                                "mark", next ? "  <- next" : ""));
+                    }
+                }
+            }
+            case "add" -> {
+                if (value.isEmpty()) {
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " seed add <seed>"));
+                } else if (seeds.contains(value)) {
+                    sender.sendMessage(Text.prefixed("<gray>That seed is already in the list."));
+                } else {
+                    seeds.add(value);
+                    plugin.settings().saveSeeds(seeds);
+                    sender.sendMessage(Text.prefixed("<green>Added seed <white><seed></white>. The list now has <n>.", "seed", value, "n", String.valueOf(seeds.size())));
+                }
+            }
+            case "remove" -> {
+                String target = value;
+                try {
+                    int position = Integer.parseInt(value.startsWith("#") ? value.substring(1) : "x");
+                    if (position >= 1 && position <= seeds.size()) {
+                        target = seeds.get(position - 1);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // not a position, so it is the seed itself
+                }
+                if (seeds.remove(target)) {
+                    plugin.settings().saveSeeds(seeds);
+                    sender.sendMessage(Text.prefixed("<green>Removed seed <white><seed></white>.", "seed", target));
+                } else {
+                    sender.sendMessage(Text.prefixed("<red>That seed is not in the list. Use the seed itself or its position, like <white>#2</white>."));
+                }
+            }
+            case "next" -> {
+                if (value.isEmpty()) {
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " seed next <seed>"));
+                } else {
+                    plugin.worlds().forceNext(value);
+                    sender.sendMessage(Text.prefixed("<green>The next match will use seed <white><seed></white>, then the list carries on.", "seed", value));
+                }
+            }
+            default -> sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " seed [list | add <seed> | remove <seed|#n> | next <seed>]"));
+        }
+    }
+
+    /** Deliberately separate from status, so an admin never leaks roles by accident. */
+    private void reveal(CommandSender sender) {
+        GameManager game = plugin.game();
+        if (!game.isActive()) {
+            sender.sendMessage(Text.prefixed("<gray>There is no match in progress."));
+            return;
+        }
+        if (sender instanceof Player player && game.isLiving(player.getUniqueId())) {
+            sender.sendMessage(Text.prefixed("<red>You are playing in this match, so the roles stay hidden from you."));
+            return;
+        }
+        sender.sendMessage(Text.prefixed("<yellow>Roles (only you can see this):"));
+        for (PlayerData pd : game.participants()) {
+            sender.sendMessage(Text.mm("<gray> - <white><name></white>: " + (pd.isImpostor() ? "<red>" : "<aqua>") + "<role> <dark_gray><state>",
+                    "name", pd.name, "role", pd.role.display(), "state", pd.alive ? (pd.online() ? "" : "(offline)") : "(eliminated)"));
+        }
+    }
+
+    private void location(CommandSender sender, boolean set, String[] args, String label) {
+        if (args.length < 2 || !LOCATIONS.contains(args[1].toLowerCase(Locale.ROOT))) {
+            sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " " + (set ? "set" : "unset") + " <room|button|fallback>"));
+            return;
+        }
+        if (plugin.game().isActive()) {
+            sender.sendMessage(Text.prefixed("<red>Stop the match before changing locations."));
+            return;
+        }
+        String key = args[1].toLowerCase(Locale.ROOT);
+        if (!set) {
+            plugin.settings().saveLocation(key, null);
+            sender.sendMessage(Text.prefixed("<green>Cleared the <key> location; the default will be used.", "key", key));
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Text.prefixed("<red>Stand at the spot in-game and run this as a player."));
+            return;
+        }
+        plugin.settings().saveLocation(key, player.getLocation());
+        sender.sendMessage(Text.prefixed("<green>Saved your position as the <key> location.", "key", key));
+    }
+
+    private void help(CommandSender sender, String label) {
+        sender.sendMessage(Text.mm("<red><bold>Speedrun Impostor</bold> <gray>- admin commands"));
+        String[][] lines = {
+                {"start [force]", "start a match with everyone in survival (force ignores the minimum)"},
+                {"stop", "end the current match with no winner"},
+                {"reset", "stop any match, return everyone to the lobby in survival and delete the match world"},
+                {"status", "match state without revealing roles"},
+                {"assign <player> <role>", "pick the impostor for the next match, or change a role mid-match"},
+                {"reveal", "privately list every role (not available to living players)"},
+                {"skip", "skip the current meeting phase"},
+                {"sabotage <name>", "test a sabotage right now, ignoring unlock times and cooldowns"},
+                {"seed [list|add|remove|next]", "the world seeds matches are played on"},
+                {"trades [number|reset]", "what piglins give and how often; a number tries that many trades out"},
+                {"set|unset <room|button|fallback>", "meeting room, emergency button and safe fallback locations"},
+                {"reload", "reload config.yml"},
+        };
+        for (String[] line : lines) {
+            sender.sendMessage(Text.mm("<yellow>/<label> <usage> <dark_gray>- <gray><text>", "label", label, "usage", line[0], "text", line[1]));
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> options = new ArrayList<>();
+        if (args.length == 1) {
+            options.addAll(SUBCOMMANDS);
+        } else if (args.length == 2) {
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "start" -> options.add("force");
+                case "set", "unset" -> options.addAll(LOCATIONS);
+                case "sabotage" -> options.addAll(SabotageType.commands());
+                case "seed" -> options.addAll(List.of("list", "add", "remove", "next"));
+                case "trades" -> options.addAll(List.of("reset", "10000"));
+                case "assign" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+                default -> {
+                }
+            }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("assign")) {
+            options.add("impostor");
+            options.add("crewmate");
+        }
+        String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+        options.removeIf(option -> !option.toLowerCase(Locale.ROOT).startsWith(prefix));
+        return options;
+    }
+}

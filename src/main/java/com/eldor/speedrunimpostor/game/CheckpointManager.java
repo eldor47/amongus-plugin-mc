@@ -1,0 +1,356 @@
+package com.eldor.speedrunimpostor.game;
+
+import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.Settings;
+import com.eldor.speedrunimpostor.game.TaskManager.TaskDef;
+import com.eldor.speedrunimpostor.util.SafeLocations;
+import com.eldor.speedrunimpostor.util.Text;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The checkpoint is where the run has got to: it moves each time the crew completes an objective
+ * (enter the Nether, find the bastion...) and when the first player goes into the End. Players who
+ * die respawn there, and the tablet can take them there. Also runs the short wait before a
+ * respawn when deaths cost no items.
+ */
+public final class CheckpointManager implements Listener {
+
+    /** A player who has died and is waiting to come back. */
+    private static final class Wait {
+        final Location target;
+        /** What the place is called when it is the checkpoint, otherwise null. */
+        final String place;
+        int secondsLeft;
+
+        Wait(Location target, String place, int secondsLeft) {
+            this.target = target;
+            this.place = place;
+            this.secondsLeft = secondsLeft;
+        }
+    }
+
+    private final SpeedrunImpostorPlugin plugin;
+    /** Set on a waiting player, so a crash during the wait cannot leave them a spectator. */
+    private final NamespacedKey waitingKey;
+
+    private Location checkpoint;
+    private String label = "";
+    private boolean endReached;
+    /** Match second from which each player may use the tablet's checkpoint button again. */
+    private final Map<UUID, Integer> teleportReadyAt = new HashMap<>();
+    private final Map<UUID, Wait> waiting = new HashMap<>();
+    private BukkitTask countdown;
+
+    public CheckpointManager(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+        this.waitingKey = new NamespacedKey(plugin, "respawn_wait");
+    }
+
+    /** Forgets the checkpoint and lets anyone still waiting back in. Called when a match starts and ends. */
+    public void reset() {
+        releaseAll();
+        checkpoint = null;
+        label = "";
+        endReached = false;
+        teleportReadyAt.clear();
+    }
+
+    public boolean hasCheckpoint() {
+        return checkpoint != null;
+    }
+
+    /** What the checkpoint is called, e.g. "the bastion". */
+    public String label() {
+        return label;
+    }
+
+    // ------------------------------------------------------------------ moving the checkpoint
+
+    /** A crew objective was completed where this player stands. */
+    void objectiveCompleted(TaskDef def, PlayerData finder) {
+        Player at = finder.player();
+        if (at == null || endReached || !plugin.settings().checkpointsEnabled) {
+            return;
+        }
+        String name = switch (def.id) {
+            case "nether" -> "the Nether portal";
+            case "fortress" -> "the fortress";
+            case "bastion" -> "the bastion";
+            case "stronghold" -> "the stronghold";
+            default -> "\"" + def.name + "\"";
+        };
+        set(at.getLocation(), name);
+    }
+
+    private void set(Location where, String name) {
+        Location safe = SafeLocations.resolveReturn(where);
+        checkpoint = (safe != null ? safe : where).clone();
+        label = name;
+        String how = buttonShown() ? "Anyone who dies respawns there, and the tablet can take you there."
+                : "Anyone who dies respawns there.";
+        plugin.game().broadcast(Text.prefixed("<gold>Checkpoint: <white><name></white>. <gray><how>", "name", name, "how", how));
+    }
+
+    /** The first living player to step through an End portal moves the checkpoint to that portal. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPortal(PlayerPortalEvent event) {
+        if (endReached || !plugin.settings().checkpointsEnabled || event.getCause() != TeleportCause.END_PORTAL) {
+            return;
+        }
+        GameManager game = plugin.game();
+        Location to = event.getTo();
+        if (!game.isRunning() || !game.isLiving(event.getPlayer().getUniqueId()) || to == null || to.getWorld() == null
+                || to.getWorld().getEnvironment() != World.Environment.THE_END
+                || event.getFrom().getWorld().getEnvironment() == World.Environment.THE_END) {
+            return;
+        }
+        // Beside the portal rather than in it: the frame and the floor around it are safe to stand on.
+        Location beside = SafeLocations.findNear(event.getFrom(), 4, 2);
+        set(beside != null ? beside : event.getFrom(), "the End portal");
+        endReached = true;
+    }
+
+    private Location destination() {
+        Location safe = SafeLocations.resolveReturn(checkpoint);
+        return (safe != null ? safe : checkpoint).clone();
+    }
+
+    // ------------------------------------------------------------------ the tablet button
+
+    /** True when the tablet offers the trip to the checkpoint. */
+    public boolean buttonShown() {
+        Settings settings = plugin.settings();
+        if (!settings.checkpointsEnabled) {
+            return false;
+        }
+        return switch (settings.checkpointButton) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> !settings.keepInventory;
+        };
+    }
+
+    /** Why this player cannot travel to the checkpoint right now (MiniMessage), or null when they can. */
+    public String travelRefusal(Player player) {
+        GameManager game = plugin.game();
+        PlayerData pd = game.get(player);
+        if (pd == null || !pd.alive || !game.isRunning()) {
+            return "<red>You cannot travel right now.";
+        }
+        if (checkpoint == null) {
+            return "<gray>No checkpoint yet. The first one is the Nether portal.";
+        }
+        if (waiting.containsKey(player.getUniqueId())) {
+            return "<red>You are respawning.";
+        }
+        int ready = teleportReadyAt.getOrDefault(player.getUniqueId(), 0);
+        if (game.elapsed() < ready) {
+            return "<red>Ready again in " + Text.time(ready - game.elapsed()) + ".";
+        }
+        return null;
+    }
+
+    /** Takes the player to the checkpoint and starts their cooldown. */
+    public void travel(Player player) {
+        String refusal = travelRefusal(player);
+        if (refusal != null) {
+            player.sendMessage(Text.prefixed(refusal));
+            return;
+        }
+        GameManager game = plugin.game();
+        Settings settings = plugin.settings();
+        player.closeInventory();
+        player.leaveVehicle();
+        player.setFallDistance(0f);
+        player.teleport(destination());
+        player.setFallDistance(0f);
+        player.setFireTicks(0);
+        game.get(player).protectedUntil = System.currentTimeMillis() + settings.returnProtection * 1000L;
+        teleportReadyAt.put(player.getUniqueId(), game.elapsed() + settings.checkpointCooldown);
+        player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1f);
+        player.sendMessage(Text.prefixed("<green>You are at <white><name></white>. <gray>You can do this again in <time>.",
+                "name", label, "time", Text.time(settings.checkpointCooldown)));
+    }
+
+    // ------------------------------------------------------------------ respawning
+
+    /** After the worlds have had their say (HIGH): a death during a match leads to the checkpoint. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        GameManager game = plugin.game();
+        Settings settings = plugin.settings();
+        if (event.getRespawnReason() != PlayerRespawnEvent.RespawnReason.DEATH
+                || !(game.isRunning() || game.inMeeting()) || !game.isLiving(player.getUniqueId())) {
+            return;
+        }
+        boolean ownSpawn = event.isBedSpawn() || event.isAnchorSpawn();
+        boolean atCheckpoint = settings.checkpointsEnabled && checkpoint != null && (settings.checkpointOverridesBeds || !ownSpawn);
+        if (atCheckpoint) {
+            event.setRespawnLocation(destination());
+        }
+        // Deaths that cost nothing would make dying the fastest way to travel, so they cost a moment.
+        if (settings.keepInventory && settings.respawnCountdown > 0 && game.isRunning()) {
+            Location target = event.getRespawnLocation().clone();
+            waiting.put(player.getUniqueId(), new Wait(target, atCheckpoint ? label : null, settings.respawnCountdown));
+            Bukkit.getScheduler().runTask(plugin, () -> beginWait(player));
+        }
+    }
+
+    private void beginWait(Player player) {
+        Wait wait = waiting.get(player.getUniqueId());
+        if (wait == null || !player.isOnline()) {
+            return;
+        }
+        player.getPersistentDataContainer().set(waitingKey, PersistentDataType.BYTE, (byte) 1);
+        player.setGameMode(GameMode.SPECTATOR);
+        showCount(player, wait);
+        if (countdown == null) {
+            countdown = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        }
+    }
+
+    private void showCount(Player player, Wait wait) {
+        player.showTitle(Title.title(Text.mm("<yellow>Respawning in <white><n>", "n", String.valueOf(wait.secondsLeft)),
+                Text.mm(wait.place != null ? "<gray>at <place>" : "<gray>Hold on", "place", String.valueOf(wait.place)),
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(1300), Duration.ofMillis(200))));
+    }
+
+    private void tick() {
+        for (UUID id : new ArrayList<>(waiting.keySet())) {
+            Wait wait = waiting.get(id);
+            Player player = Bukkit.getPlayer(id);
+            if (player == null) {
+                waiting.remove(id);
+            } else if (--wait.secondsLeft <= 0) {
+                release(player);
+            } else {
+                showCount(player, wait);
+            }
+        }
+        if (waiting.isEmpty() && countdown != null) {
+            countdown.cancel();
+            countdown = null;
+        }
+    }
+
+    /** Puts a waiting player back into the game. */
+    private void release(Player player) {
+        Wait wait = waiting.remove(player.getUniqueId());
+        player.getPersistentDataContainer().remove(waitingKey);
+        if (wait == null) {
+            return;
+        }
+        PlayerData pd = plugin.game().get(player);
+        if (pd != null && !pd.alive) {
+            // Removed from the match while waiting: they stay a spectator, as a ghost.
+            return;
+        }
+        player.setSpectatorTarget(null);
+        player.teleport(wait.target);
+        player.setGameMode(GameMode.SURVIVAL);
+        player.setFallDistance(0f);
+        player.setFireTicks(0);
+        player.clearTitle();
+        if (pd != null) {
+            pd.protectedUntil = System.currentTimeMillis() + plugin.settings().returnProtection * 1000L;
+        }
+        player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.7f, 1.2f);
+    }
+
+    /** Ends every wait at once: before a meeting, and when the match ends. */
+    public void releaseAll() {
+        for (UUID id : new ArrayList<>(waiting.keySet())) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) {
+                release(player);
+            }
+        }
+        waiting.clear();
+        if (countdown != null) {
+            countdown.cancel();
+            countdown = null;
+        }
+    }
+
+    /** True while the player is counting down to a respawn: they are a spectator held in place. */
+    public boolean isWaiting(Player player) {
+        return waiting.containsKey(player.getUniqueId());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        if (waiting.isEmpty() || !isWaiting(event.getPlayer())) {
+            return;
+        }
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ()) {
+            Location stay = from.clone();
+            stay.setYaw(to.getYaw());
+            stay.setPitch(to.getPitch());
+            event.setTo(stay);
+        }
+    }
+
+    /** No jumping to other players through the spectator menu while waiting. */
+    @EventHandler(ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        if (!waiting.isEmpty() && isWaiting(event.getPlayer()) && event.getCause() == TeleportCause.SPECTATE) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSpectate(PlayerStartSpectatingEntityEvent event) {
+        if (!waiting.isEmpty() && isWaiting(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Leaving during the wait ends it, so the player does not log back in as a spectator. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onQuit(PlayerQuitEvent event) {
+        if (isWaiting(event.getPlayer())) {
+            release(event.getPlayer());
+        }
+    }
+
+    /** The server stopped during someone's wait: they come back as a normal player. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (player.getPersistentDataContainer().has(waitingKey, PersistentDataType.BYTE)) {
+            player.getPersistentDataContainer().remove(waitingKey);
+            if (player.getGameMode() == GameMode.SPECTATOR && !plugin.ghosts().isFlagged(player)) {
+                player.setGameMode(GameMode.SURVIVAL);
+            }
+        }
+    }
+}

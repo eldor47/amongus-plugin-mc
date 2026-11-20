@@ -1,0 +1,16 @@
+name: SeedFinder
+version: ${project.version}
+main: com.eldor.seedfinder.SeedFinderPlugin
+api-version: '26.3'
+description: Finds Minecraft Java 26.3 seeds for the Speedrun Impostor game mode
+author: eldor
+
+commands:
+  seedfinder:
+    description: Search for seeds, or check one
+    usage: /seedfinder <start [count]|stop|status|check <seed>|selftest [seeds]>
+    permission: seedfinder.use
+
+permissions:
+  seedfinder.use:
+    default: op

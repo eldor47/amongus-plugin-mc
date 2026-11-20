@@ -1,0 +1,181 @@
+# How the code is organised
+
+A guide for anyone changing the plugin. It explains where things live, how a match moves
+through its states, and the handful of ideas that the rest of the code leans on. The
+[README](../README.md) describes what the plugin does for players and server owners.
+
+## Layout of the repository
+
+| Path | What it is |
+|---|---|
+| `src/main/java/com/eldor/speedrunimpostor` | The plugin |
+| `src/main/resources/config.yml` | Default settings, with a comment on every one |
+| `src/main/resources/plugin.yml` | Commands and permissions |
+| `src/main/resources/pack` | Textures that go into the resource pack |
+| `tools/make_hud_textures.py` | Draws those textures from pixel grids |
+| `tools/seedfinder` | A separate plugin that searches for good seeds (its own Maven project) |
+| `find-seeds.bat`, `found-seeds.txt` | Runs the seed finder; its results |
+| `start-server.bat` | Builds the plugin and starts a local test server in `test-server/` |
+| `docs` | These guides and the preview images |
+
+`test-server/`, `tools/seedfinder/server/` and every `target/` folder are generated and are
+not in the repository.
+
+## Build
+
+```
+mvn clean package            -> target/speedrunimpostor.jar
+cd tools/seedfinder && mvn clean package    (only if you change the seed finder)
+```
+
+Java 25 and Maven are needed. The only dependency is `paper-api`, which the server provides,
+so the jar contains nothing but this project's classes and resources.
+
+## The packages
+
+```
+speedrunimpostor
+  SpeedrunImpostorPlugin   creates every manager, registers listeners and commands
+  Settings                 reads config.yml into plain fields
+  CrashGuard               notes that a match is running, so a crash can be cleaned up
+  commands/                /impostor (AdminCommand) and the player commands
+  listeners/GameListener   the Bukkit events that are not owned by one manager
+  game/                    the rules: one manager per part of the game
+  world/MatchWorlds        a fresh overworld, Nether and End for every match
+  gui/                     the tablet item and the chest menus
+  hud/                     the on-screen strip, the resource pack, the sound effects
+  util/                    text formatting, safe teleport spots, loot table lines
+```
+
+There is one instance of each manager, created in `SpeedrunImpostorPlugin.onEnable` and
+reached through the plugin (`plugin.game()`, `plugin.meetings()` and so on). Managers call
+each other directly; there is no event bus between them.
+
+### `game/`
+
+| Class | Responsibility |
+|---|---|
+| `GameManager` | The match itself: who is in it, roles, the clock, win conditions, start, end, reset, players joining and leaving |
+| `PlayerData`, `Role`, `GameState` | One participant's state; the two roles; the four match states |
+| `KillManager` | The impostor's kill: target choice, range, line of sight, cooldown |
+| `BodyManager` | The mannequin left by a kill, its outline for nearby players, and reporting it |
+| `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
+| `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
+| `TaskManager` | Personal tasks, shared crew objectives, the progress meter, clues and rewards |
+| `SabotageManager` | The six sabotages: unlock times, the shared cooldown, effects |
+| `CheckpointManager` | Where a death respawns, the respawn wait, the tablet's teleport button |
+| `BarterManager` | Replaces piglin trades with the table from `config.yml` |
+
+### `gui/`
+
+`Tablet` is the item every living player carries; it decides which menu a right-click opens.
+`TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest
+inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them.
+`MenuLayouts` holds nothing but positions, and is used twice: by `MenuCanvas` to paint the
+artwork, and by the menu classes to place the clickable items on top of it. Keeping the
+numbers in one place is what keeps picture and click area lined up.
+
+### `hud/`
+
+| Class | Responsibility |
+|---|---|
+| `HudManager` | Builds the strip (a boss bar title) and the optional sidebar for each player |
+| `HudFont` | The fonts in the pack: which character is which icon, and how wide each one is |
+| `HudPack` | Assembles the resource pack at startup, serves it over HTTP, tracks who has it loaded |
+| `Sfx` | The moments that make a sound, each with its vanilla fallback |
+
+## A match from start to end
+
+`GameManager` holds a `GameState`:
+
+```
+IDLE --/impostor start--> STARTING --countdown--> RUNNING <--> MEETING
+  ^                                                  |
+  +----------- end(result) / stop / reset -----------+
+```
+
+1. **Start.** `launch` checks the player count, asks `MatchWorlds` for a new world (when
+   `world.fresh-each-match` is on), gathers the players there and starts the countdown.
+2. **Roles.** When the countdown ends, impostors are picked (or taken from
+   `/impostor assign`), tasks are dealt, tablets are handed out and the state becomes
+   `RUNNING`.
+3. **The clock.** `GameManager.tick` runs once a second. It advances the match time, lets
+   the sabotage and task managers do their timed work, refreshes the HUD and checks whether
+   the time has run out. Nearly everything timed in the game counts in these match seconds,
+   not in wall-clock time, so pausing the clock for a meeting pauses cooldowns with it.
+4. **Meetings.** A report or an emergency call moves the state to `MEETING`.
+   `MeetingManager` remembers where everyone stood, seats them, runs discussion, voting and
+   results, ejects whoever the vote names, then puts everyone back and returns the state to
+   `RUNNING`.
+5. **Eliminations.** A kill or an ejection goes through `GameManager.eliminate`, which hands
+   the player to `GhostManager` and calls `checkWin`.
+6. **End.** `end(result, reason)` announces the result, reveals roles, and tells every
+   manager to clean up. Players stay in the match world until `/impostor reset` or the next
+   start, which sends them to the lobby and deletes the world.
+
+## Ideas the code relies on
+
+**The plugin marks everything it creates.** Entities it spawns (bodies, labels, meeting
+seats) carry the match id in their persistent data, players carry flags for "is a ghost",
+"was moved to a meeting from here" and "is waiting to respawn", and the tablet item carries
+its own tag. That is how the plugin recognises its own things after a restart and never
+touches anything else.
+
+**A crash must not leave a mess.** While a match runs, `CrashGuard` keeps
+`active-match.yml` with the blocks the match changed. On the next start `onEnable` restores
+those blocks, removes marked entities, restores ghosts to survival and deletes leftover
+match worlds. A match is never resumed.
+
+**Settings always have a default in code.** `Settings` reads every key with a fallback, and
+Bukkit also uses the jar's `config.yml` for keys the server's file lacks. A server that
+keeps an old `config.yml` therefore gets new features with default values, and any value it
+does have wins. When you add a setting, add it in three places: `config.yml` with a comment,
+`Settings`, and the README.
+
+**Players without the resource pack must lose nothing.** Every screen has two forms. With
+the pack, the strip and the menus are drawn with custom font glyphs; without it the same
+information is plain text and the menus are ordinary chests with the same items.
+`HudPack.has(player)` is the switch, and it is true only after the player's game reports the
+pack as loaded.
+
+**The pack is built, not stored.** `HudPack.build` assembles the zip in memory at startup
+from the textures in the jar plus any sound files in the server's `sounds` folder, in a
+fixed order with fixed timestamps, so the same inputs give the same file and the same
+checksum. Players only download it again when it really changed.
+
+**How the drawn menus work.** A chest menu's title is drawn before its items. `MenuCanvas`
+writes a title made of pack glyphs: negative-width "space" characters move the cursor back,
+so a full background picture, plates and text can be layered at exact pixel positions over
+the chest. Invisible items in the slots carry the tooltips and take the clicks.
+
+**Sounds follow the player.** `Sfx.play` sends a custom sound attached to the player
+instead of to a position, so a sound that starts as someone is teleported to a meeting is
+not left behind. The plugin ships no audio; a custom sound exists only if the server owner
+supplied the file, and otherwise the vanilla fallback plays.
+
+**Teleports go through `SafeLocations`.** Returning from a meeting, respawning at a
+checkpoint and Chaos all ask it for a spot with solid ground, room to stand and nothing
+harmful underfoot, and fall back to a nearby spot when the exact one is no longer safe.
+
+**Main thread only.** Game state is changed on the server thread. The pack's web server and
+some resource pack status events run on other threads; they touch only the pack's own
+thread-safe fields and schedule anything else back onto the server thread.
+
+## Adding things
+
+- **A task:** add an entry under `tasks:` in `config.yml`. The types are listed in the README;
+  a new type needs a case in `TaskManager`.
+- **A sabotage:** add a constant to `SabotageManager.SabotageType`, its effect in the same
+  class, and its block under `sabotage.abilities` in `config.yml`.
+- **A sound moment:** add a constant to `Sfx` with its file name, description and vanilla
+  fallback, and call `Sfx.X.play(plugin, player)` where it happens. The sounds folder note
+  and the pack pick the new name up by themselves.
+- **A menu icon:** add the image to `src/main/resources/pack/items`, its name to
+  `Icons.MODELS`, and use it through `Icons`.
+
+## Testing
+
+There are no unit tests in the repository. Changes have been checked by running a real
+server with scripted protocol clients that play through matches, and by hand on the local
+test server (`start-server.bat`, then `/impostor start force` to play alone; see "Testing
+alone" in the README).

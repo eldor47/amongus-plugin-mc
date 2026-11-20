@@ -1,0 +1,243 @@
+package com.eldor.speedrunimpostor.gui;
+
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.game.GameManager;
+import com.eldor.speedrunimpostor.game.PlayerData;
+import com.eldor.speedrunimpostor.game.TaskManager;
+import com.eldor.speedrunimpostor.game.TaskManager.PlayerTask;
+import com.eldor.speedrunimpostor.game.TaskManager.TaskDef;
+import com.eldor.speedrunimpostor.util.Text;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** The tasks menu: your own tasks, the crew's progress, the shared objectives and two buttons. */
+public final class TaskMenu implements ClickMenu {
+
+    private Inventory inventory;
+    private final Map<Integer, Runnable> actions = new HashMap<>();
+
+    @Override
+    public Inventory getInventory() {
+        return inventory;
+    }
+
+    @Override
+    public Runnable actionAt(int slot) {
+        return actions.get(slot);
+    }
+
+    public static void open(SpeedrunImpostorPlugin plugin, Player player) {
+        GameManager game = plugin.game();
+        PlayerData pd = game.get(player);
+        if (pd == null || !(game.isRunning() || game.inMeeting())) {
+            player.sendMessage(Text.prefixed("<gray>There is no match in progress."));
+            return;
+        }
+        TaskManager tasks = plugin.tasks();
+        boolean hasPack = plugin.pack().has(player);
+        boolean fake = pd.isImpostor();
+        TaskMenu menu = new TaskMenu();
+
+        // ---- your tasks, in the order of the run: Overworld, Nether, Stronghold ----
+        List<PlayerTask> mine = new ArrayList<>(plugin.settings().tasksEnabled ? pd.tasks : List.<PlayerTask>of());
+        mine.sort(Comparator.comparing(task -> task.def.stage));
+        List<MenuLayouts.TaskRow> rows = new ArrayList<>();
+        for (int i = 0; i < mine.size() && i < MenuLayouts.TASK_ROWS; i++) {
+            PlayerTask task = mine.get(i);
+            boolean overflow = i == MenuLayouts.TASK_ROWS - 1 && mine.size() > MenuLayouts.TASK_ROWS;
+            String progress = task.def.amount > 1 ? task.progress + "/" + task.def.amount : null;
+            rows.add(overflow
+                    ? new MenuLayouts.TaskRow("+ " + (mine.size() - i) + " more (hover)", null, false)
+                    : new MenuLayouts.TaskRow(task.def.name, progress, task.done));
+        }
+
+        // ---- crew progress and objectives ----
+        int[] meter = tasks.meter();
+        List<TaskDef> objectives = plugin.settings().tasksEnabled ? tasks.specialTasks() : List.of();
+        int objectivesDone = (int) objectives.stream().filter(tasks::specialDone).count();
+
+        // ---- buttons ----
+        boolean canVote = pd.alive && plugin.meetings().votingOpen() && !plugin.meetings().hasVoted(player.getUniqueId());
+        boolean canSabotage = pd.alive && pd.isImpostor();
+        String rightButton = canVote ? "Vote" : canSabotage ? "Sabotage" : null;
+
+        // The bell: an emergency meeting from wherever the player is, after a confirmation.
+        boolean bell = pd.alive && game.isRunning() && plugin.meetings().callableAnywhere();
+        String bellRefusal = bell ? plugin.meetings().emergencyRefusal(player, true) : null;
+
+        // The checkpoint: where the run has got to. One click takes the player there, on a cooldown.
+        boolean travel = pd.alive && game.isRunning() && plugin.checkpoints().buttonShown();
+        String travelRefusal = travel ? plugin.checkpoints().travelRefusal(player) : null;
+
+        MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
+                objectivesDone, objectives.size(), "My role", rightButton, !canVote && canSabotage,
+                !bell ? -1 : bellRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT,
+                !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT);
+        Component title = hasPack
+                ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
+                : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
+        menu.inventory = Bukkit.createInventory(menu, 54, title);
+
+        // ---- items: they carry the tooltips, and for players without the pack all of the information ----
+        for (int i = 0; i < rows.size(); i++) {
+            PlayerTask task = mine.get(i);
+            boolean overflow = i == MenuLayouts.TASK_ROWS - 1 && mine.size() > MenuLayouts.TASK_ROWS;
+            Component name;
+            List<Component> lore = new ArrayList<>();
+            if (overflow) {
+                name = Icons.line("<white>More tasks");
+                for (PlayerTask extra : mine.subList(i, mine.size())) {
+                    lore.add(taskLine(extra));
+                }
+            } else {
+                name = taskLine(task);
+                lore.add(Icons.line("<gray>Stage: <white>" + task.def.stage.display));
+                lore.add(Icons.line(task.done ? "<green>Complete" : task.def.amount > 1
+                        ? "<gray>Progress: <aqua>" + task.progress + "/" + task.def.amount : "<gray>Not done yet"));
+            }
+            if (fake) {
+                lore.add(Icons.line("<red>Fake: it never adds to the crew's progress."));
+            }
+            // Unfinished tasks show their stage (grass, netherrack, eye of ender); finished ones a green tick.
+            ItemStack icon = !overflow && task.done
+                    ? Icons.custom(hasPack, Icons.BOX_DONE, Material.LIME_DYE, name, lore)
+                    : Icons.item(overflow ? Material.PAPER : task.def.stage.icon, name, lore);
+            menu.row(i, 0, 9, icon, hasPack, null);
+        }
+
+        int percent = meter[1] <= 0 ? 0 : meter[0] * 100 / meter[1];
+        List<Component> crewLore = new ArrayList<>();
+        if (tasks.jammed()) {
+            crewLore.add(Icons.line("<red>Resource Crisis: progress is jammed."));
+        }
+        crewLore.add(Icons.line("<gray>Finished tasks unlock intel for the crew:"));
+        for (Map.Entry<Integer, String> milestone : plugin.settings().milestones.entrySet()) {
+            boolean reached = percent >= milestone.getKey();
+            crewLore.add(Icons.line((reached ? "<green>" : "<dark_gray>") + milestone.getKey() + "% <gray>- " + rewardLabel(milestone.getValue())));
+        }
+        menu.row(MenuLayouts.CREW_ROW, 0, 9, Icons.custom(hasPack, Icons.CLIPBOARD, Material.WRITABLE_BOOK,
+                Icons.line("<aqua>Crew tasks <white>" + meter[0] + "/" + meter[1] + " <gray>(" + percent + "%)"), crewLore), hasPack, null);
+
+        int shown = Math.min(MenuLayouts.MAX_OBJECTIVES, objectives.size());
+        for (int i = 0; i < shown; i++) {
+            TaskDef def = objectives.get(i);
+            boolean done = tasks.specialDone(def);
+            List<String> about = new ArrayList<>();
+            about.add(done ? "<green>Complete" : "<gray>Crew objective: any living crewmate can do it.");
+            if (!done) {
+                if (tasks.objectiveGivesItems(def)) {
+                    about.add("<gray>Everyone alive gets an item when it is done.");
+                }
+                if (tasks.hintFor(def) != null) {
+                    about.add("<gray>It also tells which way the nearest " + tasks.hintFor(def) + " is.");
+                }
+                if (tasks.nextObjectiveClears()) {
+                    about.add("<gold>The next objective completed also clears an innocent player.");
+                } else if (tasks.clearsLeft() > 0) {
+                    about.add("<gray>A later objective clears an innocent player.");
+                }
+            }
+            ItemStack icon = Icons.item(def.icon(), Icons.line((done ? "<green>" : "<white>") + "<name>", "name", def.name),
+                    Icons.lines(about.toArray(new String[0])));
+            menu.inventory.setItem(MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, 9 - shown + i), done ? Icons.glint(icon) : icon);
+        }
+
+        menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.LEFT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+                Icons.item(Material.NAME_TAG, Icons.line("<yellow>My role"), Icons.lines("<gray>Privately shows your role again.")),
+                hasPack, () -> {
+                    player.closeInventory();
+                    if (plugin.game().get(player) == pd && plugin.game().isActive()) {
+                        plugin.game().showRole(player, pd, false);
+                    }
+                });
+        if (bell) {
+            int left = plugin.meetings().callsLeft(player);
+            boolean personal = plugin.settings().meetingsPerPlayer > 0;
+            List<Component> bellLore = new ArrayList<>();
+            bellLore.add(Icons.line("<gray>Pulls everyone alive into a meeting,"));
+            bellLore.add(Icons.line("<gray>from wherever you are. Asks first."));
+            bellLore.add(Icons.line(bellRefusal != null ? bellRefusal
+                    : personal ? "<green>You have " + left + (left == 1 ? " call" : " calls") + " left this match."
+                    : "<green>The crew has " + left + " left this match."));
+            int slot = MenuLayouts.slot(MenuLayouts.BUTTON_ROW, MenuLayouts.MEETING_COL);
+            menu.inventory.setItem(slot, Icons.item(Material.BELL,
+                    Icons.line((bellRefusal == null ? "<yellow>" : "<gray>") + "Call an emergency meeting"), bellLore));
+            menu.actions.put(slot, () -> ConfirmMenu.openMeeting(plugin, player));
+        }
+        if (travel) {
+            boolean known = plugin.checkpoints().hasCheckpoint();
+            List<Component> travelLore = new ArrayList<>();
+            travelLore.add(Icons.line(known ? "<gray>Takes you to <white>" + plugin.checkpoints().label() + "<gray>,"
+                    : "<gray>Takes you to where the run has got to,"));
+            travelLore.add(Icons.line("<gray>which is also where anyone who dies respawns."));
+            travelLore.add(Icons.line(travelRefusal != null ? travelRefusal : "<green>Ready. Click to go."));
+            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.CHECKPOINT_COL);
+            menu.inventory.setItem(slot, Icons.item(Material.RECOVERY_COMPASS,
+                    Icons.line((travelRefusal == null ? "<aqua>" : "<gray>") + "Go to the checkpoint"), travelLore));
+            menu.actions.put(slot, () -> {
+                player.closeInventory();
+                plugin.checkpoints().travel(player);
+            });
+        }
+        if (canVote) {
+            menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+                    Icons.item(Material.WRITABLE_BOOK, Icons.line("<red>Vote"), Icons.lines("<gray>Open the ballot.")),
+                    hasPack, () -> plugin.meetings().openVoteMenu(player));
+        } else if (canSabotage) {
+            menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+                    Icons.item(Material.TNT, Icons.line("<red>Sabotage"), Icons.lines("<gray>Open the sabotage menu.")),
+                    hasPack, () -> plugin.sabotage().openMenu(player));
+        }
+        player.openInventory(menu.inventory);
+    }
+
+    /**
+     * Puts an icon in the first slot of a run of slots. With the resource pack the rest of the
+     * run is filled with invisible items, so the whole plate shows the tooltip and can be clicked.
+     */
+    private void row(int row, int col, int width, ItemStack icon, boolean hasPack, Runnable action) {
+        if (icon == null) {
+            return;
+        }
+        int first = MenuLayouts.slot(row, col);
+        inventory.setItem(first, icon);
+        if (action != null) {
+            actions.put(first, action);
+        }
+        if (!hasPack) {
+            return;
+        }
+        ItemStack filler = Icons.filler(true, icon.getItemMeta().customName(), icon.getItemMeta().lore());
+        for (int i = 1; i < width; i++) {
+            inventory.setItem(first + i, filler);
+            if (action != null) {
+                actions.put(first + i, action);
+            }
+        }
+    }
+
+    private static Component taskLine(PlayerTask task) {
+        String progress = task.def.amount > 1 && !task.done ? " <aqua>" + task.progress + "/" + task.def.amount : "";
+        return Icons.line((task.done ? "<green>" : "<white>") + "<name>" + progress, "name", task.def.name);
+    }
+
+    private static String rewardLabel(String reward) {
+        return switch (reward) {
+            case "sabotage-count" -> "how many sabotages have been used";
+            case "impostor-biome" -> "the biome the impostor is in";
+            case "vague-clue" -> "a vague clue about the impostor";
+            case "major-clue" -> "a short list of suspects";
+            default -> reward;
+        };
+    }
+}

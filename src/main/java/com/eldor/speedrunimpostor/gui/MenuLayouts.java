@@ -1,0 +1,204 @@
+package com.eldor.speedrunimpostor.gui;
+
+import com.eldor.speedrunimpostor.gui.MenuCanvas.Segment;
+import com.eldor.speedrunimpostor.hud.HudFont;
+
+import java.util.List;
+
+/**
+ * Where everything goes in each menu. This class only knows about plain data, so the same
+ * code places the artwork (here) and the clickable items (in the menu classes).
+ */
+public final class MenuLayouts {
+
+    public static final int WHITE = 0xFFFFFF;
+    public static final int SOFT = 0xC8CCDC;
+    public static final int DIM = 0x8C8C9A;
+    public static final int FAINT = 0x5A5E74;
+    public static final int YELLOW = 0xFFD75E;
+    public static final int RED = 0xFF5C5C;
+    public static final int GREEN = 0x66E07A;
+    public static final int AQUA = 0x5CD6FF;
+
+    // ---- tasks menu: 6 rows ----
+    public static final int TASK_ROWS = 3;
+    public static final int CREW_ROW = 3;
+    public static final int OBJECTIVE_ROW = 4;
+    public static final int BUTTON_ROW = 5;
+    /** Objectives are shown as single slots on the right of their row. */
+    public static final int MAX_OBJECTIVES = 4;
+    /** The two buttons on the last row each cover four slots. */
+    public static final int LEFT_BUTTON_COL = 0;
+    public static final int RIGHT_BUTTON_COL = 5;
+    public static final int BUTTON_WIDTH = 4;
+
+    /** A single slot between the two buttons: the emergency meeting bell. */
+    public static final int MEETING_COL = 4;
+    /** A single slot left of the objectives: the trip to the checkpoint. */
+    public static final int CHECKPOINT_COL = 4;
+
+    // ---- sabotage menu: 6 rows, one ability each ----
+    public static final int SABOTAGE_ROWS = 6;
+
+    // ---- confirmation screen: 4 rows ----
+    public static final int CONFIRM_YES_ROW = 1;
+    public static final int CONFIRM_NO_ROW = 2;
+
+    // ---- vote menu: 6 rows, two columns of cards ----
+    public static final int VOTE_CARDS = 12;
+    public static final int VOTE_SKIP_ROW = 5;
+    public static final int VOTE_SKIP_COL = 4;
+
+    private MenuLayouts() {
+    }
+
+    public static int slot(int row, int col) {
+        return row * 9 + col;
+    }
+
+    /** One line of the personal task list. */
+    public record TaskRow(String name, String progress, boolean done) {
+    }
+
+    /** meetingColor and checkpointColor are the colours of those slots, or -1 when the menu has no such button. */
+    public record Tasks(boolean fake, List<TaskRow> rows, int crewDone, int crewTotal, boolean jammed,
+                        int objectivesDone, int objectivesTotal, String leftButton, String rightButton, boolean rightDanger,
+                        int meetingColor, int checkpointColor) {
+    }
+
+    public static List<Segment> tasks(HudFont font, Tasks data) {
+        MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_6);
+
+        for (int row = 0; row < TASK_ROWS; row++) {
+            if (row >= data.rows().size()) {
+                if (row == 0) {
+                    canvas.text(row, MenuCanvas.GRID_LEFT + 4, "You have no tasks this match.", DIM);
+                }
+                continue;
+            }
+            TaskRow task = data.rows().get(row);
+            canvas.plate(row, 0, HudFont.PLATE_ROW, task.done() ? GREEN : WHITE);
+            // A finished task is marked by its green plate and tick, which leaves the whole row for its name.
+            String progress = task.done() || task.progress() == null ? "" : task.progress();
+            int room = MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.TEXT_AFTER_ICON - HudFont.textWidth(progress) - 3;
+            canvas.text(row, MenuCanvas.TEXT_AFTER_ICON, HudFont.fit(task.name(), room), task.done() ? DIM : WHITE);
+            if (!progress.isEmpty()) {
+                canvas.textRight(row, MenuCanvas.ROW_TEXT_RIGHT, progress, AQUA);
+            }
+        }
+
+        // Crew progress: label, bar, count.
+        canvas.plate(CREW_ROW, 0, HudFont.PLATE_ROW, WHITE);
+        canvas.text(CREW_ROW, MenuCanvas.TEXT_AFTER_ICON, "Crew tasks", SOFT);
+        int level = data.crewTotal() <= 0 ? 0 : data.crewDone() * HudFont.BAR_LEVELS / data.crewTotal();
+        if (data.crewDone() > 0) {
+            level = Math.max(1, level);
+        }
+        int meterColor = data.jammed() ? RED : data.crewTotal() > 0 && data.crewDone() >= data.crewTotal() ? GREEN : AQUA;
+        String count = data.jammed() ? "Jammed" : data.crewDone() + "/" + data.crewTotal();
+        canvas.bar(CREW_ROW, MenuCanvas.ROW_TEXT_RIGHT - HudFont.textWidth(count) - 4 - 32, level, meterColor);
+        canvas.textRight(CREW_ROW, MenuCanvas.ROW_TEXT_RIGHT, count, meterColor);
+
+        // Crew objectives: label on the left, one slot per objective on the right.
+        int shown = Math.min(MAX_OBJECTIVES, data.objectivesTotal());
+        if (shown > 0) {
+            canvas.text(OBJECTIVE_ROW, MenuCanvas.GRID_LEFT + 4, "Objectives", SOFT);
+            String tally = data.objectivesDone() + "/" + data.objectivesTotal();
+            int countLeft = MenuCanvas.GRID_LEFT + 4 + HudFont.textWidth("Objectives") + 4;
+            // With the checkpoint slot beside it there is only room for the count if it is short.
+            if (data.checkpointColor() < 0
+                    || countLeft + HudFont.textWidth(tally) <= MenuCanvas.GRID_LEFT + CHECKPOINT_COL * MenuCanvas.SLOT - 1) {
+                canvas.text(OBJECTIVE_ROW, countLeft, tally, data.objectivesDone() >= data.objectivesTotal() ? GREEN : AQUA);
+            }
+            for (int i = 0; i < shown; i++) {
+                canvas.plate(OBJECTIVE_ROW, 9 - shown + i, HudFont.PLATE_SLOT, WHITE);
+            }
+        }
+
+        if (data.checkpointColor() >= 0) {
+            canvas.plate(OBJECTIVE_ROW, CHECKPOINT_COL, HudFont.PLATE_SLOT, data.checkpointColor());
+        }
+        button(canvas, LEFT_BUTTON_COL, data.leftButton(), WHITE);
+        if (data.meetingColor() >= 0) {
+            canvas.plate(BUTTON_ROW, MEETING_COL, HudFont.PLATE_SLOT, data.meetingColor());
+        }
+        button(canvas, RIGHT_BUTTON_COL, data.rightButton(), data.rightDanger() ? RED : WHITE);
+        return canvas.finish(data.fake() ? "Fake tasks" : "Tasks", data.fake() ? RED : WHITE);
+    }
+
+    private static void button(MenuCanvas canvas, int col, String label, int color) {
+        if (label == null) {
+            return;
+        }
+        canvas.plate(BUTTON_ROW, col, HudFont.PLATE_CARD, color);
+        canvas.text(BUTTON_ROW, MenuCanvas.GRID_LEFT + (col + 1) * MenuCanvas.SLOT + 3,
+                HudFont.fit(label, (BUTTON_WIDTH - 1) * MenuCanvas.SLOT - 7), color);
+    }
+
+    /** Vote cards fill left to right, top to bottom: card i sits on row i / 2, left half when i is even. */
+    public static int voteRow(int card) {
+        return card / 2;
+    }
+
+    public static int voteCol(int card) {
+        return card % 2 == 0 ? 0 : 5;
+    }
+
+    /** With this few candidates each one gets a full row, so names are never cut short. */
+    public static boolean voteAsList(int candidates) {
+        return candidates <= VOTE_SKIP_ROW;
+    }
+
+    public static List<Segment> vote(HudFont font, List<String> names) {
+        MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_6);
+        if (voteAsList(names.size())) {
+            for (int row = 0; row < names.size(); row++) {
+                canvas.plate(row, 0, HudFont.PLATE_ROW, WHITE);
+                canvas.text(row, MenuCanvas.TEXT_AFTER_ICON, names.get(row), WHITE);
+            }
+            canvas.plate(VOTE_SKIP_ROW, 0, HudFont.PLATE_ROW, WHITE);
+            canvas.text(VOTE_SKIP_ROW, MenuCanvas.TEXT_AFTER_ICON, "Skip vote", SOFT);
+            return canvas.finish("Who is the impostor?", RED);
+        }
+        for (int card = 0; card < names.size() && card < VOTE_CARDS; card++) {
+            int row = voteRow(card);
+            int col = voteCol(card);
+            canvas.plate(row, col, HudFont.PLATE_CARD, WHITE);
+            canvas.text(row, MenuCanvas.GRID_LEFT + (col + 1) * MenuCanvas.SLOT + 3,
+                    HudFont.fit(names.get(card), (BUTTON_WIDTH - 1) * MenuCanvas.SLOT - 5), WHITE);
+        }
+        canvas.plate(VOTE_SKIP_ROW, VOTE_SKIP_COL, HudFont.PLATE_SLOT, WHITE);
+        return canvas.finish("Who is the impostor?", RED);
+    }
+
+    /** One line of the sabotage menu. */
+    public record AbilityRow(String name, String state, int stateColor, boolean usable) {
+    }
+
+    public static List<Segment> sabotage(HudFont font, List<AbilityRow> rows) {
+        MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_6);
+        for (int row = 0; row < rows.size() && row < SABOTAGE_ROWS; row++) {
+            AbilityRow ability = rows.get(row);
+            canvas.plate(row, 0, HudFont.PLATE_ROW, ability.usable() ? RED : WHITE);
+            int room = MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.TEXT_AFTER_ICON - HudFont.textWidth(ability.state()) - 3;
+            canvas.text(row, MenuCanvas.TEXT_AFTER_ICON, HudFont.fit(ability.name(), room), ability.usable() ? WHITE : DIM);
+            canvas.textRight(row, MenuCanvas.ROW_TEXT_RIGHT, ability.state(), ability.stateColor());
+        }
+        return canvas.finish("Sabotage", RED);
+    }
+
+    /** A yes / no question: one line of explanation, then a row for each answer and a footnote. */
+    public static List<Segment> confirm(HudFont font, String heading, String question, String yes, String no, String note) {
+        MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_4);
+        int room = MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4;
+        canvas.text(0, MenuCanvas.GRID_LEFT + 4, HudFont.fit(question, room), SOFT);
+        canvas.plate(CONFIRM_YES_ROW, 0, HudFont.PLATE_ROW, RED);
+        canvas.text(CONFIRM_YES_ROW, MenuCanvas.TEXT_AFTER_ICON, yes, WHITE);
+        canvas.plate(CONFIRM_NO_ROW, 0, HudFont.PLATE_ROW, WHITE);
+        canvas.text(CONFIRM_NO_ROW, MenuCanvas.TEXT_AFTER_ICON, no, SOFT);
+        if (note != null) {
+            canvas.text(3, MenuCanvas.GRID_LEFT + 4, HudFont.fit(note, room), DIM);
+        }
+        return canvas.finish(heading, RED);
+    }
+}

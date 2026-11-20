@@ -1,0 +1,554 @@
+package com.eldor.speedrunimpostor.world;
+
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.util.SafeLocations;
+import com.eldor.speedrunimpostor.util.Text;
+import io.papermc.paper.event.entity.EntityPortalReadyEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.PortalType;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Gives every match its own freshly generated overworld, Nether and End, made from the next seed
+ * in the configured list and deleted once it is no longer needed. The server's normal world is
+ * left alone and serves as the lobby. With world.fresh-each-match off, matches are played in the
+ * server's own world and this class only looks after respawn points.
+ */
+public final class MatchWorlds implements Listener {
+
+    /** Every folder this class creates, and so every folder it is willing to delete, starts with this. */
+    private static final String PREFIX = "sri_match_";
+    /** Chunks around spawn generated before players are sent in (radius, so 7 x 7). */
+    private static final int PRELOAD_RADIUS = 3;
+
+    private final SpeedrunImpostorPlugin plugin;
+    private final File stateFile;
+
+    private World overworld;
+    private World nether;
+    private World end;
+    private String seedText = "";
+    private boolean preparing;
+
+    /** Position in the seed list for the next match. */
+    private int nextIndex;
+    /** A seed an admin picked for the next match only. */
+    private String forcedSeed;
+    /** World folders that still have to be deleted (kept across restarts). */
+    private final List<String> pendingDelete = new ArrayList<>();
+    private static final int MIN_BORDER_CHUNKS = 8;
+    /** The match worlds have the plugin's border around their spawn right now. */
+    private boolean borderOn;
+
+    public MatchWorlds(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+        this.stateFile = new File(plugin.getDataFolder(), "worlds.yml");
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(stateFile);
+        nextIndex = Math.max(0, yaml.getInt("next-index", 0));
+        forcedSeed = yaml.getString("forced-seed");
+        pendingDelete.addAll(yaml.getStringList("delete"));
+    }
+
+    private void saveState() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("next-index", nextIndex);
+        yaml.set("forced-seed", forcedSeed);
+        yaml.set("delete", new ArrayList<>(pendingDelete));
+        try {
+            yaml.save(stateFile);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not write " + stateFile.getName() + ": " + e.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------ queries
+
+    /** True while the worlds for a match are being generated. */
+    public boolean preparing() {
+        return preparing;
+    }
+
+    public boolean hasWorlds() {
+        return overworld != null;
+    }
+
+    /** The server's own world: the lobby when matches get their own worlds. */
+    public World lobby() {
+        return Bukkit.getWorlds().get(0);
+    }
+
+    /** Where the match is played. */
+    public World overworld() {
+        return overworld != null ? overworld : lobby();
+    }
+
+    public boolean isMatchWorld(World world) {
+        return world != null && (world == overworld || world == nether || world == end);
+    }
+
+    /** The seed of the current match world, or "" when the match uses the server's own world. */
+    public String currentSeed() {
+        return overworld != null ? seedText : "";
+    }
+
+    /** A safe place on the ground at the match's world spawn, never on the meeting platform. */
+    public Location spawnPoint() {
+        return spawnPoint(overworld());
+    }
+
+    public Location spawnPoint(World world) {
+        Location spawn = world.getSpawnLocation();
+        int ceiling = plugin.meetings().roomFloor(world);
+        // Nearest column first, always in the same order, so the start point, the emergency
+        // button and respawns all agree on one spot.
+        for (int ring = 0; ring <= 8; ring++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                for (int dz = -ring; dz <= ring; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
+                        continue;
+                    }
+                    Location ground = SafeLocations.surface(world, spawn.getBlockX() + dx, spawn.getBlockZ() + dz, ceiling - 2);
+                    if (ground != null) {
+                        ground.setYaw(spawn.getYaw());
+                        return ground;
+                    }
+                }
+            }
+        }
+        return spawn.add(0.5, 0, 0.5);
+    }
+
+    // ------------------------------------------------------------------ seeds
+
+    /** Vanilla's rule: a number is used as it is, any other text is hashed. */
+    public static long parseSeed(String text) {
+        String trimmed = text.trim();
+        try {
+            return Long.parseLong(trimmed);
+        } catch (NumberFormatException e) {
+            return trimmed.hashCode();
+        }
+    }
+
+    /** What the next match will use: a forced seed, the next one in the list, or "random". */
+    public String upcomingSeed() {
+        if (forcedSeed != null && !forcedSeed.isBlank()) {
+            return forcedSeed;
+        }
+        List<String> seeds = plugin.settings().seeds;
+        if (seeds.isEmpty() || plugin.settings().seedsRandomOrder) {
+            return "random";
+        }
+        return seeds.get(nextIndex % seeds.size());
+    }
+
+    public void forceNext(String seed) {
+        forcedSeed = seed;
+        saveState();
+    }
+
+    /** Position (1-based) of the seed the next match takes from the list. */
+    public int nextPosition() {
+        List<String> seeds = plugin.settings().seeds;
+        return seeds.isEmpty() ? 0 : nextIndex % seeds.size() + 1;
+    }
+
+    private String takeSeed() {
+        List<String> seeds = plugin.settings().seeds;
+        String chosen;
+        if (forcedSeed != null && !forcedSeed.isBlank()) {
+            chosen = forcedSeed;
+            forcedSeed = null;
+        } else if (seeds.isEmpty()) {
+            chosen = String.valueOf(ThreadLocalRandom.current().nextLong());
+        } else if (plugin.settings().seedsRandomOrder) {
+            chosen = seeds.get(ThreadLocalRandom.current().nextInt(seeds.size()));
+        } else {
+            chosen = seeds.get(nextIndex % seeds.size());
+            nextIndex = (nextIndex + 1) % seeds.size();
+        }
+        saveState();
+        return chosen;
+    }
+
+    // ------------------------------------------------------------------ world border
+
+    /**
+     * Puts the configured border around the match spawn, in the Overworld and the Nether.
+     * Returns its width in blocks, or 0 when there is none.
+     */
+    public int applyBorder() {
+        borderOn = false;
+        int chunks = plugin.settings().borderChunks;
+        if (chunks <= 0 || overworld == null) {
+            return 0;
+        }
+        // Smaller than this and the border would cut through the meeting platform above spawn.
+        int size = Math.max(MIN_BORDER_CHUNKS, chunks) * 16;
+        Location spawn = spawnPoint(overworld);
+        overworld.getWorldBorder().setCenter(spawn.getX(), spawn.getZ());
+        overworld.getWorldBorder().setSize(size);
+        if (nether != null) {
+            // The Nether's border sits over the same place, and is as wide in Nether blocks.
+            nether.getWorldBorder().setCenter(spawn.getX() / 8.0, spawn.getZ() / 8.0);
+            nether.getWorldBorder().setSize(size);
+        }
+        borderOn = true;
+        return size;
+    }
+
+    public boolean borderOn() {
+        return borderOn;
+    }
+
+    /** Takes the border away in both dimensions. */
+    public void openBorder() {
+        if (!borderOn) {
+            return;
+        }
+        borderOn = false;
+        for (World world : new World[] {overworld, nether}) {
+            if (world != null) {
+                world.getWorldBorder().reset();
+            }
+        }
+    }
+
+    /**
+     * Every stronghold is far outside a small border, so the border goes when the run reaches
+     * that stage: the moment the first eye of ender is crafted.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCraft(CraftItemEvent event) {
+        if (!borderOn || !plugin.settings().borderOpens || !plugin.game().isActive()
+                || event.getRecipe().getResult().getType() != Material.ENDER_EYE) {
+            return;
+        }
+        openBorder();
+        plugin.game().broadcast(Text.prefixed("<yellow>An eye of ender has been made. <white>The world border is gone</white>, "
+                + "so the stronghold can be reached."));
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.playSound(online.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 0.9f, 0.8f);
+        }
+    }
+
+    // ------------------------------------------------------------------ creating and deleting
+
+    /**
+     * Generates the worlds for a new match, a step at a time so the server keeps answering players,
+     * then runs whenReady. The worlds of the previous match are deleted afterwards.
+     */
+    public void prepare(CommandSender sender, Runnable whenReady) {
+        if (preparing) {
+            return;
+        }
+        preparing = true;
+        List<World> old = current();
+        String seed = takeSeed();
+        long numeric = parseSeed(seed);
+        String base = PREFIX + Long.toString(System.currentTimeMillis(), 36);
+        plugin.game().broadcast(Text.prefixed("<yellow>Generating a new world for this match. This takes a few seconds..."));
+        plugin.getLogger().info("Match world seed: " + seed + (seed.equals(String.valueOf(numeric)) ? "" : " (" + numeric + ")"));
+
+        World[] made = new World[3];
+        Runnable fail = () -> {
+            preparing = false;
+            for (World world : made) {
+                if (world != null) {
+                    discard(List.of(world));
+                }
+            }
+            sender.sendMessage(Text.prefixed("<red>The match world could not be created; see the console. "
+                    + "Set <white>world.fresh-each-match: false</white> to play in the server's own world."));
+        };
+        step(fail, () -> {
+            made[0] = create(base, World.Environment.NORMAL, numeric);
+            step(fail, () -> {
+                made[1] = create(base + "_nether", World.Environment.NETHER, numeric);
+                step(fail, () -> {
+                    made[2] = create(base + "_the_end", World.Environment.THE_END, numeric);
+                    preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                        overworld = made[0];
+                        nether = made[1];
+                        end = made[2];
+                        seedText = seed;
+                        preparing = false;
+                        try {
+                            whenReady.run();
+                        } finally {
+                            discard(old);
+                        }
+                    }));
+                });
+            });
+        });
+    }
+
+    /** Runs the next step a few ticks later, so keep-alives and chat get through in between. */
+    private void step(Runnable onFailure, Runnable action) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            try {
+                action.run();
+            } catch (RuntimeException e) {
+                plugin.getLogger().severe("Could not create the match world: " + e);
+                onFailure.run();
+            }
+        }, 4L);
+    }
+
+    private World create(String name, World.Environment environment, long seed) {
+        World world = new WorldCreator(name).environment(environment).seed(seed).createWorld();
+        if (world == null) {
+            throw new IllegalStateException("the server refused to create world " + name);
+        }
+        world.setDifficulty(lobby().getDifficulty());
+        return world;
+    }
+
+    private CompletableFuture<Void> preload(World world) {
+        Location spawn = world.getSpawnLocation();
+        int cx = spawn.getBlockX() >> 4;
+        int cz = spawn.getBlockZ() >> 4;
+        List<CompletableFuture<?>> loading = new ArrayList<>();
+        for (int dx = -PRELOAD_RADIUS; dx <= PRELOAD_RADIUS; dx++) {
+            for (int dz = -PRELOAD_RADIUS; dz <= PRELOAD_RADIUS; dz++) {
+                loading.add(world.getChunkAtAsync(cx + dx, cz + dz));
+            }
+        }
+        return CompletableFuture.allOf(loading.toArray(new CompletableFuture[0]));
+    }
+
+    private List<World> current() {
+        List<World> worlds = new ArrayList<>();
+        for (World world : new World[] {overworld, nether, end}) {
+            if (world != null) {
+                worlds.add(world);
+            }
+        }
+        return worlds;
+    }
+
+    /** Sends everyone in the match worlds to the lobby and deletes the worlds. */
+    public void discardCurrent() {
+        List<World> worlds = current();
+        overworld = null;
+        nether = null;
+        end = null;
+        borderOn = false;
+        discard(worlds);
+    }
+
+    private void discard(List<World> worlds) {
+        for (World world : worlds) {
+            // Spectators left in an old match world follow the match into the new one.
+            World target = overworld != null && !worlds.contains(overworld) ? overworld : lobby();
+            for (Player player : new ArrayList<>(world.getPlayers())) {
+                if (player.isDead()) {
+                    player.spigot().respawn();
+                }
+                player.setFallDistance(0f);
+                player.teleport(spawnPoint(target));
+                player.setFallDistance(0f);
+            }
+            Path folder = world.getWorldPath().toAbsolutePath();
+            pendingDelete.add(folder.toString());
+            if (!Bukkit.unloadWorld(world, false)) {
+                plugin.getLogger().warning("Could not unload " + world.getName() + "; its folder is removed at the next restart.");
+            }
+        }
+        saveState();
+        deletePending();
+    }
+
+    /** Called on startup: removes match worlds left behind by a restart or crash. */
+    public void cleanup() {
+        deletePending();
+    }
+
+    /** Called on shutdown: the worlds are still loaded, so their folders go at the next start. */
+    public void markForDeletion() {
+        for (World world : current()) {
+            pendingDelete.add(world.getWorldPath().toAbsolutePath().toString());
+        }
+        saveState();
+    }
+
+    private void deletePending() {
+        List<String> folders = new ArrayList<>(pendingDelete);
+        if (folders.isEmpty()) {
+            return;
+        }
+        List<String> loaded = new ArrayList<>();
+        for (World world : Bukkit.getWorlds()) {
+            loaded.add(world.getWorldPath().toAbsolutePath().toString());
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            List<String> done = new ArrayList<>();
+            for (String folder : folders) {
+                if (loaded.contains(folder)) {
+                    continue;
+                }
+                Path path = Path.of(folder);
+                // Never delete anything this plugin did not create.
+                if (!path.getFileName().toString().toLowerCase(Locale.ROOT).startsWith(PREFIX)) {
+                    done.add(folder);
+                    continue;
+                }
+                try {
+                    deleteTree(path);
+                    done.add(folder);
+                } catch (IOException e) {
+                    plugin.getLogger().warning("Could not delete old match world " + path.getFileName() + " yet: " + e.getMessage());
+                }
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                pendingDelete.removeAll(done);
+                saveState();
+            });
+        });
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        if (!Files.exists(root)) {
+            return;
+        }
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                Files.delete(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path directory, IOException error) throws IOException {
+                Files.delete(directory);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ portals
+
+    /**
+     * A Nether portal in a match world would lead to the server's own Nether or overworld. This
+     * names the match's dimension as the target before the game works out where to come out, so
+     * the usual 8:1 coordinates and portal search apply.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalReady(EntityPortalReadyEvent event) {
+        World from = event.getEntity().getWorld();
+        if (overworld == null || event.getPortalType() != PortalType.NETHER) {
+            return;
+        }
+        if (from == overworld) {
+            event.setTargetWorld(nether);
+        } else if (from == nether) {
+            event.setTargetWorld(overworld);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerPortal(PlayerPortalEvent event) {
+        Location to = redirect(event.getFrom(), event.getTo());
+        if (to != null) {
+            event.setTo(to);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityPortal(EntityPortalEvent event) {
+        Location to = redirect(event.getFrom(), event.getTo());
+        if (to != null) {
+            event.setTo(to);
+        }
+    }
+
+    /** End portals, and anything else still aimed at the server's own worlds, go to the match's. */
+    private Location redirect(Location from, Location to) {
+        if (overworld == null || to == null || to.getWorld() == null
+                || !isMatchWorld(from.getWorld()) || isMatchWorld(to.getWorld())) {
+            return null;
+        }
+        switch (to.getWorld().getEnvironment()) {
+            case NETHER -> {
+                Location out = to.clone();
+                out.setWorld(nether);
+                return out;
+            }
+            case THE_END -> {
+                buildEndPlatform();
+                Location out = to.clone();
+                out.setWorld(end);
+                return out;
+            }
+            default -> {
+                if (from.getWorld() == end) {
+                    return spawnPoint(overworld);
+                }
+                Location out = to.clone();
+                out.setWorld(overworld);
+                return out;
+            }
+        }
+    }
+
+    /** The obsidian platform players arrive on, as the game builds it in its own End. */
+    private void buildEndPlatform() {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                end.getBlockAt(100 + dx, 48, dz).setType(Material.OBSIDIAN, false);
+                for (int y = 49; y <= 51; y++) {
+                    end.getBlockAt(100 + dx, y, dz).setType(Material.AIR, false);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ respawning
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        Location chosen = event.getRespawnLocation();
+        if (overworld != null) {
+            boolean inMatch = isMatchWorld(player.getWorld())
+                    || (plugin.game().isActive() && plugin.game().get(player) != null);
+            // No bed in this match's world: the game would send them to the lobby world's spawn.
+            if (inMatch && !isMatchWorld(chosen.getWorld())) {
+                event.setRespawnLocation(spawnPoint(overworld));
+                return;
+            }
+        }
+        // The meeting platform floats above world spawn and counts as the highest block there.
+        if (plugin.meetings().onRoom(chosen) && !plugin.meetings().active()) {
+            event.setRespawnLocation(spawnPoint(chosen.getWorld()));
+        }
+    }
+}

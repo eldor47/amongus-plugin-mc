@@ -1,0 +1,393 @@
+package com.eldor.speedrunimpostor;
+
+import com.eldor.speedrunimpostor.game.SabotageManager.SabotageType;
+import com.eldor.speedrunimpostor.game.TaskManager.Stage;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
+import com.eldor.speedrunimpostor.util.Loot;
+import org.bukkit.Material;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Pose;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/** Typed view of config.yml. Rebuilt on every reload. */
+public final class Settings {
+
+    /** Per-sabotage configuration. */
+    public static final class Ability {
+        public boolean enabled;
+        public int unlockSeconds;
+        public int durationSeconds;
+        public boolean affectImpostor;
+    }
+
+    private final SpeedrunImpostorPlugin plugin;
+
+    public int durationSeconds;
+    public int minPlayers;
+    public int impostorCount;
+    public int startCountdown;
+    public boolean preparePlayers;
+    public boolean teleportToSpawn;
+    public boolean resetTime;
+    public boolean disablePvp;
+    public boolean hideTabList;
+    public boolean hideNametags;
+    /** An ordinary death (lava, mobs, a fall) keeps the player's items and levels. */
+    public boolean keepInventory;
+
+    public double killRange;
+    public int killCooldown;
+    public int killGrace;
+    public int postMeetingKillCooldown;
+    public boolean killLineOfSight;
+    public boolean killHotkey;
+    public boolean dropInventory;
+    public double reportRange;
+    public Pose bodyPose;
+    /** Players this close to a body see it outlined and labelled. 0 = never. */
+    public double bodyHighlightRange;
+
+    public int emergencyMeetings;
+    /**
+     * Emergency meetings each player may call per match, from anywhere. Above zero this replaces
+     * the shared pool ({@link #emergencyMeetings}) and the need to stand at the button.
+     */
+    public int meetingsPerPlayer;
+    public int emergencyCooldown;
+    public int discussionSeconds;
+    public int votingSeconds;
+    public int resultsSeconds;
+    public boolean endVotingEarly;
+    public boolean revealRole;
+    public boolean showVotes;
+    public boolean callAnywhere;
+    public double buttonRadius;
+    public boolean pauseTimer;
+    public boolean freezeWorld;
+    public int returnProtection;
+    /** Eliminated players are brought to the meeting room for the meeting, then put back. */
+    public boolean bringSpectators;
+    /** Potion effects last as long after a meeting as they had left when it began. */
+    public boolean pausePotions;
+
+    public boolean checkpointsEnabled;
+    public boolean checkpointOverridesBeds;
+    /** Seconds a player waits to respawn when deaths cost no items. 0 = no wait. */
+    public int respawnCountdown;
+    /** "auto" (only when keep-inventory is off), "true" or "false". */
+    public String checkpointButton;
+    public int checkpointCooldown;
+    public Location roomLocation;
+    public Location buttonLocation;
+    public Location fallbackLocation;
+
+    public int sabotageCooldown;
+    public final Map<SabotageType, Ability> abilities = new EnumMap<>(SabotageType.class);
+    public int fatigueLevel;
+    /** Earthquake also slows and weakens; 0 leaves that effect out. */
+    public int slownessLevel;
+    public int weaknessLevel;
+    /** What Rust removes from inventories. */
+    public final Set<Material> rustItems = EnumSet.noneOf(Material.class);
+    /** Spawner mobs that Spawner Lockdown stops; empty means every spawner. */
+    public final Set<EntityType> lockdownMobs = EnumSet.noneOf(EntityType.class);
+    public double chaosMinDistance;
+    public double chaosMaxDistance;
+
+    public boolean tasksEnabled;
+    /** How many personal tasks each player gets from each stage of the run. */
+    public final Map<Stage, Integer> tasksPerStage = new EnumMap<>(Stage.class);
+    public boolean exonerateReward;
+    /** How many of the crew objectives clear an innocent player, per match. */
+    public int specialClears;
+    /** Items for finishing a personal task, by the task's stage. A stage without lines gives nothing. */
+    public final Map<Stage, List<Loot>> taskRewards = new EnumMap<>(Stage.class);
+    /** Percent threshold -> reward id. */
+    public final TreeMap<Integer, String> milestones = new TreeMap<>();
+
+    public int majorSuspects;
+    public int disconnectGrace;
+    public final List<String> ghostBlockedCommands = new ArrayList<>();
+    public String hudTitle;
+    public boolean hideUnreportedDeaths;
+    /** The compact strip at the top of the screen. */
+    public boolean hudStrip;
+    /** Whether the detailed sidebar is open by default; players flip it with /hud. */
+    public boolean hudSidebar;
+
+    public boolean tabletEnabled;
+    /** Hotbar slot index (0-8) the tablet is placed in when it is free. */
+    public int tabletSlot;
+    public String tabletName;
+
+    /** Each match gets a newly generated world, deleted afterwards. */
+    public boolean freshWorld;
+    /** Seeds to play, as written in the config. Empty means a random seed every match. */
+    public final List<String> seeds = new ArrayList<>();
+    public boolean seedsRandomOrder;
+    /** Width of the world border around the match spawn, in chunks; 0 means no border. */
+    public int borderChunks;
+    /** Take the border away once the first eye of ender is crafted, so the stronghold can be reached. */
+    public boolean borderOpens;
+    /** How long a match waits with nobody online before it is called off. */
+    public int abandonSeconds;
+
+    public boolean packEnabled;
+    public boolean packRequired;
+    public int packPort;
+    public String packHost;
+    public String packUrl;
+    public String packPrompt;
+    /** Put the sound files from the plugin's sounds folder in the pack and play them to players who have it. */
+    public boolean packSounds;
+
+    public Settings(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+        load();
+    }
+
+    public void load() {
+        plugin.reloadConfig();
+        FileConfiguration c = plugin.getConfig();
+
+        durationSeconds = Math.max(60, c.getInt("match.duration-seconds", 2400));
+        minPlayers = Math.max(2, c.getInt("match.min-players", 4));
+        impostorCount = Math.max(1, c.getInt("match.impostor-count", 1));
+        startCountdown = Math.max(0, c.getInt("match.start-countdown-seconds", 10));
+        preparePlayers = c.getBoolean("match.prepare-players", true);
+        teleportToSpawn = c.getBoolean("match.teleport-to-spawn", true);
+        resetTime = c.getBoolean("match.reset-time", true);
+        disablePvp = c.getBoolean("match.disable-pvp", true);
+        hideTabList = c.getBoolean("match.hide-tab-list", true);
+        hideNametags = c.getBoolean("match.hide-nametags", false);
+        keepInventory = c.getBoolean("match.keep-inventory", false);
+
+        killRange = Math.max(1.0, c.getDouble("kill.range", 3.0));
+        killCooldown = Math.max(0, c.getInt("kill.cooldown-seconds", 300));
+        killGrace = Math.max(0, c.getInt("kill.grace-seconds", 60));
+        postMeetingKillCooldown = Math.max(0, c.getInt("kill.post-meeting-cooldown-seconds", 30));
+        killLineOfSight = c.getBoolean("kill.require-line-of-sight", true);
+        killHotkey = c.getBoolean("kill.sneak-swap-hotkey", true);
+        dropInventory = c.getBoolean("kill.drop-victim-inventory", true);
+        reportRange = Math.max(1.0, c.getDouble("kill.report-range", 4.0));
+        bodyPose = parsePose(c.getString("kill.body-pose", "SLEEPING"));
+        bodyHighlightRange = Math.max(0.0, c.getDouble("kill.body-highlight-range", 8.0));
+
+        emergencyMeetings = Math.max(0, c.getInt("meeting.emergency-meetings", 3));
+        meetingsPerPlayer = Math.max(0, c.getInt("meeting.calls-per-player", 1));
+        emergencyCooldown = Math.max(0, c.getInt("meeting.emergency-cooldown-seconds", 60));
+        discussionSeconds = Math.max(0, c.getInt("meeting.discussion-seconds", 90));
+        votingSeconds = Math.max(5, c.getInt("meeting.voting-seconds", 20));
+        resultsSeconds = Math.max(2, c.getInt("meeting.results-seconds", 6));
+        endVotingEarly = c.getBoolean("meeting.end-voting-when-all-voted", true);
+        revealRole = c.getBoolean("meeting.reveal-role-on-eject", true);
+        showVotes = c.getBoolean("meeting.show-individual-votes", false);
+        callAnywhere = c.getBoolean("meeting.call-anywhere", false);
+        buttonRadius = Math.max(1.0, c.getDouble("meeting.button-radius", 5.0));
+        pauseTimer = c.getBoolean("meeting.pause-match-timer", true);
+        freezeWorld = c.getBoolean("meeting.freeze-world", true);
+        returnProtection = Math.max(0, c.getInt("meeting.return-protection-seconds", 5));
+        bringSpectators = c.getBoolean("meeting.bring-spectators", true);
+        pausePotions = c.getBoolean("meeting.pause-potion-effects", true);
+
+        checkpointsEnabled = c.getBoolean("checkpoints.enabled", true);
+        checkpointOverridesBeds = c.getBoolean("checkpoints.override-beds", true);
+        respawnCountdown = Math.max(0, c.getInt("checkpoints.respawn-countdown-seconds", 5));
+        checkpointButton = String.valueOf(c.getString("checkpoints.tablet-button", "auto")).trim().toLowerCase(java.util.Locale.ROOT);
+        checkpointCooldown = Math.max(0, c.getInt("checkpoints.teleport-cooldown-seconds", 120));
+        roomLocation = readLocation(c.getConfigurationSection("meeting.room-location"));
+        buttonLocation = readLocation(c.getConfigurationSection("meeting.button-location"));
+        fallbackLocation = readLocation(c.getConfigurationSection("meeting.fallback-location"));
+
+        sabotageCooldown = Math.max(0, c.getInt("sabotage.cooldown-seconds", 300));
+        abilities.clear();
+        for (SabotageType type : SabotageType.values()) {
+            String path = "sabotage.abilities." + type.configKey + ".";
+            Ability ability = new Ability();
+            ability.enabled = c.getBoolean(path + "enabled", true);
+            ability.unlockSeconds = Math.max(0, c.getInt(path + "unlock-seconds", type.defaultUnlock));
+            ability.durationSeconds = Math.max(0, c.getInt(path + "duration-seconds", type.defaultDuration));
+            ability.affectImpostor = c.getBoolean(path + "affect-impostor", type.hitsImpostorByDefault);
+            abilities.put(type, ability);
+        }
+        fatigueLevel = Math.max(1, c.getInt("sabotage.abilities.earthquake.fatigue-level", 3));
+        slownessLevel = Math.max(0, c.getInt("sabotage.abilities.earthquake.slowness-level", 2));
+        weaknessLevel = Math.max(0, c.getInt("sabotage.abilities.earthquake.weakness-level", 1));
+        rustItems.clear();
+        for (String name : c.getStringList("sabotage.abilities.rust.items")) {
+            Material material = Material.matchMaterial(name);
+            if (material == null) {
+                plugin.getLogger().warning("sabotage.abilities.rust.items: unknown item '" + name + "'.");
+            } else {
+                rustItems.add(material);
+            }
+        }
+        lockdownMobs.clear();
+        for (String name : c.getStringList("sabotage.abilities.spawner-lockdown.mobs")) {
+            try {
+                lockdownMobs.add(EntityType.valueOf(name.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("sabotage.abilities.spawner-lockdown.mobs: unknown mob '" + name + "'.");
+            }
+        }
+        chaosMinDistance = Math.max(1.0, c.getDouble("sabotage.abilities.chaos.min-distance", 6));
+        chaosMaxDistance = Math.max(chaosMinDistance, c.getDouble("sabotage.abilities.chaos.max-distance", 16));
+
+        tasksEnabled = c.getBoolean("tasks.enabled", true);
+        tasksPerStage.clear();
+        for (Stage stage : Stage.values()) {
+            tasksPerStage.put(stage, Math.max(0, c.getInt("tasks.per-stage." + stage.configKey(), 1)));
+        }
+        exonerateReward = "exonerate".equalsIgnoreCase(c.getString("tasks.special-reward", "exonerate"));
+        specialClears = exonerateReward ? Math.max(0, c.getInt("tasks.special-clears", 2)) : 0;
+        taskRewards.clear();
+        if (c.getBoolean("tasks.rewards.enabled", true)) {
+            for (Stage stage : Stage.values()) {
+                List<Loot> table = new ArrayList<>();
+                for (Map<?, ?> row : c.getMapList("tasks.rewards." + stage.configKey())) {
+                    Loot loot = Loot.parse(row, "tasks.rewards." + stage.configKey(), plugin.getLogger());
+                    if (loot != null) {
+                        table.add(loot);
+                    }
+                }
+                taskRewards.put(stage, table);
+            }
+        }
+        milestones.clear();
+        ConfigurationSection ms = c.getConfigurationSection("tasks.milestones");
+        if (ms != null) {
+            for (String key : ms.getKeys(false)) {
+                try {
+                    int percent = Integer.parseInt(key);
+                    if (percent > 0 && percent <= 100) {
+                        milestones.put(percent, String.valueOf(ms.get(key)).toLowerCase(Locale.ROOT));
+                    }
+                } catch (NumberFormatException e) {
+                    plugin.getLogger().warning("Ignoring task milestone with non-numeric percent: " + key);
+                }
+            }
+        }
+
+        majorSuspects = Math.max(2, c.getInt("clues.major-suspect-count", 3));
+        disconnectGrace = Math.max(0, c.getInt("disconnect.grace-seconds", 120));
+        abandonSeconds = Math.max(10, c.getInt("disconnect.abandon-after-seconds", 600));
+
+        freshWorld = c.getBoolean("world.fresh-each-match", true);
+        seedsRandomOrder = "random".equalsIgnoreCase(c.getString("world.seed-order", "cycle"));
+        borderChunks = Math.max(0, c.getInt("world.border-size-chunks", 0));
+        borderOpens = c.getBoolean("world.border-opens-for-stronghold", true);
+        seeds.clear();
+        List<?> listed = c.getList("world.seeds");
+        if (listed != null) {
+            for (Object seed : listed) {
+                String text = String.valueOf(seed).trim();
+                if (!text.isEmpty() && !seeds.contains(text)) {
+                    seeds.add(text);
+                }
+            }
+        }
+        ghostBlockedCommands.clear();
+        for (String command : c.getStringList("ghosts.blocked-commands")) {
+            ghostBlockedCommands.add(command.toLowerCase(Locale.ROOT));
+        }
+        hudTitle = c.getString("hud.title", "SPEEDRUN IMPOSTOR");
+        hideUnreportedDeaths = c.getBoolean("hud.hide-unreported-deaths", false);
+        String style = c.getString("hud.style", "strip").toLowerCase(Locale.ROOT);
+        hudStrip = !style.equals("sidebar");
+        hudSidebar = style.equals("sidebar") || style.equals("both");
+
+        tabletEnabled = c.getBoolean("tablet.enabled", true);
+        tabletSlot = Math.max(1, Math.min(9, c.getInt("tablet.hotbar-slot", 9))) - 1;
+        tabletName = c.getString("tablet.name", "Crew Tablet");
+
+        packEnabled = c.getBoolean("resource-pack.enabled", true);
+        packRequired = c.getBoolean("resource-pack.required", false);
+        packPort = Math.max(1, Math.min(65535, c.getInt("resource-pack.port", 8765)));
+        packHost = c.getString("resource-pack.host", "").trim();
+        packUrl = c.getString("resource-pack.url", "").trim();
+        packPrompt = c.getString("resource-pack.prompt",
+                "<white>This server uses a small resource pack for its on-screen HUD and sound effects.");
+        packSounds = c.getBoolean("resource-pack.sounds", true);
+    }
+
+    public Ability ability(SabotageType type) {
+        return abilities.get(type);
+    }
+
+    private Pose parsePose(String name) {
+        try {
+            Pose pose = Pose.valueOf(String.valueOf(name).toUpperCase(Locale.ROOT));
+            if (org.bukkit.entity.Mannequin.validPoses().contains(pose)) {
+                return pose;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // fall through to the warning below
+        }
+        plugin.getLogger().warning("kill.body-pose '" + name + "' is not a valid mannequin pose; using SLEEPING.");
+        return Pose.SLEEPING;
+    }
+
+    private Location readLocation(ConfigurationSection section) {
+        if (section == null || !section.contains("world")) {
+            return null;
+        }
+        World world = Bukkit.getWorld(section.getString("world", ""));
+        if (world == null) {
+            plugin.getLogger().warning("Configured location uses unknown world '" + section.getString("world") + "'.");
+            return null;
+        }
+        return new Location(world, section.getDouble("x"), section.getDouble("y"), section.getDouble("z"),
+                (float) section.getDouble("yaw"), (float) section.getDouble("pitch"));
+    }
+
+    /** Stores (or clears, when location is null) one of the meeting locations and reloads. */
+    public void saveLocation(String key, Location location) {
+        String path = "meeting." + key + "-location";
+        FileConfiguration c = plugin.getConfig();
+        c.set(path, null);
+        if (location == null) {
+            c.createSection(path);
+        } else {
+            c.set(path + ".world", location.getWorld().getName());
+            c.set(path + ".x", round(location.getX()));
+            c.set(path + ".y", round(location.getY()));
+            c.set(path + ".z", round(location.getZ()));
+            c.set(path + ".yaw", round(location.getYaw()));
+            c.set(path + ".pitch", round(location.getPitch()));
+        }
+        plugin.saveConfig();
+        load();
+    }
+
+    /** Replaces the seed list in config.yml and reloads. */
+    public void saveSeeds(List<String> updated) {
+        List<Object> out = new ArrayList<>();
+        for (String seed : updated) {
+            // Whole numbers are written as numbers so the file reads naturally.
+            try {
+                out.add(Long.parseLong(seed));
+            } catch (NumberFormatException e) {
+                out.add(seed);
+            }
+        }
+        plugin.getConfig().set("world.seeds", out);
+        plugin.saveConfig();
+        load();
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+}

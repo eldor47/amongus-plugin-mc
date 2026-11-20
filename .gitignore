@@ -1,0 +1,18 @@
+# Build output (the plugin's and the seed finder's)
+target/
+
+# Local servers: the test server and the seed finder's own server
+test-server/
+tools/seedfinder/server/
+
+# Sound files belong in a server's plugins/SpeedrunImpostor/sounds folder, never in the repository
+*.ogg
+*.mp3
+*.wav
+
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,37 @@
+# SeedFinder: looks for Minecraft Java 26.3 seeds that suit the impostor speedrun.
+# All distances are in blocks. 16 blocks = 1 chunk.
+
+iron:
+  # Structures that count as a source of iron. Any of:
+  #   village, shipwreck, abandoned_camp, ruined_portal, desert_pyramid
+  structures: [village, shipwreck, abandoned_camp]
+  # How far from the world spawn the structure may be.
+  max-distance: 200
+  # Iron the structures within that distance must hold between them. Ingots and raw iron count
+  # as 1, a block as 9, nine nuggets as 1. The chests are rolled with the world's own loot seeds,
+  # so this is what the players will find.
+  min-iron: 4
+  # A village's iron golem drops 3 to 5 ingots; with this on each golem counts as 3.
+  count-golems: true
+
+nether:
+  # From where a portal built at the world spawn comes out, to the bastion.
+  bastion-max-distance: 128
+  # From the bastion to the fortress. 160 = 10 chunks.
+  fortress-max-distance: 160
+
+lava:
+  # Look for a lava pool on the surface near spawn and note it in the results.
+  look: true
+  radius: 96
+  # Lava source blocks at the surface that make a pool. A portal needs 10.
+  min-blocks: 12
+  # true = seeds without such a pool are thrown away.
+  required: false
+
+search:
+  # How many seeds to find before stopping, when no number is given.
+  seeds: 10
+  # Structure positions depend on only part of the seed. For every promising layout this many
+  # complete seeds are tried, each with different terrain and a different spawn.
+  variants-per-candidate: 6

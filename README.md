@@ -1,0 +1,515 @@
+# SpeedrunImpostor
+
+A Paper plugin for the "Minecraft Speedrunners, But 1 Is an Impostor" game mode: a group
+cooperates to kill the Ender Dragon inside a time limit while one secretly assigned player
+eliminates crewmates at close range, triggers sabotages and lies through the meetings.
+
+- **Server:** Paper 26.3 (built against `paper-api 26.3.build.253-stable`)
+- **Java:** 25
+- **Dependencies:** none
+
+## Where to start
+
+| You want to | Read |
+|---|---|
+| Put it on a server and run a match | [Hosting guide](docs/HOSTING.md) |
+| Know the rules and what each role can do | [How it plays](#how-it-plays) |
+| Look up a command or a setting | [Commands](#commands), [Settings worth knowing](#settings-worth-knowing), and the comments in [`config.yml`](src/main/resources/config.yml) |
+| Change the code | [How the code is organised](docs/ARCHITECTURE.md) |
+
+Contents of this page:
+[Build and install](#build-and-install) ·
+[Running a match](#running-a-match) ·
+[How it plays](#how-it-plays) ·
+[Sabotages](#sabotages) ·
+[Commands](#commands) ·
+[Tasks](#tasks) ·
+[Tablet and menus](#tablet-and-menus) ·
+[HUD and resource pack](#hud-and-resource-pack) ·
+[Emergency meetings](#emergency-meetings) ·
+[Checkpoints](#checkpoints) ·
+[Meeting room and emergency button](#meeting-room-and-emergency-button) ·
+[Piglin trades](#piglin-trades) ·
+[Settings worth knowing](#settings-worth-knowing) ·
+[Things the plugin cannot enforce](#things-the-plugin-cannot-enforce)
+
+## Build and install
+
+```
+mvn clean package
+```
+
+Copy `target/speedrunimpostor.jar` into the server's `plugins/` folder and start the server.
+`plugins/SpeedrunImpostor/config.yml` is created on first start; every number in the game
+design (timers, cooldowns, ranges, counts) lives there.
+
+## Running a match
+
+1. Everyone who should play is in **survival**. Anyone in creative or spectator is treated
+   as an observer (camera accounts, admins) and is left alone.
+2. `/impostor start` - a new world is generated for the match (a few seconds), players are
+   healed, cleared and gathered at its spawn, and after a short countdown each one is
+   privately told their role.
+3. The match ends on its own when a win condition is met, or with `/impostor stop`. Players
+   stay in the match world afterwards so they can look around.
+4. `/impostor reset` returns everyone to the lobby in survival and deletes the match world.
+   Starting the next match does this automatically.
+
+### Worlds and seeds
+
+Every match is played in its own overworld, Nether and End, generated when the match starts
+and deleted when the next one starts, on `/impostor reset`, or at the next server start.
+The server's normal world is only the lobby. Portals inside a match world lead to that
+match's own Nether and End, and a player without a bed respawns at the match world's spawn.
+
+Seeds come from `world.seeds` in `config.yml`. They are played in order and the list starts
+again after the last one; `world.seed-order: random` picks any of them instead. With an
+empty list every match gets a random seed.
+
+| Command | What it does |
+|---|---|
+| `/impostor seed` | Current match seed, the next one, and the list |
+| `/impostor seed add <seed>` | Add a seed to the list |
+| `/impostor seed remove <seed or #position>` | Remove one |
+| `/impostor seed next <seed>` | Use this seed for the next match only, then carry on with the list |
+
+The seed of each match is written to the server console when its world is generated.
+Game rules you changed in the lobby world do not carry over to match worlds; difficulty does.
+
+Set `world.fresh-each-match: false` to play in the server's own world instead, as earlier
+versions did. Seeds are then not used.
+
+### World border
+
+`world.border-size-chunks` puts a square world border around the match spawn, to keep players
+near each other. The number is the full width: `30` means 480 blocks across, 240 each way
+from spawn. `0` (the default) means no border. The Nether gets a border of the same width
+over the same spot, which covers eight times the distance.
+
+Every stronghold is at least about 1300 blocks from the middle of the world, so no stronghold
+is ever inside a border of that size. With `world.border-opens-for-stronghold: true` (the
+default) the border disappears in both dimensions the moment the first eye of ender is
+crafted, and everyone is told. Until then the fortress and the bastion have to be inside the
+Nether border, which is what a seed needs to be checked for before it goes on the list.
+The border needs `fresh-each-match`; in the server's own world use `/worldborder` yourself.
+
+### Finding seeds
+
+`find-seeds.bat` looks for seeds that suit the game: iron from a structure near spawn, a
+bastion close to where a portal built at spawn comes out, and a fortress close to that bastion.
+
+```
+find-seeds.bat            search until 10 seeds are found
+find-seeds.bat 25         search until 25 are found
+```
+
+It runs a small Paper server of its own in `tools\seedfinder\server` (port 25597, nobody can
+join), so it never touches the test server or the one you play on. The results are written to
+`found-seeds.txt` next to the script, best first, with the lines to paste into `world.seeds`.
+Seeds from earlier runs stay in the list. Type `stop` in its window to end early.
+
+How it works: the positions where the game tries to place structures follow from the seed by
+plain arithmetic, so thousands of seeds a second can be ruled out without generating
+anything. Each seed that survives is then built as a real world, where the game itself says
+whether the structures generated (that depends on the biome), where the spawn is, and what is
+in the chests. The chest contents are fixed by the seed, so the iron listed is what players
+will find. A village's iron golem counts as 3 iron.
+
+What counts as a good seed is set in `tools\seedfinder\server\plugins\SeedFinder\config.yml`
+(created on the first run):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `iron.structures` | village, shipwreck, abandoned_camp | Also possible: `ruined_portal`, `desert_pyramid` |
+| `iron.max-distance` | `200` | Blocks from spawn to the structure |
+| `iron.min-iron` | `4` | Iron those structures must hold between them |
+| `iron.count-golems` | `true` | Count each village golem as 3 iron |
+| `nether.bastion-max-distance` | `128` | Blocks from the portal exit to the bastion |
+| `nether.fortress-max-distance` | `160` | Blocks from the bastion to the fortress (10 chunks) |
+| `lava.required` | `false` | Only keep seeds with a surface lava pool within `lava.radius` (96) of spawn |
+
+Tighter limits take longer; a required lava pool roughly doubles the time. To look at one
+seed, for example one from a website, start the search server and type
+`seedfinder check <seed>` in its console: it prints the same report and says which limits the
+seed misses.
+
+With a world border, check the listed bastion and fortress against it: a 30-chunk border
+reaches 240 blocks from the portal exit in the Nether.
+
+The finder is a separate plugin (`tools\seedfinder`). Do not install it on the server people
+play on: it creates and deletes two worlds for every seed it tries.
+
+### Testing alone
+
+`/impostor start force` ignores the minimum player count. With fewer than three players the
+match runs in test mode: the "last crewmate" rule is switched off so it does not end
+instantly. `/impostor assign <you> impostor` before starting makes you the impostor.
+
+`/impostor sabotage <blackout|rust|earthquake|lockdown|chaos|crisis>` triggers a sabotage immediately during a
+match, whatever your role. It hits every living player, yourself included, and does not use
+up the impostor's cooldown.
+
+### Local test server
+
+`start-server.bat` (double-click it) rebuilds the plugin, copies the jar into
+`test-server\plugins`, and starts a Paper 26.3 server on port 25565. Join at `localhost` and
+type `stop` in the server window to shut it down.
+
+| Script | What it does |
+|---|---|
+| `start-server.bat` | Build, install, start |
+| `start-server.bat nobuild` | Start with the jar that is already installed |
+| `start-server-new-world.bat` | Same as the first, but deletes the world first (asks before deleting) |
+
+The server runs in online mode, so each tester needs their own Minecraft account. If
+`test-server\paper.jar` is missing the script downloads it again and checks its checksum.
+
+## How it plays
+
+| | Crewmates | Impostor |
+|---|---|---|
+| Goal | Kill the Ender Dragon before time runs out | Run out the clock, or reduce the crew to one |
+| Kill | - | Sneak + swap-hands key (F), or `/eliminate`, within 3 blocks with line of sight |
+| Sabotage | - | `/sabotage` menu, six abilities: see [Sabotages](#sabotages) |
+| Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
+| Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |
+| Voting | Menu opens automatically; the tablet reopens it; or `/vote <player\|skip>` | Same |
+
+- **Bodies** are mannequins wearing the victim's skin. Reporting one starts a meeting and
+  tells everyone who died and roughly when, never who did it.
+- **Meetings** teleport every living player to the meeting room, freeze them and (by
+  default) the whole world and the match clock, then return everyone to where they stood.
+  If that spot is no longer safe, the nearest safe spot or the fallback location is used.
+- **Voting** is anonymous. A strict plurality ejects; ties and skips eject nobody. The
+  ejected player's role is revealed. Voting out the impostor does not end the match: the
+  crew still has to kill the dragon in time, otherwise nobody wins.
+- **Eliminated players** become spectators, drop their items where they died (so blaze rods
+  and eyes of ender are never lost), and can only chat with other ghosts. They are brought to
+  every meeting to listen and put back afterwards, and `/spectate` (or the spectator menu on
+  the number keys) jumps them to any living player.
+- **Tasks** follow the route of a speedrun: every player gets one from each stage (Overworld,
+  Nether, Stronghold), all things a runner does anyway. They fill a shared meter that pays
+  out clues at 25 / 50 / 75 / 100 %. The four shared crew objectives are the run's
+  checkpoints (enter the Nether, find a fortress, find a bastion, find the stronghold). Each
+  one gives every living player a small item, two of the four also clear one innocent
+  player, and the Nether ones say which way the bastion or fortress is. Finishing a task of your own pays a small item reward as well. See [Tasks](#tasks).
+- **Emergency meetings**: every player can call one per match, from anywhere, with the bell
+  on the tablet (it asks first), `/meeting`, or the button at spawn. See
+  [Emergency meetings](#emergency-meetings).
+- **Normal deaths** (lava, mobs, fall damage) are ordinary Minecraft deaths: the player
+  respawns and keeps playing. Only the impostor's ability and votes eliminate. Items are
+  dropped as usual unless `match.keep-inventory` is `true`.
+- **Checkpoints**: once the crew has reached the Nether, anyone who dies respawns where the
+  run has got to instead of back at spawn. See [Checkpoints](#checkpoints).
+
+## Sabotages
+
+One at a time, with a shared cooldown (`sabotage.cooldown-seconds`, 5 minutes). Each unlocks
+at its own point in the match; everyone is told when one is used, never by whom. A meeting
+ends whichever one is running.
+
+| Sabotage | Unlocks | What it does |
+|---|---|---|
+| Blackout | 5:00 | Darkness and Blindness for 15 seconds |
+| Rust | 7:00 | Removes iron ingots, raw iron, nuggets and iron blocks from every inventory, the impostor's too. Tools, armour and buckets are safe |
+| Earthquake | 10:00 | Mining Fatigue III, Slowness II and Weakness for 20 seconds |
+| Spawner Lockdown | 12:00 | Blaze spawners produce nothing for 5 minutes |
+| Chaos | 15:00 | Teleports every living player 6-16 blocks in a random direction |
+| Resource Crisis | 20:00 | No task progress is recorded for 60 seconds |
+
+Times, lengths, effect levels, the Rust item list and the mobs Spawner Lockdown stops are all
+under `sabotage.abilities` in `config.yml`; `enabled: false` removes an ability.
+
+## Commands
+
+| Command | Who | What |
+|---|---|---|
+| `/impostor start [force]` | admin | Start a match |
+| `/impostor stop` | admin | End the match with no winner |
+| `/impostor reset` | admin | Stop, return everyone to the lobby in survival, delete the match world |
+| `/impostor seed [list\|add\|remove\|next]` | admin | The world seeds matches are played on |
+| `/impostor trades [number\|reset]` | admin | What piglins give and how often; `reset` restores the 1.16.1 table |
+| `/impostor status` | admin | Match state, without roles |
+| `/impostor reveal` | admin | Privately list roles (refused for living players) |
+| `/impostor assign <player> <impostor\|crewmate>` | admin | Pick the next impostor, or change a role mid-match |
+| `/impostor skip` | admin | Skip the current meeting phase |
+| `/impostor sabotage <name>` | admin | Test a sabotage now, ignoring unlock times and cooldowns |
+| `/impostor set\|unset <room\|button\|fallback>` | admin | Save your position as a meeting location |
+| `/impostor reload` | admin | Reload `config.yml` |
+| `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
+| `/sabotage [name]` | impostor | Open the menu or trigger one directly |
+| `/report` | players | Report a body within 4 blocks |
+| `/meeting` | players | Call an emergency meeting |
+| `/vote [player\|skip]` | players | Vote, or reopen the menu |
+| `/tasks`, `/role` | players | Open the tasks menu / show your role again |
+| `/hud` | players | Show or hide the detailed sidebar |
+| `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
+
+Permissions: `speedrunimpostor.admin` (op) and `speedrunimpostor.play` (everyone).
+
+## Tasks
+
+Each player gets `tasks.per-stage` tasks (default 1) from each stage, picked at random:
+
+| Stage | Tasks in the default pool |
+|---|---|
+| Overworld | Collect 16 logs, craft an iron pickaxe, craft a bucket, craft a flint and steel, fill a bucket with lava, collect 3 beds, collect 8 food items, kill an iron golem, craft a boat, craft a shield |
+| Nether | Kill 3 blazes, collect 4 blaze rods, collect 6 ender pearls, collect 8 gold ingots, reach a Nether fortress |
+| Stronghold | Craft 2 blaze powder, craft 4 eyes of ender, reach the stronghold, enter the End |
+
+Crew objectives are shared: the first living crewmate to get there completes it for everyone.
+By default they are entering the Nether, finding a fortress, finding a bastion and finding
+the stronghold. Completing one pays out in up to three ways:
+
+- **An item for everyone.** Every living player, the impostor included, gets the same small
+  reward, picked from `tasks.special-rewards.<objective id>`: gold, food or obsidian for
+  entering the Nether; arrows, food or a fire resistance potion for the fortress; gold, string
+  or obsidian for the bastion; a pearl, a bed or arrows for the stronghold.
+- **Clearing a player.** `tasks.special-clears` (default 2) of the objectives also announce
+  one innocent player as not the impostor. They are spread over the run: with four objectives
+  and two clears it is the second and the fourth one completed, whichever those are. Set it to
+  `4` to clear a player every time, `0` or `special-reward: none` for never.
+- **A pointer to the next stop.** Entering the Nether tells everyone which way the nearest
+  bastion lies from the player who went in ("the nearest bastion is NORTH-EAST of Bob");
+  finding the bastion points to the fortress, and the other way round. Nothing is said about
+  a structure the crew has already found. `tasks.special-hints` maps objective ids to
+  structures; `tasks.hint-distance: true` adds a rough distance.
+
+Everything is defined under `tasks:` in `config.yml`. Task types are `COLLECT` (hold the items
+at once), `CRAFT`, `KILL`, `SMELT`, `MINE`, `FIND_STRUCTURE` (stand inside one) and `ENTER`
+(be in a dimension). The impostor gets a list of the same shape; their tasks tick off like
+anyone's, but never add to the crew meter.
+
+Finishing one of your own tasks gives an item: one line picked from `tasks.rewards.<stage>`.
+By default an Overworld task pays food, iron, gold or obsidian; a Nether task gold, a fire
+resistance potion, pearls or obsidian; a Stronghold task pearls, beds, arrows or a golden
+apple. The impostor's fake tasks pay out as well, so a reward never shows who is who.
+`tasks.rewards.enabled: false` turns rewards off.
+
+## Tablet and menus
+
+![Tasks, meeting question, voting and sabotage menus](docs/menus-preview.png)
+
+When a match begins every living player gets a **Crew Tablet** in the last hotbar slot.
+Right-clicking it opens:
+
+- **Tasks** (normally): your own tasks in run order with progress, the crew meter, the shared objectives,
+  and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
+  The impostor's version is headed "Fake tasks". When keep-inventory is off, a compass left
+  of the objectives takes you to the [checkpoint](#checkpoints).
+- **The meeting question** (after clicking the bell): "Call the meeting" or "Cancel".
+- **The ballot** (while voting is open and you have not voted yet): one row per player with
+  five or fewer candidates, two columns of name cards up to twelve. Click anywhere on a card
+  to vote. With more than twelve candidates the plain grid of heads is used instead.
+
+The tablet cannot be dropped, put in a container, crafted with or lost on death, it is not
+dropped when a player is eliminated, and it is removed when the match ends. Settings are
+under `tablet:` in `config.yml` (`enabled`, `hotbar-slot`, `name`).
+
+The menus are ordinary chest menus underneath. With the resource pack, the menu title paints
+a custom screen over the chest and invisible items make whole rows clickable. Without it,
+players get a plain chest with the same items and tooltips, and the tablet looks like a
+knowledge book.
+
+## HUD and resource pack
+
+![The HUD strip in different match states](docs/hud-preview.png)
+
+During a match one compact strip sits at the top centre of the screen:
+
+| Icon | Meaning |
+|---|---|
+| Clock | Time left. Yellow under 5 minutes, red under 1, grey while a meeting pauses it |
+| Clipboard + bar | Crew task meter. Red while Resource Crisis jams it, green when complete |
+| Person | Players still alive |
+| Ghost | You have been eliminated |
+| Sword (impostor only) | Kill cooldown, or a green tick when ready |
+| Bolt / padlock (impostor only) | Sabotage cooldown, time left on a running sabotage, or time until the first unlock |
+
+Everything else (meetings left, next sabotage unlock, your own task list) is on the detailed
+sidebar, which each player opens and closes with `/hud`. Set `hud.style` to `sidebar` or
+`both` to bring the old always-on sidebar back.
+
+The icons come from a small resource pack that the plugin builds and hands to players when
+they join. Players who turn it down, or have not finished loading it, see the same strip as
+plain text on a normal boss bar.
+
+- **Delivery.** The plugin serves the pack from its own web server on port 8765
+  (`resource-pack.port`) at whatever address the player used to join. Friends joining over
+  the internet need that port forwarded along with the game port. Alternatively upload
+  `plugins/SpeedrunImpostor/hud-pack.zip` anywhere that gives a direct download link and
+  put the link in `resource-pack.url`; re-upload it whenever the plugin is updated.
+- **Changing the art.** The textures are in `src/main/resources/pack` (`textures` for the
+  strip and menu screens, `items` for the tablet and menu icons). Edit them in
+  an image editor, or edit the pixel grids in `tools/make_hud_textures.py` and run it, then
+  rebuild. Glyph widths are measured from the images, so no code changes are needed as long
+  as each sheet keeps its cell size and cell count.
+- **Boss bars.** The strip rides on a blue boss bar that the pack makes invisible. Any other
+  plugin that shows a blue boss bar will lose its bar graphic (not its text) for players
+  with the pack.
+
+### Sound effects
+
+The plugin has no audio of its own: every moment in a match plays an ordinary Minecraft
+sound. To use a sound of your own for a moment, put an Ogg Vorbis file with the name below
+in `plugins/SpeedrunImpostor/sounds` and restart the server. It goes into the resource pack,
+and players who have the pack hear it instead of the Minecraft sound.
+
+| File | Plays when | Who hears it |
+|---|---|---|
+| `reveal.ogg` | The role title comes up at the start | Everyone, the same sound for both roles |
+| `kill.ogg` | The impostor eliminates someone | The killer and the victim only |
+| `victory.ogg` / `defeat.ogg` | The match ends | Each player hears whether their own side won |
+| `meeting.ogg` | The emergency button is pressed | Everyone |
+| `report.ogg` | A body is reported | Everyone |
+| `voting.ogg` | Voting opens | Living players |
+| `vote.ogg` | A vote is cast (silent without a file) | The voter only |
+| `eject.ogg` | Someone is voted out | Everyone |
+| `skip.ogg` | The vote ends with nobody voted out | Everyone |
+| `task.ogg` | You finish a task | You only |
+| `milestone.ogg` | The crew's tasks reach a milestone | Everyone |
+| `sabotage.ogg` | A sabotage begins | Everyone |
+
+- **Format.** The file must be Ogg Vorbis; a renamed mp3 or wav is turned down with a
+  console warning. Mono or stereo both work.
+- **Volume.** They play on the Master volume slider and follow the player, so they do not
+  fade when someone walks away or is teleported to a meeting.
+- **Who hears them.** Only players who accepted the pack. Everyone else keeps the Minecraft
+  sounds. Players get a changed pack the next time they join.
+- **Hosting the pack yourself.** If you use `resource-pack.url`, upload the new
+  `hud-pack.zip` after changing the folder.
+- **Switching them off.** `resource-pack.sounds: false` ignores the folder.
+- **Rights.** The files stay on your server and are not part of the plugin. If they come
+  from a game or another creator, keep them to private matches and do not publish the pack.
+
+## Emergency meetings
+
+Each player may call `meeting.calls-per-player` emergency meetings per match (default 1),
+from anywhere, including the Nether and the End:
+
+- the **bell** in the tablet's tasks menu, which opens a "Call the meeting / Cancel" screen
+  so a stray click cannot spend the call;
+- `/meeting`, which calls it straight away;
+- the button at spawn, which asks first like the bell.
+
+A used call does not come back, and nobody can call one during the first
+`meeting.emergency-cooldown-seconds` (60) of the match or that long after another meeting.
+Reporting a body is separate and unlimited.
+
+Set `meeting.calls-per-player: 0` for the older rule: the whole lobby shares
+`meeting.emergency-meetings` (3), and they can only be called at the button unless
+`meeting.call-anywhere` is `true`.
+
+During a meeting:
+
+- **Eliminated players are brought to the room** so they can listen (with proximity voice
+  chat they hear the discussion), and are put back where they were watching from when it
+  ends. `meeting.bring-spectators: false` leaves them where they are.
+- **Potion effects are paused.** Players keep ticking while the world is frozen, so a fire
+  resistance potion would otherwise run down during the talk. Every effect has as much time
+  left after the meeting as it had when the meeting began (`meeting.pause-potion-effects`).
+
+## Checkpoints
+
+The checkpoint is where the run has got to. It moves to the spot where each crew objective is
+completed (the Nether portal, the fortress, the bastion, the stronghold), and to the End
+portal when the first player goes through it. Everyone is told: "Checkpoint: the bastion."
+
+- **Dying takes you there.** After the first checkpoint, a player who dies respawns at it
+  rather than at world spawn, so nobody has to be teleported back to the group by hand.
+  `checkpoints.override-beds: false` lets a player's own bed or respawn anchor win.
+- **With `match.keep-inventory: true`** dying costs no items, so it costs a moment instead:
+  the player waits `checkpoints.respawn-countdown-seconds` (5) as a spectator held in place,
+  with a countdown on screen, and then plays on. A meeting called during the wait ends it.
+- **With keep-inventory off** there is no wait, and the tablet's tasks menu gets a
+  **Go to the checkpoint** button (the compass left of the objectives), so nobody has to die
+  and lose their items to catch up. Each player can use it once every
+  `checkpoints.teleport-cooldown-seconds` (120). `checkpoints.tablet-button` is `auto` for
+  this rule, `true` to always show the button, `false` to never show it.
+
+`checkpoints.enabled: false` turns all of it off: deaths lead to world spawn or a bed as in
+the normal game.
+
+## Meeting room and emergency button
+
+With nothing configured the plugin builds a lit platform in the sky above the match world's
+spawn for meetings and places the emergency button on the ground at spawn, where players
+start. Both are removed when the match ends. Players who die never respawn on the platform.
+
+To use your own meeting room, stand in it and run `/impostor set room`; it can be in the
+lobby world. `/impostor set button` and `/impostor set fallback` only apply when matches are
+played in the server's own world (`world.fresh-each-match: false`), because a new match
+world has no builds in it.
+
+
+## Piglin trades
+
+During a match, piglins use the table under `piglin-trades:` in `config.yml` instead of the
+game's own. Each trade picks one line by weight. The default is the table of Java 1.16.1, the
+version most speedruns are played on:
+
+| Item | Amount | Chance |
+|---|---|---|
+| Enchanted book (Soul Speed) | 1 | 1.18% |
+| Iron boots (Soul Speed) | 1 | 1.89% |
+| Iron nugget | 9-36 | 2.36% |
+| Splash potion of Fire Resistance | 1 | 2.36% |
+| Potion of Fire Resistance | 1 | 2.36% |
+| Nether quartz | 8-16 | 4.73% |
+| Glowstone dust | 5-12 | 4.73% |
+| Magma cream | 2-6 | 4.73% |
+| Ender pearl | 4-8 | 4.73% |
+| String | 8-24 | 4.73% |
+| Fire charge | 1-5 | 9.46% |
+| Gravel | 8-16 | 9.46% |
+| Leather | 4-10 | 9.46% |
+| Nether brick | 4-16 | 9.46% |
+| Obsidian | 1 | 9.46% |
+| Crying obsidian | 1-3 | 9.46% |
+| Soul sand | 4-16 | 9.46% |
+
+Current versions of the game give pearls on about 2% of trades, and 2-4 of them.
+
+`/impostor trades` lists the chances the server is using right now, and `/impostor trades
+10000` also plays that many trades out and shows how often each line came up.
+
+A `config.yml` written by an earlier version of the plugin still holds the old, more generous
+table (pearls on 20% of trades, plus a guarantee every 6 trades). `/impostor trades reset`
+replaces the table and the guarantee in the file with the defaults above.
+
+`pearl-guarantee: 6` would mean never more than five trades in a row without pearls; the
+default `0` leaves it to chance, as 1.16.1 does. A line can carry `potion: FIRE_RESISTANCE`
+or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book). Set
+`piglin-trades.enabled: false` to leave piglins alone.
+
+## Settings worth knowing
+
+| Setting | Default | Why you might change it |
+|---|---|---|
+| `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
+| `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
+| `match.keep-inventory` | `false` | When true, dying to lava, mobs or a fall costs no items or levels. Players the impostor eliminates still drop everything. |
+| `hud.hide-unreported-deaths` | `false` | When true, the alive / eliminated counters only change at meetings. |
+| `meeting.pause-match-timer` | `true` | Meetings do not eat into the 40 minutes. |
+| `meeting.freeze-world` | `true` | Mobs, furnaces and the dragon stop while everyone is away. |
+| `meeting.pause-potion-effects` | `true` | Potion effects have as much time left after a meeting as before it. |
+| `meeting.bring-spectators` | `true` | Eliminated players are brought to the meeting room to listen, then put back. |
+| `checkpoints.respawn-countdown-seconds` | `5` | The wait before respawning when keep-inventory is on. `0` for none. |
+| `checkpoints.teleport-cooldown-seconds` | `120` | How often a player may use the tablet's checkpoint button. |
+| `resource-pack.sounds` | `true` | Sound files in `plugins/SpeedrunImpostor/sounds` replace the Minecraft sounds for players with the pack. |
+| `kill.cooldown-seconds` | `300` | Raise to 360-420 if the impostor wins too often. |
+| `kill.body-pose` | `SLEEPING` | How the body lies: `SLEEPING`, `SWIMMING`, `STANDING`, `SNEAKING`. |
+| `kill.body-highlight-range` | `8.0` | Players this close to a body see it outlined, through blocks too, with a "Right-click to report" label. `0` turns it off. |
+
+## Things the plugin cannot enforce
+
+- **Voice chat.** Ghosts are cut off from in-game chat and private messages, but Discord or
+  a voice mod has to be handled by the host.
+- **Indirect griefing.** PvP damage between players is blocked, but lava buckets, TNT and
+  similar tricks are ordinary Minecraft and are left to your rules.
+- **Disconnects.** A living player who is offline for more than `disconnect.grace-seconds`
+  is removed from the match. This applies to the impostor too, and their role is not
+  announced. If everybody drops at once (a network problem or a frozen server), the match
+  waits with its clock stopped for up to `disconnect.abandon-after-seconds` and carries on
+  when the first player is back. If a match is interrupted by a crash or restart it is
+  aborted cleanly on the next start (match world deleted, ghosts restored); it is not resumed.

@@ -1,0 +1,907 @@
+package com.eldor.speedrunimpostor.game;
+
+import com.eldor.speedrunimpostor.Settings;
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.hud.Sfx;
+import com.eldor.speedrunimpostor.gui.Icons;
+import com.eldor.speedrunimpostor.gui.MenuLayouts;
+import com.eldor.speedrunimpostor.game.BodyManager.Body;
+import com.eldor.speedrunimpostor.game.GameManager.Cause;
+import com.eldor.speedrunimpostor.util.SafeLocations;
+import com.eldor.speedrunimpostor.util.Text;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Body reports, emergency meetings, the meeting room, the emergency button and voting. */
+public final class MeetingManager {
+
+    public enum Phase { DISCUSSION, VOTING, RESULTS }
+
+    /** Vote target meaning "skip". */
+    public static final UUID SKIP = new UUID(0L, 0L);
+
+    /** Inventory holder that marks the voting menu. */
+    public static final class VoteMenu implements InventoryHolder {
+        private Inventory inventory;
+        private final Map<Integer, UUID> slots = new HashMap<>();
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+
+        public UUID targetAt(int slot) {
+            return slots.get(slot);
+        }
+    }
+
+    private final SpeedrunImpostorPlugin plugin;
+    private final NamespacedKey stationKey;
+    /** Stored on a seated player: where to put them back if the server dies before the meeting ends. */
+    private final NamespacedKey returnKey;
+
+    private boolean active;
+    private Phase phase = Phase.DISCUSSION;
+    private int secondsLeft;
+    private int phaseLength = 1;
+    private int lastMeetingEnd;
+    private boolean frozeWorld;
+    private BossBar bar;
+    private final Map<UUID, UUID> votes = new LinkedHashMap<>();
+
+    /** Blocks replaced by the generated meeting platform, with what was there before. */
+    private final Map<Block, BlockData> roomBlocks = new LinkedHashMap<>();
+    private Location roomCenter;
+    private Location stationLocation;
+    /** The generated sky platform, when there is one: its world, centre column and floor height. */
+    private World skyWorld;
+    private int skyX;
+    private int skyZ;
+    private int skyFloor;
+    private final List<UUID> stationEntities = new ArrayList<>();
+    /** Eliminated players brought to this meeting, with where they were watching from. */
+    private final Map<UUID, Location> spectatorReturns = new LinkedHashMap<>();
+    /** What each seated player's potion effects had left when the meeting began. */
+    private final Map<UUID, List<PotionEffect>> pausedEffects = new LinkedHashMap<>();
+
+    public MeetingManager(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+        this.stationKey = new NamespacedKey(plugin, "station");
+        this.returnKey = new NamespacedKey(plugin, "meeting_return");
+    }
+
+    public boolean active() {
+        return active;
+    }
+
+    public boolean votingOpen() {
+        return active && phase == Phase.VOTING;
+    }
+
+    public boolean hasVoted(UUID voter) {
+        return votes.containsKey(voter);
+    }
+
+    public Phase phase() {
+        return phase;
+    }
+
+    public int secondsLeft() {
+        return secondsLeft;
+    }
+
+    /** Living participants cannot move, interact or take damage while a meeting is active. */
+    public boolean isFrozen(Player player) {
+        return active && plugin.game().isLiving(player.getUniqueId());
+    }
+
+    /** Height of the sky platform's floor in this world, or a huge number when it has none. */
+    public int roomFloor(World world) {
+        return skyWorld != null && skyWorld == world ? skyFloor : Integer.MAX_VALUE;
+    }
+
+    /** True for a spot on (or above) the generated sky platform. */
+    public boolean onRoom(Location location) {
+        return skyWorld != null && location.getWorld() == skyWorld && location.getY() >= skyFloor
+                && Math.abs(location.getBlockX() - skyX) <= 9 && Math.abs(location.getBlockZ() - skyZ) <= 9;
+    }
+
+    public boolean isStation(Entity entity) {
+        return entity.getPersistentDataContainer().has(stationKey, PersistentDataType.BYTE);
+    }
+
+    // ------------------------------------------------------------------ match setup and teardown
+
+    /** Prepares the meeting room and emergency button for a new match. */
+    void setup() {
+        active = false;
+        votes.clear();
+        lastMeetingEnd = 0;
+        Settings settings = plugin.settings();
+        World main = plugin.worlds().overworld();
+        skyWorld = null;
+        // A configured button only counts if it is in the world this match is played in.
+        if (settings.buttonLocation != null && settings.buttonLocation.getWorld() == main) {
+            stationLocation = settings.buttonLocation.clone();
+        } else {
+            // The same spot players are sent to at the start, so the button is always in reach.
+            stationLocation = plugin.worlds().spawnPoint(main);
+        }
+        if (settings.roomLocation != null) {
+            roomCenter = settings.roomLocation.clone();
+        } else {
+            buildSkyRoom(main);
+        }
+        spawnStation();
+
+        List<String> changed = new ArrayList<>();
+        for (Map.Entry<Block, BlockData> entry : roomBlocks.entrySet()) {
+            Block block = entry.getKey();
+            changed.add(block.getWorld().getName() + ";" + block.getX() + ";" + block.getY() + ";" + block.getZ()
+                    + ";" + entry.getValue().getAsString());
+        }
+        plugin.crashGuard().write(changed);
+    }
+
+    /** Called when the match ends for any reason. */
+    void shutdown(boolean midMeeting) {
+        if (active || midMeeting) {
+            finish(false);
+        }
+        if (frozeWorld) {
+            Bukkit.getServerTickManager().setFrozen(false);
+            frozeWorld = false;
+        }
+        for (Map.Entry<Block, BlockData> entry : roomBlocks.entrySet()) {
+            entry.getKey().setBlockData(entry.getValue(), false);
+        }
+        roomBlocks.clear();
+        skyWorld = null;
+        if (stationLocation != null && stationLocation.getWorld() != null) {
+            stationLocation.getChunk();
+        }
+        for (UUID id : stationEntities) {
+            Entity entity = Bukkit.getEntity(id);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        stationEntities.clear();
+    }
+
+    /** A lit platform high above world spawn, ringed with invisible walls. */
+    private void buildSkyRoom(World world) {
+        Location spawn = world.getSpawnLocation();
+        int cx = spawn.getBlockX();
+        int cz = spawn.getBlockZ();
+        int floorY = world.getMaxHeight() - 12;
+        for (int dx = -9; dx <= 9; dx++) {
+            for (int dz = -9; dz <= 9; dz++) {
+                double distance = Math.sqrt(dx * dx + dz * dz);
+                if (distance <= 7.5) {
+                    Material floor = (dx % 4 == 0 && dz % 4 == 0) ? Material.SEA_LANTERN
+                            : distance > 6.5 ? Material.POLISHED_BLACKSTONE : Material.SMOOTH_QUARTZ;
+                    replace(world.getBlockAt(cx + dx, floorY, cz + dz), floor);
+                } else if (distance <= 8.7) {
+                    for (int dy = 0; dy <= 3; dy++) {
+                        replace(world.getBlockAt(cx + dx, floorY + dy, cz + dz), Material.BARRIER);
+                    }
+                }
+            }
+        }
+        roomCenter = new Location(world, cx + 0.5, floorY + 1, cz + 0.5);
+        skyWorld = world;
+        skyX = cx;
+        skyZ = cz;
+        skyFloor = floorY;
+    }
+
+    private void replace(Block block, Material material) {
+        roomBlocks.putIfAbsent(block, block.getBlockData());
+        block.setType(material, false);
+    }
+
+    /** The emergency button: display entities only, so it cannot be mined or pushed away. */
+    private void spawnStation() {
+        World world = stationLocation.getWorld();
+        Location base = new Location(world, stationLocation.getX(), stationLocation.getY(), stationLocation.getZ());
+
+        BlockDisplay pedestal = world.spawn(base, BlockDisplay.class, entity -> {
+            entity.setBlock(Material.POLISHED_BLACKSTONE.createBlockData());
+            entity.setTransformation(new Transformation(new Vector3f(-0.3f, 0f, -0.3f), new AxisAngle4f(),
+                    new Vector3f(0.6f, 0.9f, 0.6f), new AxisAngle4f()));
+            markStation(entity);
+        });
+        BlockDisplay button = world.spawn(base, BlockDisplay.class, entity -> {
+            entity.setBlock(Material.REDSTONE_BLOCK.createBlockData());
+            entity.setTransformation(new Transformation(new Vector3f(-0.2f, 0.9f, -0.2f), new AxisAngle4f(),
+                    new Vector3f(0.4f, 0.2f, 0.4f), new AxisAngle4f()));
+            entity.setBrightness(new Display.Brightness(15, 15));
+            markStation(entity);
+        });
+        TextDisplay label = world.spawn(base.clone().add(0, 1.5, 0), TextDisplay.class, entity -> {
+            entity.text(Text.mm("<red><bold>EMERGENCY MEETING</bold></red><newline><gray>Right-click to call"));
+            entity.setBillboard(Display.Billboard.CENTER);
+            entity.setBackgroundColor(Color.fromARGB(120, 0, 0, 0));
+            markStation(entity);
+        });
+        Interaction click = world.spawn(base, Interaction.class, entity -> {
+            entity.setInteractionWidth(1.0f);
+            entity.setInteractionHeight(1.3f);
+            entity.setResponsive(true);
+            markStation(entity);
+        });
+        stationEntities.add(pedestal.getUniqueId());
+        stationEntities.add(button.getUniqueId());
+        stationEntities.add(label.getUniqueId());
+        stationEntities.add(click.getUniqueId());
+    }
+
+    private void markStation(Entity entity) {
+        entity.setPersistent(true);
+        plugin.tag(entity);
+        entity.getPersistentDataContainer().set(stationKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    // ------------------------------------------------------------------ calling meetings
+
+    /** True when meetings can be called from the tablet or /meeting without standing at the button. */
+    public boolean callableAnywhere() {
+        return plugin.settings().meetingsPerPlayer > 0 || plugin.settings().callAnywhere;
+    }
+
+    /** Emergency meetings this player can still call: their own, or the crew's shared ones. */
+    public int callsLeft(Player player) {
+        if (plugin.settings().meetingsPerPlayer <= 0) {
+            return plugin.game().emergencyLeft();
+        }
+        PlayerData pd = plugin.game().get(player);
+        return pd == null ? 0 : pd.meetingsLeft;
+    }
+
+    /** Seconds until an emergency meeting may be called again. */
+    public int emergencyCooldownLeft() {
+        return Math.max(0, lastMeetingEnd + plugin.settings().emergencyCooldown - plugin.game().elapsed());
+    }
+
+    /**
+     * Why this player cannot call an emergency meeting right now, as a MiniMessage line, or null
+     * when they can. remote is false only when the physical button was used.
+     */
+    public String emergencyRefusal(Player caller, boolean remote) {
+        GameManager game = plugin.game();
+        Settings settings = plugin.settings();
+        if (!game.isLiving(caller.getUniqueId())) {
+            return "<red>Only living players in the match can call a meeting.";
+        }
+        if (!game.isRunning()) {
+            return "<red>You cannot call a meeting right now.";
+        }
+        if (callsLeft(caller) <= 0) {
+            return settings.meetingsPerPlayer > 0
+                    ? "<red>You have already used your emergency meeting" + (settings.meetingsPerPlayer > 1 ? "s" : "") + " this match."
+                    : "<red>There are no emergency meetings left this match.";
+        }
+        int wait = emergencyCooldownLeft();
+        if (wait > 0) {
+            return "<red>Emergency meetings are on cooldown for " + Text.time(wait) + ".";
+        }
+        if (remote && !callableAnywhere()) {
+            boolean near = caller.getWorld() == stationLocation.getWorld()
+                    && caller.getLocation().distance(stationLocation) <= settings.buttonRadius;
+            if (!near) {
+                return "<red>You must be at the emergency button (" + stationLocation.getBlockX() + ", "
+                        + stationLocation.getBlockY() + ", " + stationLocation.getBlockZ() + ").";
+            }
+        }
+        return null;
+    }
+
+    /** Calls an emergency meeting if the player may. remote is false only when the physical button was used. */
+    public void callEmergency(Player caller, boolean remote) {
+        String refusal = emergencyRefusal(caller, remote);
+        if (refusal != null) {
+            caller.sendMessage(Text.prefixed(refusal));
+            return;
+        }
+        if (plugin.settings().meetingsPerPlayer > 0) {
+            plugin.game().get(caller).meetingsLeft--;
+        } else {
+            plugin.game().useEmergencyMeeting();
+        }
+        begin(caller, null);
+    }
+
+    public void report(Player reporter, Body body) {
+        GameManager game = plugin.game();
+        if (!game.isLiving(reporter.getUniqueId()) || !game.isRunning()) {
+            return;
+        }
+        begin(reporter, body);
+    }
+
+    private void begin(Player caller, Body body) {
+        GameManager game = plugin.game();
+        Settings settings = plugin.settings();
+        // Anyone counting down to a respawn comes back now, so they can be seated like everyone else.
+        plugin.checkpoints().releaseAll();
+        game.setState(GameState.MEETING);
+        active = true;
+        votes.clear();
+        spectatorReturns.clear();
+        pausedEffects.clear();
+        plugin.sabotage().clearEffects();
+        game.publishDeaths();
+        plugin.bodies().clearAll();
+
+        List<Player> seated = game.onlineLiving();
+        for (int i = 0; i < seated.size(); i++) {
+            Player player = seated.get(i);
+            if (player.isDead()) {
+                player.spigot().respawn();
+            }
+            game.get(player).returnLocation = player.getLocation();
+            rememberReturn(player);
+            calm(player);
+            pauseEffects(player);
+            player.teleport(seat(i, seated.size()));
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            bringSpectator(online);
+        }
+        if (settings.freezeWorld && !Bukkit.getServerTickManager().isFrozen()) {
+            Bukkit.getServerTickManager().setFrozen(true);
+            frozeWorld = true;
+        }
+
+        if (body != null) {
+            game.broadcastTitle(Text.mm("<red><bold>BODY REPORTED"),
+                    Text.mm("<gray><reporter> found <victim>'s body", "reporter", caller.getName(), "victim", body.name), 4);
+            game.broadcast(Text.prefixed("<red><reporter> reported <victim>'s body. <gray><victim> died <ago>.", "reporter", caller.getName(),
+                    "victim", body.name, "ago", Text.roughAgo(game.elapsed() - body.diedAt)));
+        } else {
+            game.broadcastTitle(Text.mm("<yellow><bold>EMERGENCY MEETING"), Text.mm("<gray>Called by <name>", "name", caller.getName()), 4);
+            game.broadcast(settings.meetingsPerPlayer > 0
+                    ? Text.prefixed("<yellow><name> called an emergency meeting.", "name", caller.getName())
+                    : Text.prefixed("<yellow><name> called an emergency meeting. <gray>(<left> left this match)", "name", caller.getName(),
+                            "left", String.valueOf(game.emergencyLeft())));
+        }
+        List<String> dead = game.participants().stream().filter(pd -> !pd.alive).map(pd -> pd.name).sorted().toList();
+        game.broadcast(Text.prefixed("<gray>Eliminated so far: <white><names>", "names", dead.isEmpty() ? "nobody" : String.join(", ", dead)));
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            (body != null ? Sfx.REPORT : Sfx.MEETING).play(plugin, online);
+        }
+
+        bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.showBossBar(bar);
+        }
+        if (settings.discussionSeconds > 0) {
+            setPhase(Phase.DISCUSSION, settings.discussionSeconds);
+            game.broadcast(Text.prefixed("<gray>Discuss! Voting opens in <white><time></white>.", "time", Text.time(settings.discussionSeconds)));
+        } else {
+            startVoting();
+        }
+        plugin.hud().update();
+    }
+
+    private void calm(Player player) {
+        player.closeInventory();
+        player.leaveVehicle();
+        player.setGliding(false);
+        if (player.isSleeping()) {
+            player.wakeup(false);
+        }
+        player.setFireTicks(0);
+        player.setFallDistance(0f);
+        player.setVelocity(new Vector(0, 0, 0));
+    }
+
+    /** Seats are spread evenly on a circle around the room centre, facing inwards. */
+    private Location seat(int index, int total) {
+        if (total <= 1) {
+            return roomCenter.clone();
+        }
+        double radius = Math.max(2.0, Math.min(5.5, total * 0.45));
+        double angle = 2 * Math.PI * index / total;
+        Location seat = roomCenter.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+        if (!SafeLocations.canStand(seat.getBlock())) {
+            Location near = SafeLocations.findNear(seat, 1, 3);
+            if (near == null) {
+                return roomCenter.clone();
+            }
+            seat = near;
+        }
+        Vector toCenter = roomCenter.toVector().subtract(seat.toVector()).setY(0);
+        if (toCenter.lengthSquared() > 1.0e-4) {
+            seat.setDirection(toCenter);
+        }
+        return seat;
+    }
+
+    /** A living player who (re)joins mid-meeting is brought straight into the room. */
+    void seatLateJoiner(PlayerData pd, Player player) {
+        if (!active) {
+            return;
+        }
+        pd.returnLocation = player.getLocation();
+        rememberReturn(player);
+        calm(player);
+        pauseEffects(player);
+        player.teleport(roomCenter.clone());
+        if (phase == Phase.VOTING) {
+            openVoteMenu(player);
+        }
+    }
+
+    /** A player leaving mid-meeting is put back first, so they do not log back in inside the room. */
+    void handleQuit(PlayerData pd, Player player) {
+        resumeEffects(player);
+        if (pd.returnLocation != null) {
+            player.teleport(resolve(pd.returnLocation));
+            player.getPersistentDataContainer().remove(returnKey);
+            pd.returnLocation = null;
+        }
+    }
+
+    // ------------------------------------------------------------------ spectators and potion effects
+
+    /**
+     * Brings an eliminated player (or someone only watching) into the meeting room, so they can
+     * follow the discussion. They are free to fly off again, and are put back when it ends.
+     */
+    public void bringSpectator(Player player) {
+        if (!active || roomCenter == null || !plugin.settings().bringSpectators
+                || player.getGameMode() != GameMode.SPECTATOR || !plugin.ghosts().isFlagged(player)
+                || plugin.game().isLiving(player.getUniqueId()) || spectatorReturns.containsKey(player.getUniqueId())) {
+            return;
+        }
+        spectatorReturns.put(player.getUniqueId(), player.getLocation());
+        player.setSpectatorTarget(null);
+        Location above = roomCenter.clone().add(0, 2.5, 0);
+        above.setPitch(35f);
+        player.teleport(above);
+        player.sendMessage(Text.prefixed("<gray>You were brought to the meeting. You go back to where you were when it ends."));
+    }
+
+    /** A spectator leaving mid-meeting is put back first, like the living are. */
+    public void spectatorQuit(Player player) {
+        Location back = spectatorReturns.remove(player.getUniqueId());
+        if (back != null && back.getWorld() != null) {
+            player.teleport(back);
+        }
+    }
+
+    private void returnSpectators() {
+        for (Map.Entry<UUID, Location> entry : spectatorReturns.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            Location back = entry.getValue();
+            if (player != null && player.getGameMode() == GameMode.SPECTATOR && back.getWorld() != null
+                    && Bukkit.getWorld(back.getWorld().getUID()) != null) {
+                player.setSpectatorTarget(null);
+                player.teleport(back);
+            }
+        }
+        spectatorReturns.clear();
+    }
+
+    /** Players keep ticking while the world is frozen, so their potions would run down during the talk. */
+    private void pauseEffects(Player player) {
+        if (plugin.settings().pausePotions) {
+            pausedEffects.put(player.getUniqueId(), new ArrayList<>(player.getActivePotionEffects()));
+        }
+    }
+
+    /** Gives each effect back the time it had when the meeting began. */
+    private void resumeEffects(Player player) {
+        List<PotionEffect> effects = pausedEffects.remove(player.getUniqueId());
+        if (effects == null) {
+            return;
+        }
+        for (PotionEffect effect : effects) {
+            // Adding the same effect with more time left only tops the time up; an expired one comes back.
+            player.addPotionEffect(effect);
+        }
+    }
+
+    private void rememberReturn(Player player) {
+        Location at = player.getLocation();
+        player.getPersistentDataContainer().set(returnKey, PersistentDataType.STRING, at.getWorld().getName() + ";" + at.getX() + ";"
+                + at.getY() + ";" + at.getZ() + ";" + at.getYaw() + ";" + at.getPitch());
+    }
+
+    /**
+     * A crash during a meeting can save a player while they stand in the meeting room, which no
+     * longer exists after the restart. On their next join they are put back where they came from.
+     */
+    public void rescueIfStranded(Player player) {
+        String stored = player.getPersistentDataContainer().get(returnKey, PersistentDataType.STRING);
+        if (stored == null) {
+            return;
+        }
+        player.getPersistentDataContainer().remove(returnKey);
+        Location original = null;
+        String[] parts = stored.split(";");
+        World world = parts.length == 6 ? Bukkit.getWorld(parts[0]) : null;
+        if (world != null) {
+            try {
+                original = new Location(world, Double.parseDouble(parts[1]), Double.parseDouble(parts[2]), Double.parseDouble(parts[3]),
+                        Float.parseFloat(parts[4]), Float.parseFloat(parts[5]));
+            } catch (NumberFormatException ignored) {
+                // fall back below
+            }
+        }
+        player.setFallDistance(0f);
+        player.teleport(resolve(original));
+    }
+
+    public void showBar(Player player) {
+        if (active && bar != null) {
+            player.showBossBar(bar);
+        }
+    }
+
+    // ------------------------------------------------------------------ phases
+
+    private void setPhase(Phase next, int seconds) {
+        phase = next;
+        secondsLeft = seconds;
+        phaseLength = Math.max(1, seconds);
+        updateBar();
+    }
+
+    private void updateBar() {
+        if (bar == null) {
+            return;
+        }
+        String label = switch (phase) {
+            case DISCUSSION -> "<yellow><bold>DISCUSSION</bold> <white>";
+            case VOTING -> "<red><bold>VOTING</bold> <white>";
+            case RESULTS -> "<white><bold>RESULTS</bold> <gray>";
+        };
+        bar.name(Text.mm(label + Text.time(secondsLeft)));
+        bar.color(phase == Phase.VOTING ? BossBar.Color.RED : phase == Phase.DISCUSSION ? BossBar.Color.YELLOW : BossBar.Color.WHITE);
+        bar.progress(Math.max(0f, Math.min(1f, secondsLeft / (float) phaseLength)));
+    }
+
+    /** Called once per second while the match is in the MEETING state. */
+    void tick() {
+        if (!active) {
+            return;
+        }
+        secondsLeft--;
+        updateBar();
+        if (secondsLeft > 0) {
+            if (phase == Phase.VOTING && secondsLeft <= 5) {
+                for (Player player : plugin.game().onlineLiving()) {
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                }
+            }
+            return;
+        }
+        switch (phase) {
+            case DISCUSSION -> startVoting();
+            case VOTING -> finishVoting();
+            case RESULTS -> finish(true);
+        }
+    }
+
+    /** Admin: jump to the next phase. */
+    public boolean skipPhase() {
+        if (!active) {
+            return false;
+        }
+        secondsLeft = 1;
+        return true;
+    }
+
+    private void startVoting() {
+        setPhase(Phase.VOTING, plugin.settings().votingSeconds);
+        plugin.game().broadcast(Text.prefixed("<red>Voting is open for <white><time></white>! <gray>Pick a player in the menu (your tablet reopens it), or use /vote <player|skip>.",
+                "time", Text.time(plugin.settings().votingSeconds)));
+        for (Player player : plugin.game().onlineLiving()) {
+            Sfx.VOTING.play(plugin, player);
+            openVoteMenu(player);
+        }
+    }
+
+    public void openVoteMenu(Player player) {
+        GameManager game = plugin.game();
+        if (!active || phase != Phase.VOTING) {
+            player.sendMessage(Text.prefixed("<red>Voting is not open."));
+            return;
+        }
+        if (!game.isLiving(player.getUniqueId())) {
+            player.sendMessage(Text.prefixed("<red>Only living players can vote."));
+            return;
+        }
+        if (votes.containsKey(player.getUniqueId())) {
+            player.sendMessage(Text.prefixed("<gray>You have already voted."));
+            return;
+        }
+        List<PlayerData> candidates = game.living();
+        candidates.sort(Comparator.comparing(pd -> pd.name.toLowerCase()));
+        if (plugin.pack().has(player) && candidates.size() <= MenuLayouts.VOTE_CARDS) {
+            openDrawnVoteMenu(player, candidates);
+            return;
+        }
+        int size = Math.min(54, ((candidates.size() + 1 + 8) / 9) * 9);
+        VoteMenu menu = new VoteMenu();
+        menu.inventory = Bukkit.createInventory(menu, size, Text.mm("<dark_red>Vote - who is the impostor?"));
+        int slot = 0;
+        for (PlayerData pd : candidates) {
+            if (slot >= size - 1) {
+                break;
+            }
+            menu.inventory.setItem(slot, voteHead(pd));
+            menu.slots.put(slot, pd.id);
+            slot++;
+        }
+        ItemStack skip = new ItemStack(Material.BARRIER);
+        ItemMeta skipMeta = skip.getItemMeta();
+        skipMeta.customName(Text.mm("<white>Skip vote").decoration(TextDecoration.ITALIC, false));
+        skipMeta.lore(List.of(Text.mm("<gray>Vote to eject nobody").decoration(TextDecoration.ITALIC, false)));
+        skip.setItemMeta(skipMeta);
+        menu.inventory.setItem(size - 1, skip);
+        menu.slots.put(size - 1, SKIP);
+        player.openInventory(menu.inventory);
+    }
+
+    private ItemStack voteHead(PlayerData pd) {
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof SkullMeta meta) {
+            // Only use a skin the server already holds; an incomplete profile would trigger a Mojang API lookup.
+            Player candidate = pd.player();
+            if (candidate != null && candidate.getPlayerProfile().hasTextures()) {
+                meta.setPlayerProfile(candidate.getPlayerProfile());
+            }
+            meta.customName(Text.mm("<yellow><name>", "name", pd.name).decoration(TextDecoration.ITALIC, false));
+            meta.lore(List.of(Text.mm("<gray>Click to vote for this player").decoration(TextDecoration.ITALIC, false)));
+            head.setItemMeta(meta);
+        }
+        return head;
+    }
+
+    /** The ballot for players with the resource pack: name cards drawn on a custom screen. */
+    private void openDrawnVoteMenu(Player player, List<PlayerData> candidates) {
+        List<String> names = new ArrayList<>();
+        for (PlayerData pd : candidates) {
+            names.add(pd.name);
+        }
+        VoteMenu menu = new VoteMenu();
+        menu.inventory = Bukkit.createInventory(menu, 54, Icons.title(MenuLayouts.vote(plugin.pack().font(), names)));
+        boolean list = MenuLayouts.voteAsList(candidates.size());
+        for (int i = 0; i < candidates.size(); i++) {
+            int first = list ? MenuLayouts.slot(i, 0) : MenuLayouts.slot(MenuLayouts.voteRow(i), MenuLayouts.voteCol(i));
+            voteCard(menu, first, list ? 9 : MenuLayouts.BUTTON_WIDTH, voteHead(candidates.get(i)), candidates.get(i).id);
+        }
+        ItemStack skip = Icons.custom(true, Icons.SKIP, Material.BARRIER, Icons.line("<white>Skip vote"),
+                Icons.lines("<gray>Vote to eject nobody"));
+        if (list) {
+            voteCard(menu, MenuLayouts.slot(MenuLayouts.VOTE_SKIP_ROW, 0), 9, skip, SKIP);
+        } else {
+            voteCard(menu, MenuLayouts.slot(MenuLayouts.VOTE_SKIP_ROW, MenuLayouts.VOTE_SKIP_COL), 1, skip, SKIP);
+        }
+        player.openInventory(menu.inventory);
+    }
+
+    /** One clickable card: the icon, then invisible items so the rest of the card reacts too. */
+    private void voteCard(VoteMenu menu, int first, int width, ItemStack icon, UUID target) {
+        menu.inventory.setItem(first, icon);
+        menu.slots.put(first, target);
+        ItemStack filler = Icons.filler(true, icon.getItemMeta().customName(), icon.getItemMeta().lore());
+        for (int i = 1; i < width; i++) {
+            menu.inventory.setItem(first + i, filler);
+            menu.slots.put(first + i, target);
+        }
+    }
+
+    /** Records one private, final vote. target may be {@link #SKIP}. */
+    public void castVote(Player voter, UUID target) {
+        GameManager game = plugin.game();
+        if (!active || phase != Phase.VOTING) {
+            voter.sendMessage(Text.prefixed("<red>Voting is not open."));
+            return;
+        }
+        if (!game.isLiving(voter.getUniqueId())) {
+            voter.sendMessage(Text.prefixed("<red>Only living players can vote."));
+            return;
+        }
+        if (votes.containsKey(voter.getUniqueId())) {
+            voter.sendMessage(Text.prefixed("<gray>You have already voted."));
+            return;
+        }
+        String label;
+        if (SKIP.equals(target)) {
+            label = "to skip";
+        } else {
+            PlayerData chosen = game.get(target);
+            if (chosen == null || !chosen.alive) {
+                voter.sendMessage(Text.prefixed("<red>You can only vote for a living player in the match."));
+                return;
+            }
+            label = "for " + chosen.name;
+        }
+        votes.put(voter.getUniqueId(), target);
+        voter.sendMessage(Text.prefixed("<green>You voted <choice>.", "choice", label));
+        Sfx.VOTE.play(plugin, voter);
+        int voters = game.onlineLiving().size();
+        game.broadcast(Text.prefixed("<gray>A vote was cast. <white>(<n>/<m>)", "n", String.valueOf(votes.size()), "m", String.valueOf(voters)));
+        if (plugin.settings().endVotingEarly && votes.size() >= voters) {
+            finishVoting();
+        }
+    }
+
+    private void finishVoting() {
+        GameManager game = plugin.game();
+        Settings settings = plugin.settings();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.getOpenInventory().getTopInventory().getHolder() instanceof VoteMenu) {
+                online.closeInventory();
+            }
+        }
+
+        Map<UUID, Integer> tally = new LinkedHashMap<>();
+        int skips = 0;
+        for (Map.Entry<UUID, UUID> vote : votes.entrySet()) {
+            if (!game.isLiving(vote.getKey())) {
+                continue;
+            }
+            if (SKIP.equals(vote.getValue())) {
+                skips++;
+            } else {
+                tally.merge(vote.getValue(), 1, Integer::sum);
+            }
+        }
+        int abstained = Math.max(0, game.living().size() - tally.values().stream().mapToInt(Integer::intValue).sum() - skips);
+
+        // Eject only on a strict plurality: ties and a winning (or tying) skip eject nobody.
+        UUID top = null;
+        int topVotes = 0;
+        boolean tie = false;
+        for (Map.Entry<UUID, Integer> entry : tally.entrySet()) {
+            if (entry.getValue() > topVotes) {
+                top = entry.getKey();
+                topVotes = entry.getValue();
+                tie = false;
+            } else if (entry.getValue() == topVotes) {
+                tie = true;
+            }
+        }
+        PlayerData ejected = (top != null && !tie && topVotes > skips) ? game.get(top) : null;
+
+        List<String> parts = new ArrayList<>();
+        tally.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
+                .forEach(entry -> parts.add(game.get(entry.getKey()).name + " " + entry.getValue()));
+        parts.add("Skip " + skips);
+        game.broadcast(Text.prefixed("<white>Votes: <yellow><votes></yellow> <gray>(<n> did not vote)", "votes", String.join(", ", parts),
+                "n", String.valueOf(abstained)));
+        if (settings.showVotes) {
+            for (Map.Entry<UUID, UUID> vote : votes.entrySet()) {
+                PlayerData voter = game.get(vote.getKey());
+                PlayerData target = SKIP.equals(vote.getValue()) ? null : game.get(vote.getValue());
+                if (voter != null) {
+                    game.broadcast(Text.mm("<gray>  <voter> -> <target>", "voter", voter.name, "target", target != null ? target.name : "Skip"));
+                }
+            }
+        }
+
+        if (ejected != null) {
+            boolean wasImpostor = ejected.isImpostor();
+            game.eliminate(ejected, Cause.EJECTED, ejected.returnLocation);
+            String verdict = !settings.revealRole ? "Their role remains a mystery."
+                    : wasImpostor ? "They were the Impostor." : "They were not the Impostor.";
+            if (settings.revealRole && wasImpostor) {
+                game.markImpostorsKnownGone();
+            }
+            game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name),
+                    Text.mm((settings.revealRole && wasImpostor ? "<green>" : "<gray>") + verdict), 5);
+            game.broadcast(Text.prefixed("<red><name> was ejected. <white><verdict>", "name", ejected.name, "verdict", verdict));
+            if (settings.revealRole && wasImpostor && game.livingImpostors().isEmpty()) {
+                game.broadcast(Text.prefixed("<green>The impostor is gone, but the run is not over: you still have to kill the dragon in time."));
+            }
+        } else {
+            String why = tie ? "The vote was tied." : topVotes == 0 && skips == 0 ? "Nobody voted." : "The vote was skipped.";
+            game.broadcastTitle(Text.mm("<white>No one was ejected"), Text.mm("<gray><why>", "why", why), 5);
+            game.broadcast(Text.prefixed("<white>No one was ejected. <gray><why>", "why", why));
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            (ejected != null ? Sfx.EJECT : Sfx.NO_EJECT).play(plugin, online);
+        }
+        setPhase(Phase.RESULTS, settings.resultsSeconds);
+    }
+
+    /** Ends the meeting and returns everyone. resume is false when the whole match is ending. */
+    private void finish(boolean resume) {
+        GameManager game = plugin.game();
+        active = false;
+        if (frozeWorld) {
+            Bukkit.getServerTickManager().setFrozen(false);
+            frozeWorld = false;
+        }
+        if (bar != null) {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                online.hideBossBar(bar);
+                if (online.getOpenInventory().getTopInventory().getHolder() instanceof VoteMenu) {
+                    online.closeInventory();
+                }
+            }
+            bar = null;
+        }
+        long protectedUntil = System.currentTimeMillis() + plugin.settings().returnProtection * 1000L;
+        for (PlayerData pd : game.participants()) {
+            if (pd.returnLocation == null) {
+                continue;
+            }
+            Player player = pd.player();
+            if (player != null) {
+                player.setFallDistance(0f);
+                player.teleport(resolve(pd.returnLocation));
+                player.getPersistentDataContainer().remove(returnKey);
+                player.setFallDistance(0f);
+                if (pd.alive) {
+                    pd.protectedUntil = protectedUntil;
+                    resumeEffects(player);
+                }
+            }
+            pd.returnLocation = null;
+        }
+        returnSpectators();
+        pausedEffects.clear();
+        votes.clear();
+        if (resume) {
+            lastMeetingEnd = game.elapsed();
+            game.setState(GameState.RUNNING);
+            plugin.kills().applyPostMeetingCooldown();
+            game.broadcast(Text.prefixed("<green>The meeting is over. Back to the speedrun!"));
+            plugin.tasks().checkMilestones();
+            game.afterMeeting();
+        }
+    }
+
+    /** Where to put a player back: their old spot if it is still safe, otherwise the configured fallback. */
+    private Location resolve(Location original) {
+        Location safe = SafeLocations.resolveReturn(original);
+        if (safe != null) {
+            return safe;
+        }
+        Location fallback = plugin.settings().fallbackLocation;
+        return fallback != null && fallback.getWorld() == plugin.worlds().overworld() ? fallback.clone() : plugin.worlds().spawnPoint();
+    }
+}

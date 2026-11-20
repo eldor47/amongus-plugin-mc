@@ -1,0 +1,230 @@
+Seeds for Minecraft Java 26.3, shortest trips first.
+Last search: at least 4 iron from structures (village, shipwreck, abandoned camp) within 200 blocks of spawn; a bastion within 128 blocks of where a portal at spawn comes out; a fortress within 160 blocks of that bastion.
+Each seed was built on a real 26.3 server; the iron is what the chests there hold, plus 3 for every iron golem.
+Positions are the middle of the chunk a structure starts in, so allow some blocks either way.
+
+1) seed -7289099521050997938
+     spawn          x -64, z -48
+     iron           5 in total within 200 blocks of spawn
+                    shipwreck at x -104, z -72, 47 blocks from spawn: 0 iron in 2 chests
+                    shipwreck at x -216, z 72, 194 blocks from spawn: 5 iron in 3 chests plus 5 nuggets
+     nether portal  one built at spawn comes out near x -8, z -6
+     bastion        x 40, z 8 (50 blocks from the portal exit)
+     fortress       x 104, z -120 (143 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+2) seed -5967107798826293554
+     spawn          x -80, z -160
+     iron           4 in total within 200 blocks of spawn
+                    shipwreck beached at x -88, z -72, 88 blocks from spawn: 4 iron in 2 chests
+     nether portal  one built at spawn comes out near x -10, z -20
+     bastion        x 56, z -72 (84 blocks from the portal exit)
+     fortress       x 56, z 40 (112 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+3) seed -7217630145723399252
+     spawn          x 0, z 0
+     iron           9 in total within 200 blocks of spawn
+                    shipwreck beached at x -72, z -72, 102 blocks from spawn: 9 iron in 3 chests plus 2 nuggets
+     nether portal  one built at spawn comes out near x 0, z 0
+     bastion        x 8, z 88 (88 blocks from the portal exit)
+     fortress       x -104, z 56 (116 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 8, z 120 (120 blocks from spawn)
+
+4) seed -8959612185716029315
+     spawn          x -608, z -64
+     iron           6 in total within 200 blocks of spawn
+                    shipwreck beached at x -568, z -88, 47 blocks from spawn: 0 iron in 1 chest
+                    shipwreck at x -456, z 56, 194 blocks from spawn: 6 iron in 3 chests plus 4 nuggets; also diamond
+     nether portal  one built at spawn comes out near x -76, z -8
+     bastion        x 24, z 56 (119 blocks from the portal exit)
+     fortress       x 40, z -88 (145 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x -584, z -248 (186 blocks from spawn)
+
+5) seed -3420586064869380932
+     spawn          x 16, z 0
+     iron           22 in total within 200 blocks of spawn
+                    shipwreck at x -88, z 8, 104 blocks from spawn: 11 iron in 2 chests plus 1 nugget
+                    shipwreck at x -120, z -88, 162 blocks from spawn: 11 iron in 2 chests
+     nether portal  one built at spawn comes out near x 2, z 0
+     bastion        x 8, z -72 (72 blocks from the portal exit)
+     fortress       x -120, z -120 (137 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+6) seed -1309163173512792659
+     spawn          x 0, z -16
+     iron           11 in total within 200 blocks of spawn
+                    village plains at x 88, z 56, 114 blocks from spawn: 0 iron in 6 chests, 1 iron golem
+                    shipwreck at x 88, z -104, 124 blocks from spawn: 8 iron in 3 chests
+     nether portal  one built at spawn comes out near x 0, z -2
+     bastion        x -72, z -72 (100 blocks from the portal exit)
+     fortress       x -152, z 8 (113 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+7) seed -3094974844561853002
+     spawn          x 352, z -416
+     iron           10 in total within 200 blocks of spawn
+                    shipwreck at x 264, z -536, 149 blocks from spawn: 10 iron in 3 chests plus 6 nuggets
+     nether portal  one built at spawn comes out near x 44, z -52
+     bastion        x 24, z -88 (41 blocks from the portal exit)
+     fortress       x -72, z 24 (148 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+8) seed -8062681649450555025
+     spawn          x 336, z 0
+     iron           6 in total within 200 blocks of spawn
+                    shipwreck at x 264, z -88, 114 blocks from spawn: 6 iron in 2 chests plus 5 nuggets
+     nether portal  one built at spawn comes out near x 42, z 0
+     bastion        x 8, z 72 (80 blocks from the portal exit)
+     fortress       x -136, z 88 (145 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 216, z 120 (170 blocks from spawn)
+
+9) seed 4234761242839267465
+     spawn          x 16, z -48
+     iron           22 in total within 200 blocks of spawn
+                    shipwreck at x 24, z -200, 152 blocks from spawn: 7 iron in 3 chests plus 5 nuggets; also diamond
+                    shipwreck at x -72, z -216, 190 blocks from spawn: 15 iron in 2 chests plus 6 nuggets
+     nether portal  one built at spawn comes out near x 2, z -6
+     bastion        x -72, z 72 (108 blocks from the portal exit)
+     fortress       x 8, z 40 (86 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 184, z 184 (286 blocks from spawn)
+
+10) seed -2124399073917195639
+     spawn          x 0, z 0
+     iron           5 in total within 200 blocks of spawn
+                    shipwreck at x 120, z -88, 149 blocks from spawn: 0 iron in 1 chest
+                    village plains at x -136, z 136, 192 blocks from spawn: 2 iron in 2 chests, 1 iron golem
+     nether portal  one built at spawn comes out near x 0, z 0
+     bastion        x 88, z 24 (91 blocks from the portal exit)
+     fortress       x 72, z -88 (113 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 168, z 88 (190 blocks from spawn)
+
+11) seed 1197510459418706972
+     spawn          x 0, z -192
+     iron           11 in total within 200 blocks of spawn
+                    shipwreck at x 120, z -88, 159 blocks from spawn: 11 iron in 2 chests plus 2 nuggets
+     nether portal  one built at spawn comes out near x 0, z -24
+     bastion        x 40, z -72 (62 blocks from the portal exit)
+     fortress       x -88, z -104 (132 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 72, z 40 (243 blocks from spawn)
+
+12) seed -6735779875429743363
+     spawn          x -16, z 17
+     iron           14 in total within 200 blocks of spawn
+                    shipwreck at x -88, z -72, 114 blocks from spawn: 14 iron in 3 chests plus 7 nuggets
+     nether portal  one built at spawn comes out near x -2, z 2
+     bastion        x -72, z 88 (111 blocks from the portal exit)
+     fortress       x 40, z 8 (138 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+13) seed -5615071381248641424
+     spawn          x -480, z 384
+     iron           12 in total within 200 blocks of spawn
+                    shipwreck at x -552, z 280, 126 blocks from spawn: 12 iron in 3 chests plus 1 nugget
+     nether portal  one built at spawn comes out near x -60, z 48
+     bastion        x 8, z 88 (79 blocks from the portal exit)
+     fortress       x 8, z -72 (160 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+
+14) seed 8930994871611159719
+     spawn          x 80, z -48
+     iron           13 in total within 200 blocks of spawn
+                    shipwreck at x 56, z -216, 170 blocks from spawn: 13 iron in 3 chests plus 7 nuggets
+     nether portal  one built at spawn comes out near x 10, z -6
+     bastion        x 24, z 56 (64 blocks from the portal exit)
+     fortress       x 24, z -88 (144 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 120, z 152 (204 blocks from spawn)
+
+15) seed -5503613304920152854
+     spawn          x 48, z -32
+     iron           7 in total within 200 blocks of spawn
+                    shipwreck at x 56, z 152, 184 blocks from spawn: 7 iron in 3 chests plus 2 nuggets
+     nether portal  one built at spawn comes out near x 6, z -4
+     bastion        x 8, z 104 (108 blocks from the portal exit)
+     fortress       x -72, z 40 (102 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 24, z 104 (138 blocks from spawn)
+
+16) seed 2785493500713381131
+     spawn          x 0, z -32
+     iron           5 in total within 200 blocks of spawn
+                    shipwreck at x -120, z -104, 140 blocks from spawn: 1 iron in 3 chests plus 5 nuggets
+                    village taiga at x 24, z -200, 170 blocks from spawn: 4 iron in 7 chests; also iron boots, iron pickaxe, iron spear
+     nether portal  one built at spawn comes out near x 0, z -4
+     bastion        x -104, z -72 (124 blocks from the portal exit)
+     fortress       x 40, z -104 (148 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 56, z 88 (132 blocks from spawn)
+
+17) seed -8496680658103316954
+     spawn          x 0, z 0
+     iron           14 in total within 200 blocks of spawn
+                    shipwreck at x 136, z -136, 192 blocks from spawn: 14 iron in 3 chests
+     nether portal  one built at spawn comes out near x 0, z 0
+     bastion        x -72, z -88 (114 blocks from the portal exit)
+     fortress       x -88, z 24 (113 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 120, z 56 (132 blocks from spawn)
+
+18) seed -1336827569667445903
+     spawn          x 0, z 0
+     iron           7 in total within 200 blocks of spawn
+                    shipwreck at x -168, z -72, 183 blocks from spawn: 7 iron in 3 chests; also diamond
+     nether portal  one built at spawn comes out near x 0, z 0
+     bastion        x -88, z 88 (124 blocks from the portal exit)
+     fortress       x 24, z 104 (113 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 136, z 24 (138 blocks from spawn)
+
+19) seed -7592118380577111973
+     spawn          x 144, z 592
+     iron           13 in total within 200 blocks of spawn
+                    shipwreck at x 24, z 456, 181 blocks from spawn: 13 iron in 2 chests
+     nether portal  one built at spawn comes out near x 18, z 74
+     bastion        x 120, z 40 (108 blocks from the portal exit)
+     fortress       x 88, z -104 (148 blocks from the bastion)
+     lava pool      none on the surface within 96 blocks of spawn
+     ruined portal  x 264, z 664 (140 blocks from spawn)
+
+20) seed 9165847695947035727
+     spawn          x -240, z -32
+     iron           16 in total within 200 blocks of spawn
+                    shipwreck at x -88, z 72, 184 blocks from spawn: 16 iron in 3 chests plus 1 nugget
+     nether portal  one built at spawn comes out near x -30, z -4
+     bastion        x 88, z 40 (126 blocks from the portal exit)
+     fortress       x -72, z 40 (160 blocks from the bastion)
+     lava pool      x -217, y 63, z -31 (24 blocks from spawn, 16 lava blocks)
+     ruined portal  x -264, z 200 (233 blocks from spawn)
+
+To play them, add each one in game with:  /impostor seed add <seed>
+or put them in the SpeedrunImpostor config.yml:
+
+world:
+  seeds:
+    - "-7289099521050997938"
+    - "-5967107798826293554"
+    - "-7217630145723399252"
+    - "-8959612185716029315"
+    - "-3420586064869380932"
+    - "-1309163173512792659"
+    - "-3094974844561853002"
+    - "-8062681649450555025"
+    - "4234761242839267465"
+    - "-2124399073917195639"
+    - "1197510459418706972"
+    - "-6735779875429743363"
+    - "-5615071381248641424"
+    - "8930994871611159719"
+    - "-5503613304920152854"
+    - "2785493500713381131"
+    - "-8496680658103316954"
+    - "-1336827569667445903"
+    - "-7592118380577111973"
+    - "9165847695947035727"

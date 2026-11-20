@@ -1,0 +1,362 @@
+package com.eldor.speedrunimpostor.hud;
+
+import com.eldor.speedrunimpostor.Settings;
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.gui.Icons;
+import com.eldor.speedrunimpostor.gui.Tablet;
+import com.eldor.speedrunimpostor.util.Text;
+import com.sun.net.httpserver.HttpServer;
+import net.kyori.adventure.resource.ResourcePackInfo;
+import net.kyori.adventure.resource.ResourcePackRequest;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Builds the HUD resource pack, hands it to players and remembers who has it loaded.
+ *
+ * <p>The pack is assembled from the textures inside the plugin jar every time the plugin
+ * starts and is also written to {@code plugins/SpeedrunImpostor/hud-pack.zip}. By default
+ * the plugin serves it from a small built-in web server; set {@code resource-pack.url}
+ * to host that file somewhere else instead.
+ */
+public final class HudPack implements Listener {
+
+    /** The resource pack format of Minecraft 26.3. */
+    private static final int PACK_FORMAT = 97;
+    private static final UUID PACK_ID = UUID.nameUUIDFromBytes("speedrunimpostor:hud".getBytes(StandardCharsets.UTF_8));
+    private static final String FILE_NAME = "hud-pack.zip";
+    /** Folder beside the config where the server owner can put sound files of their own. */
+    private static final String SOUND_FOLDER = "sounds";
+    /** The HUD text rides on a blue boss bar, so the pack makes that bar invisible. */
+    private static final String HIDDEN_BAR = "blue";
+
+    private final SpeedrunImpostorPlugin plugin;
+    private final Set<UUID> loaded = ConcurrentHashMap.newKeySet();
+    private HudFont font;
+    /** The sound effects the pack that was built carries, by file name. */
+    private Set<String> sounds = Set.of();
+    private byte[] zip;
+    private String sha1;
+    private HttpServer server;
+    private boolean warnedNoHost;
+
+    public HudPack(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void enable() {
+        Settings settings = plugin.settings();
+        try {
+            font = HudFont.load(plugin.getClass().getClassLoader());
+            zip = build();
+            sha1 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(zip));
+            Files.createDirectories(plugin.getDataFolder().toPath());
+            Files.write(plugin.getDataFolder().toPath().resolve(FILE_NAME), zip);
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Could not build the HUD resource pack. The HUD will use plain text instead.", e);
+            font = null;
+            zip = null;
+            return;
+        }
+        if (!settings.packEnabled) {
+            return;
+        }
+        if (!settings.packUrl.isBlank()) {
+            plugin.getLogger().info("HUD resource pack: players download it from " + settings.packUrl
+                    + " (upload plugins/SpeedrunImpostor/" + FILE_NAME + " there whenever the plugin is updated).");
+            return;
+        }
+        try {
+            server = HttpServer.create(new InetSocketAddress(settings.packPort), 0);
+            server.createContext("/", exchange -> {
+                try (exchange) {
+                    boolean head = exchange.getRequestMethod().equalsIgnoreCase("HEAD");
+                    if (!head && !exchange.getRequestMethod().equalsIgnoreCase("GET")) {
+                        exchange.sendResponseHeaders(405, -1);
+                    } else if (!exchange.getRequestURI().getPath().endsWith(".zip")) {
+                        exchange.sendResponseHeaders(404, -1);
+                    } else {
+                        exchange.getResponseHeaders().set("Content-Type", "application/zip");
+                        if (head) {
+                            exchange.getResponseHeaders().set("Content-Length", String.valueOf(zip.length));
+                            exchange.sendResponseHeaders(200, -1);
+                        } else {
+                            exchange.sendResponseHeaders(200, zip.length);
+                            try (OutputStream body = exchange.getResponseBody()) {
+                                body.write(zip);
+                            }
+                        }
+                    }
+                }
+            });
+            server.start();
+            plugin.getLogger().info("HUD resource pack: serving it to players on port " + settings.packPort + ".");
+        } catch (IOException | LinkageError e) {
+            server = null;
+            plugin.getLogger().warning("Could not start the resource pack web server on port " + settings.packPort + " (" + e
+                    + "). The HUD will use plain text. Change resource-pack.port or set resource-pack.url.");
+        }
+    }
+
+    public void disable() {
+        if (server != null) {
+            server.stop(0);
+            server = null;
+        }
+        loaded.clear();
+    }
+
+    /** Null when the textures could not be read. */
+    public HudFont font() {
+        return font;
+    }
+
+    /** True when this player has the HUD pack loaded, so glyphs will show up for them. */
+    public boolean has(Player player) {
+        return font != null && loaded.contains(player.getUniqueId());
+    }
+
+    /** True when this player has the pack loaded and it carries this sound effect. */
+    public boolean hasSound(Player player, String name) {
+        return sounds.contains(name) && loaded.contains(player.getUniqueId());
+    }
+
+    /** Offers the pack to a player. Does nothing when packs are switched off or cannot be delivered. */
+    public void send(Player player) {
+        Settings settings = plugin.settings();
+        if (zip == null || !settings.packEnabled) {
+            return;
+        }
+        String url = settings.packUrl;
+        if (url.isBlank()) {
+            if (server == null) {
+                return;
+            }
+            String host = hostFor(player);
+            if (host == null) {
+                if (!warnedNoHost) {
+                    warnedNoHost = true;
+                    plugin.getLogger().warning("Could not work out which address " + player.getName()
+                            + " connected to, so the HUD resource pack was not sent. Set resource-pack.host in config.yml.");
+                }
+                return;
+            }
+            url = "http://" + host + ":" + settings.packPort + "/speedrunimpostor-hud.zip";
+        }
+        try {
+            ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url), sha1);
+            player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
+                    .packs(info)
+                    .replace(false)
+                    .required(settings.packRequired)
+                    .prompt(Text.mm(settings.packPrompt))
+                    .build());
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("The HUD resource pack address is not valid: " + url);
+        }
+    }
+
+    /** The address the player typed into their server list, which is also where they can reach the pack. */
+    private String hostFor(Player player) {
+        String host = plugin.settings().packHost;
+        if (host.isBlank()) {
+            InetSocketAddress address = player.getVirtualHost();
+            host = address != null ? address.getHostString() : "";
+            int extra = host.indexOf('\0');
+            if (extra >= 0) {
+                host = host.substring(0, extra);
+            }
+            while (host.endsWith(".")) {
+                host = host.substring(0, host.length() - 1);
+            }
+        }
+        if (host.isBlank() || !host.matches("[A-Za-z0-9.:\\[\\]_-]+")) {
+            return null;
+        }
+        if (host.contains(":") && !host.startsWith("[")) {
+            host = "[" + host + "]";
+        }
+        return host;
+    }
+
+    @EventHandler
+    public void onStatus(PlayerResourcePackStatusEvent event) {
+        if (!PACK_ID.equals(event.getID())) {
+            return;
+        }
+        Player player = event.getPlayer();
+        switch (event.getStatus()) {
+            case SUCCESSFULLY_LOADED -> loaded.add(player.getUniqueId());
+            case ACCEPTED, DOWNLOADED -> {
+                return;
+            }
+            case DECLINED -> {
+                loaded.remove(player.getUniqueId());
+                player.sendMessage(Text.prefixed("<gray>You turned down the HUD resource pack, so the HUD shows as plain text. "
+                        + "To get it, set this server's <white>Server Resource Packs<gray> option to <white>Enabled<gray> and rejoin."));
+            }
+            default -> {
+                loaded.remove(player.getUniqueId());
+                plugin.getLogger().warning("HUD resource pack for " + player.getName() + ": " + event.getStatus()
+                        + ". They will see the plain text HUD.");
+            }
+        }
+        // The event can arrive off the main thread; redraw the HUD from the server thread.
+        Bukkit.getScheduler().runTask(plugin, () -> plugin.hud().update());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        loaded.remove(event.getPlayer().getUniqueId());
+    }
+
+    /** Assembles the pack. Entries are sorted and carry a fixed date so the same jar always gives the same file. */
+    private byte[] build() throws IOException {
+        Map<String, byte[]> files = new TreeMap<>();
+        files.put("pack.mcmeta", ("{\"pack\":{\"description\":\"SpeedrunImpostor HUD\",\"min_format\":" + PACK_FORMAT
+                + ",\"max_format\":" + PACK_FORMAT + "}}").getBytes(StandardCharsets.UTF_8));
+        files.put("assets/" + HudFont.NAMESPACE + "/font/" + HudFont.FONT + ".json", font.json().getBytes(StandardCharsets.UTF_8));
+        for (HudFont.Sheet sheet : HudFont.Sheet.values()) {
+            files.put("assets/" + HudFont.NAMESPACE + "/textures/font/" + sheet.file + ".png", resource(sheet.resource()));
+        }
+        for (int row = 0; row < HudFont.MENU_ROWS; row++) {
+            files.put("assets/" + HudFont.NAMESPACE + "/font/row" + row + ".json", font.rowJson(row).getBytes(StandardCharsets.UTF_8));
+        }
+
+        // Menu icons: items that only exist in this pack, picked with the item_model component.
+        for (String model : Icons.MODELS) {
+            itemModel(files, model);
+            files.put("assets/" + HudFont.NAMESPACE + "/items/" + model + ".json",
+                    ("{\"model\":" + modelRef(HudFont.NAMESPACE + ":item/" + model) + "}").getBytes(StandardCharsets.UTF_8));
+        }
+        // The tablet: the vanilla item it is built on switches to the pack's model when the tablet flag is set.
+        String base = Tablet.BASE.getKey().getKey();
+        itemModel(files, "tablet");
+        files.put("assets/minecraft/items/" + base + ".json", ("{\"model\":{\"type\":\"minecraft:select\","
+                + "\"property\":\"minecraft:custom_model_data\",\"cases\":[{\"when\":\"" + Tablet.MODEL_FLAG + "\",\"model\":"
+                + modelRef(HudFont.NAMESPACE + ":item/tablet") + "}],\"fallback\":" + modelRef("minecraft:item/" + base) + "}}")
+                .getBytes(StandardCharsets.UTF_8));
+
+        // Sound effects: whatever the server owner has put in the plugin's sounds folder.
+        Set<String> found = new TreeSet<>();
+        if (plugin.settings().packSounds) {
+            Path folder = plugin.getDataFolder().toPath().resolve(SOUND_FOLDER);
+            describeSoundFolder(folder);
+            StringBuilder index = new StringBuilder("{");
+            for (String name : Sfx.FILES.keySet()) {
+                byte[] sound = sound(folder, name);
+                if (sound == null) {
+                    continue;
+                }
+                found.add(name);
+                files.put("assets/" + HudFont.NAMESPACE + "/sounds/" + name + ".ogg", sound);
+                index.append(index.length() > 1 ? "," : "").append('"').append(name).append("\":{\"sounds\":[\"")
+                        .append(HudFont.NAMESPACE).append(':').append(name).append("\"]}");
+            }
+            if (!found.isEmpty()) {
+                files.put("assets/" + HudFont.NAMESPACE + "/sounds.json", index.append('}').toString().getBytes(StandardCharsets.UTF_8));
+                plugin.getLogger().info("Sound effects from the " + SOUND_FOLDER + " folder: " + String.join(", ", found) + ".");
+            }
+        }
+        sounds = found;
+
+        byte[] blank = resource("pack/textures/blank_bar.png");
+        files.put("assets/minecraft/textures/gui/sprites/boss_bar/" + HIDDEN_BAR + "_background.png", blank);
+        files.put("assets/minecraft/textures/gui/sprites/boss_bar/" + HIDDEN_BAR + "_progress.png", blank);
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream out = new ZipOutputStream(bytes)) {
+            for (Map.Entry<String, byte[]> file : files.entrySet()) {
+                ZipEntry entry = new ZipEntry(file.getKey());
+                entry.setTime(946684800000L); // fixed date: 2000-01-01
+                out.putNextEntry(entry);
+                out.write(file.getValue());
+                out.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    /** The owner's file for one sound effect, or null when there is none that can be used. */
+    private byte[] sound(Path folder, String name) {
+        Path own = folder.resolve(name + ".ogg");
+        if (!Files.isRegularFile(own)) {
+            return null;
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(own);
+            // Every Ogg file starts with these four letters; the game cannot play anything else.
+            if (bytes.length > 4 && bytes[0] == 'O' && bytes[1] == 'g' && bytes[2] == 'g' && bytes[3] == 'S') {
+                return bytes;
+            }
+            plugin.getLogger().warning(SOUND_FOLDER + "/" + name + ".ogg is not an Ogg Vorbis file, so the ordinary Minecraft sound "
+                    + "is used. Convert it to .ogg (Vorbis); renaming an mp3 or wav does not work.");
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not read " + own + " (" + e + "). The ordinary Minecraft sound is used.");
+        }
+        return null;
+    }
+
+    /** Creates the sounds folder with a note that lists the names it understands. */
+    private void describeSoundFolder(Path folder) {
+        try {
+            Files.createDirectories(folder);
+            StringBuilder note = new StringBuilder("Put your own sound effects here. The plugin has none of its own: a moment\n"
+                    + "without a file here plays an ordinary Minecraft sound.\n\n"
+                    + "Each file must be an Ogg Vorbis file (.ogg) with one of these names:\n\n");
+            for (Map.Entry<String, String> sound : Sfx.FILES.entrySet()) {
+                note.append(String.format("  %-14s %s%n", sound.getKey() + ".ogg", sound.getValue()));
+            }
+            note.append("\nRestart the server afterwards. Players get the new pack the next time they join,\n"
+                    + "and only players who accept the pack hear these files.\n");
+            Files.writeString(folder.resolve("README.txt"), note.toString());
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not prepare the " + SOUND_FOLDER + " folder: " + e);
+        }
+    }
+
+    /** Adds the flat model and texture for one pack item. */
+    private void itemModel(Map<String, byte[]> files, String name) throws IOException {
+        files.put("assets/" + HudFont.NAMESPACE + "/textures/item/" + name + ".png", resource("pack/items/" + name + ".png"));
+        files.put("assets/" + HudFont.NAMESPACE + "/models/item/" + name + ".json", ("{\"parent\":\"minecraft:item/generated\","
+                + "\"textures\":{\"layer0\":\"" + HudFont.NAMESPACE + ":item/" + name + "\"}}").getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String modelRef(String model) {
+        return "{\"type\":\"minecraft:model\",\"model\":\"" + model + "\"}";
+    }
+
+    private byte[] resource(String path) throws IOException {
+        try (InputStream in = plugin.getResource(path)) {
+            if (in == null) {
+                throw new IOException("Missing resource " + path);
+            }
+            return in.readAllBytes();
+        }
+    }
+}

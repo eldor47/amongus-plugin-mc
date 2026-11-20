@@ -1,0 +1,59 @@
+name: SpeedrunImpostor
+version: ${project.version}
+main: com.eldor.speedrunimpostor.SpeedrunImpostorPlugin
+api-version: '26.3'
+description: Co-op Ender Dragon speedrun where one player is secretly the impostor
+author: eldor
+
+commands:
+  impostor:
+    description: Admin controls for the Speedrun Impostor game
+    usage: /impostor <start|stop|reset|status|assign|reveal|skip|sabotage|seed|trades|reload|set|unset>
+    aliases: [sri, speedrunimpostor]
+    permission: speedrunimpostor.admin
+  eliminate:
+    description: Impostor only - eliminate a nearby crewmate
+    usage: /eliminate
+    aliases: [ikill]
+    permission: speedrunimpostor.play
+  sabotage:
+    description: Impostor only - open the sabotage menu or trigger a sabotage
+    usage: /sabotage [blackout|rust|earthquake|lockdown|chaos|crisis]
+    permission: speedrunimpostor.play
+  report:
+    description: Report a nearby body
+    usage: /report
+    permission: speedrunimpostor.play
+  meeting:
+    description: Call an emergency meeting
+    usage: /meeting
+    permission: speedrunimpostor.play
+  vote:
+    description: Vote during a meeting
+    usage: /vote [player|skip]
+    permission: speedrunimpostor.play
+  tasks:
+    description: Show your tasks and the crew's progress
+    usage: /tasks
+    permission: speedrunimpostor.play
+  hud:
+    description: Show or hide the detailed sidebar
+    usage: /hud
+    permission: speedrunimpostor.play
+  spectate:
+    description: Eliminated players - jump to a living player
+    usage: /spectate [player]
+    aliases: [spec]
+    permission: speedrunimpostor.play
+  role:
+    description: Privately show your role again
+    usage: /role
+    permission: speedrunimpostor.play
+
+permissions:
+  speedrunimpostor.admin:
+    description: Start, stop and configure matches
+    default: op
+  speedrunimpostor.play:
+    description: Use the in-match player commands
+    default: true
