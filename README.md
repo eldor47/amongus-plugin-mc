@@ -295,7 +295,7 @@ Right-clicking it opens:
 
 - **Tasks** (normally): your own tasks in run order with progress, the crew meter, the shared objectives,
   and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
-  The impostor's version is headed "Fake tasks". When keep-inventory is off, a compass left
+  The impostor's version is headed "Fake tasks". A compass left
   of the objectives takes you to the [checkpoint](#checkpoints).
 - **The meeting question** (after clicking the bell): "Call the meeting" or "Cancel".
 - **The ballot** (while voting is open and you have not voted yet): one row per player with
@@ -418,14 +418,14 @@ portal when the first player goes through it. Everyone is told: "Checkpoint: the
 - **Dying takes you there.** After the first checkpoint, a player who dies respawns at it
   rather than at world spawn, so nobody has to be teleported back to the group by hand.
   `checkpoints.override-beds: false` lets a player's own bed or respawn anchor win.
+- **The tablet takes you there too.** The tasks menu has a **Go to the checkpoint** button
+  (the compass left of the objectives), so nobody has to die to catch up. Each player can
+  use it once every `checkpoints.teleport-cooldown-seconds` (120).
+  `checkpoints.tablet-button: false` removes the button.
 - **With `match.keep-inventory: true`** dying costs no items, so it costs a moment instead:
   the player waits `checkpoints.respawn-countdown-seconds` (5) as a spectator held in place,
   with a countdown on screen, and then plays on. A meeting called during the wait ends it.
-- **With keep-inventory off** there is no wait, and the tablet's tasks menu gets a
-  **Go to the checkpoint** button (the compass left of the objectives), so nobody has to die
-  and lose their items to catch up. Each player can use it once every
-  `checkpoints.teleport-cooldown-seconds` (120). `checkpoints.tablet-button` is `auto` for
-  this rule, `true` to always show the button, `false` to never show it.
+  With keep-inventory off there is no wait.
 
 `checkpoints.enabled: false` turns all of it off: deaths lead to world spawn or a bed as in
 the normal game.

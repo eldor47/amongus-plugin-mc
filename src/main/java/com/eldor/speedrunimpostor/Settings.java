@@ -87,7 +87,8 @@ public final class Settings {
     /** Seconds a player waits to respawn when deaths cost no items. 0 = no wait. */
     public int respawnCountdown;
     /** "auto" (only when keep-inventory is off), "true" or "false". */
-    public String checkpointButton;
+    /** Show the "Go to the checkpoint" button on the tablet. */
+    public boolean checkpointButton;
     public int checkpointCooldown;
     public Location roomLocation;
     public Location buttonLocation;
@@ -205,7 +206,8 @@ public final class Settings {
         checkpointsEnabled = c.getBoolean("checkpoints.enabled", true);
         checkpointOverridesBeds = c.getBoolean("checkpoints.override-beds", true);
         respawnCountdown = Math.max(0, c.getInt("checkpoints.respawn-countdown-seconds", 5));
-        checkpointButton = String.valueOf(c.getString("checkpoints.tablet-button", "auto")).trim().toLowerCase(java.util.Locale.ROOT);
+        // Anything but false shows it, including "auto" from configs written when it depended on keep-inventory.
+        checkpointButton = !"false".equalsIgnoreCase(String.valueOf(c.get("checkpoints.tablet-button", "true")).trim());
         checkpointCooldown = Math.max(0, c.getInt("checkpoints.teleport-cooldown-seconds", 120));
         roomLocation = readLocation(c.getConfigurationSection("meeting.room-location"));
         buttonLocation = readLocation(c.getConfigurationSection("meeting.button-location"));

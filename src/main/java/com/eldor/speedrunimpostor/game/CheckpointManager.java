@@ -149,11 +149,7 @@ public final class CheckpointManager implements Listener {
         if (!settings.checkpointsEnabled) {
             return false;
         }
-        return switch (settings.checkpointButton) {
-            case "true" -> true;
-            case "false" -> false;
-            default -> !settings.keepInventory;
-        };
+        return settings.checkpointButton;
     }
 
     /** Why this player cannot travel to the checkpoint right now (MiniMessage), or null when they can. */

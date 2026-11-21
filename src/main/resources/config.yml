@@ -40,13 +40,13 @@ world:
 checkpoints:
   enabled: true
   override-beds: true             # false = a player with a bed or respawn anchor still respawns at it
-  # With match.keep-inventory on, dying costs nothing and would be the fastest way to travel,
-  # so a player who dies waits this long, as a spectator held in place, before respawning.
-  # 0 = no wait. Without keep-inventory there is never a wait.
+  # With match.keep-inventory on, dying costs nothing, so a player who dies waits this long,
+  # as a spectator held in place, before respawning. 0 = no wait. Without keep-inventory
+  # there is never a wait.
   respawn-countdown-seconds: 5
-  # A "Go to the checkpoint" button on the tablet. auto = only when keep-inventory is off,
-  # so that nobody has to die and lose their items to catch up. true = always, false = never.
-  tablet-button: auto
+  # A "Go to the checkpoint" button on the tablet, so nobody has to die to catch up with the
+  # group. false = no button.
+  tablet-button: true
   teleport-cooldown-seconds: 120  # per player, between two uses of that button
 
 kill:
