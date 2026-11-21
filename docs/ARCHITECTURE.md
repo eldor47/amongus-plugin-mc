@@ -62,7 +62,8 @@ each other directly; there is no event bus between them.
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
 | `TaskManager` | Personal tasks, shared crew objectives, the progress meter, clues and rewards |
-| `SabotageManager` | The six sabotages: unlock times, the shared cooldown, effects |
+| `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
+| `DisguiseManager` | Making a player look like another: the impostor's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns, the respawn wait, the tablet's teleport button |
 | `BarterManager` | Replaces piglin trades with the table from `config.yml` |
 
@@ -153,6 +154,15 @@ instead of to a position, so a sound that starts as someone is teleported to a m
 not left behind. The plugin ships no audio; a custom sound exists only if the server owner
 supplied the file, and otherwise the vanilla fallback plays.
 
+**Disguises swap the profile and always keep the real one.** `DisguiseManager` gives a
+player another player's name and skin with `Player.setPlayerProfile`, which makes every
+client draw them again. The real profile is held until it is put back: when the disguise
+runs out, at the start of every meeting, when the player is eliminated, when they quit (in
+the quit event, before the server removes them from its lists, which go by the name they
+carry), and at match end. Everything the plugin says or records uses `PlayerData.name` or
+`DisguiseManager.realName`, never `Player.getName()`, which returns the borrowed name while
+a disguise is on.
+
 **Teleports go through `SafeLocations`.** Returning from a meeting, respawning at a
 checkpoint and Chaos all ask it for a spot with solid ground, room to stand and nothing
 harmful underfoot, and fall back to a nearby spot when the exact one is no longer safe.
@@ -165,8 +175,9 @@ thread-safe fields and schedule anything else back onto the server thread.
 
 - **A task:** add an entry under `tasks:` in `config.yml`. The types are listed in the README;
   a new type needs a case in `TaskManager`.
-- **A sabotage:** add a constant to `SabotageManager.SabotageType`, its effect in the same
-  class, and its block under `sabotage.abilities` in `config.yml`.
+- **A sabotage:** add a constant to `SabotageManager.SabotageType` (with a short name for
+  its card in the menu), its effect in `apply`, what has to be put back in `undo`, and its
+  block under `sabotage.abilities` in `config.yml`. The menu holds ten cards.
 - **A sound moment:** add a constant to `Sfx` with its file name, description and vanilla
   fallback, and call `Sfx.X.play(plugin, player)` where it happens. The sounds folder note
   and the pack pick the new name up by themselves.

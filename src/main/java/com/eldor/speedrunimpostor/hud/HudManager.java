@@ -57,6 +57,8 @@ public final class HudManager {
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
     private final Map<UUID, Integer> lineCounts = new HashMap<>();
     private final Map<UUID, BossBar> strips = new HashMap<>();
+    /** True while the Hidden Names sabotage has every name tag switched off. */
+    private boolean namesHidden;
     /** Players who used /hud to flip the sidebar away from the configured default. */
     private final Set<UUID> sidebarFlipped = new HashSet<>();
 
@@ -78,13 +80,7 @@ public final class HudManager {
             objective.setDisplaySlot(DisplaySlot.SIDEBAR);
         }
         objective.numberFormat(NumberFormat.blank());
-        if (plugin.settings().hideNametags) {
-            Team team = board.registerNewTeam(TEAM);
-            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-            for (PlayerData pd : plugin.game().participants()) {
-                team.addEntry(pd.name);
-            }
-        }
+        applyNametags(board, namesHidden || plugin.settings().hideNametags);
         boards.put(player.getUniqueId(), board);
         lineCounts.put(player.getUniqueId(), 0);
         player.setScoreboard(board);
@@ -99,7 +95,36 @@ public final class HudManager {
         render(player);
     }
 
+    /** Switches every participant's name tag off for everyone, or back to what the config says. */
+    public void hideNametags(boolean hide) {
+        namesHidden = hide;
+        for (Scoreboard board : boards.values()) {
+            applyNametags(board, hide || plugin.settings().hideNametags);
+        }
+    }
+
+    /** Name tags are hidden by a team on the viewer's own scoreboard that holds every participant's name. */
+    private void applyNametags(Scoreboard board, boolean hidden) {
+        Team team = board.getTeam(TEAM);
+        if (!hidden) {
+            if (team != null) {
+                team.unregister();
+            }
+            return;
+        }
+        if (team == null) {
+            team = board.registerNewTeam(TEAM);
+            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+            // Sharing a team must not let anyone see through an invisibility potion.
+            team.setCanSeeFriendlyInvisibles(false);
+        }
+        for (PlayerData pd : plugin.game().participants()) {
+            team.addEntry(pd.name);
+        }
+    }
+
     public void detachAll() {
+        namesHidden = false;
         for (UUID id : boards.keySet()) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {

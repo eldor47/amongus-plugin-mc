@@ -37,8 +37,12 @@ public final class MenuLayouts {
     /** A single slot left of the objectives: the trip to the checkpoint. */
     public static final int CHECKPOINT_COL = 4;
 
-    // ---- sabotage menu: 6 rows, one ability each ----
-    public static final int SABOTAGE_ROWS = 6;
+    /** A single slot left of the checkpoint: the impostor's Morph ability. */
+    public static final int MORPH_COL = 3;
+
+    // ---- sabotage menu: cards in two columns over the first five rows, a status line on the last ----
+    public static final int SABOTAGE_CARDS = 10;
+    public static final int SABOTAGE_STATUS_ROW = 5;
 
     // ---- confirmation screen: 4 rows ----
     public static final int CONFIRM_YES_ROW = 1;
@@ -60,10 +64,10 @@ public final class MenuLayouts {
     public record TaskRow(String name, String progress, boolean done) {
     }
 
-    /** meetingColor and checkpointColor are the colours of those slots, or -1 when the menu has no such button. */
+    /** meetingColor, checkpointColor and morphColor are the colours of those slots, or -1 when the menu has no such button. */
     public record Tasks(boolean fake, List<TaskRow> rows, int crewDone, int crewTotal, boolean jammed,
                         int objectivesDone, int objectivesTotal, String leftButton, String rightButton, boolean rightDanger,
-                        int meetingColor, int checkpointColor) {
+                        int meetingColor, int checkpointColor, int morphColor) {
     }
 
     public static List<Segment> tasks(HudFont font, Tasks data) {
@@ -102,12 +106,14 @@ public final class MenuLayouts {
         // Crew objectives: label on the left, one slot per objective on the right.
         int shown = Math.min(MAX_OBJECTIVES, data.objectivesTotal());
         if (shown > 0) {
-            canvas.text(OBJECTIVE_ROW, MenuCanvas.GRID_LEFT + 4, "Objectives", SOFT);
+            // The Morph slot takes the room the full word needs.
+            String heading = data.morphColor() >= 0 ? "Goals" : "Objectives";
+            canvas.text(OBJECTIVE_ROW, MenuCanvas.GRID_LEFT + 4, heading, SOFT);
             String tally = data.objectivesDone() + "/" + data.objectivesTotal();
-            int countLeft = MenuCanvas.GRID_LEFT + 4 + HudFont.textWidth("Objectives") + 4;
+            int countLeft = MenuCanvas.GRID_LEFT + 4 + HudFont.textWidth(heading) + 4;
             // With the checkpoint slot beside it there is only room for the count if it is short.
-            if (data.checkpointColor() < 0
-                    || countLeft + HudFont.textWidth(tally) <= MenuCanvas.GRID_LEFT + CHECKPOINT_COL * MenuCanvas.SLOT - 1) {
+            int firstSlot = data.morphColor() >= 0 ? MORPH_COL : data.checkpointColor() >= 0 ? CHECKPOINT_COL : 9 - shown;
+            if (countLeft + HudFont.textWidth(tally) <= MenuCanvas.GRID_LEFT + firstSlot * MenuCanvas.SLOT - 1) {
                 canvas.text(OBJECTIVE_ROW, countLeft, tally, data.objectivesDone() >= data.objectivesTotal() ? GREEN : AQUA);
             }
             for (int i = 0; i < shown; i++) {
@@ -117,6 +123,9 @@ public final class MenuLayouts {
 
         if (data.checkpointColor() >= 0) {
             canvas.plate(OBJECTIVE_ROW, CHECKPOINT_COL, HudFont.PLATE_SLOT, data.checkpointColor());
+        }
+        if (data.morphColor() >= 0) {
+            canvas.plate(OBJECTIVE_ROW, MORPH_COL, HudFont.PLATE_SLOT, data.morphColor());
         }
         button(canvas, LEFT_BUTTON_COL, data.leftButton(), WHITE);
         if (data.meetingColor() >= 0) {
@@ -171,19 +180,22 @@ public final class MenuLayouts {
         return canvas.finish("Who is the impostor?", RED);
     }
 
-    /** One line of the sabotage menu. */
-    public record AbilityRow(String name, String state, int stateColor, boolean usable) {
+    /** One ability in the sabotage menu. Cards are placed like vote cards: card i on row i / 2. */
+    public record AbilityCard(String label, int color, boolean usable) {
     }
 
-    public static List<Segment> sabotage(HudFont font, List<AbilityRow> rows) {
+    public static List<Segment> sabotage(HudFont font, List<AbilityCard> cards, String status, int statusColor) {
         MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_6);
-        for (int row = 0; row < rows.size() && row < SABOTAGE_ROWS; row++) {
-            AbilityRow ability = rows.get(row);
-            canvas.plate(row, 0, HudFont.PLATE_ROW, ability.usable() ? RED : WHITE);
-            int room = MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.TEXT_AFTER_ICON - HudFont.textWidth(ability.state()) - 3;
-            canvas.text(row, MenuCanvas.TEXT_AFTER_ICON, HudFont.fit(ability.name(), room), ability.usable() ? WHITE : DIM);
-            canvas.textRight(row, MenuCanvas.ROW_TEXT_RIGHT, ability.state(), ability.stateColor());
+        for (int card = 0; card < cards.size() && card < SABOTAGE_CARDS; card++) {
+            AbilityCard ability = cards.get(card);
+            int row = voteRow(card);
+            int col = voteCol(card);
+            canvas.plate(row, col, HudFont.PLATE_CARD, ability.usable() ? RED : WHITE);
+            canvas.text(row, MenuCanvas.GRID_LEFT + (col + 1) * MenuCanvas.SLOT + 3,
+                    HudFont.fit(ability.label(), (BUTTON_WIDTH - 1) * MenuCanvas.SLOT - 5), ability.color());
         }
+        canvas.text(SABOTAGE_STATUS_ROW, MenuCanvas.GRID_LEFT + 4,
+                HudFont.fit(status, MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4), statusColor);
         return canvas.finish("Sabotage", RED);
     }
 

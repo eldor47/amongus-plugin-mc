@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** /eliminate, /sabotage, /report, /meeting, /vote, /tasks, /role and /hud. */
+/** /eliminate, /sabotage, /morph, /report, /meeting, /vote, /tasks, /role, /hud and /spectate. */
 public final class PlayerCommands implements CommandExecutor, TabCompleter {
 
     private final SpeedrunImpostorPlugin plugin;
@@ -42,6 +42,13 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
         GameManager game = plugin.game();
         switch (command.getName().toLowerCase(Locale.ROOT)) {
             case "eliminate" -> plugin.kills().attempt(player);
+            case "morph" -> {
+                if (args.length == 0) {
+                    plugin.disguises().openMenu(player);
+                } else {
+                    plugin.disguises().morph(player, args[0]);
+                }
+            }
             case "sabotage" -> {
                 if (args.length == 0) {
                     plugin.sabotage().openMenu(player);
@@ -104,19 +111,21 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             }
             Component line = Text.prefixed("<gray>Click a name to jump to that player: ");
             for (Player target : living) {
-                line = line.append(Component.text("[" + target.getName() + "]", NamedTextColor.AQUA)
-                        .clickEvent(ClickEvent.runCommand("/spectate " + target.getName()))
-                        .hoverEvent(HoverEvent.showText(Component.text("Jump to " + target.getName()))))
+                // Real names: a ghost is past being fooled by a disguise.
+                String name = plugin.disguises().realName(target);
+                line = line.append(Component.text("[" + name + "]", NamedTextColor.AQUA)
+                        .clickEvent(ClickEvent.runCommand("/spectate " + name))
+                        .hoverEvent(HoverEvent.showText(Component.text("Jump to " + name))))
                         .append(Component.space());
             }
             player.sendMessage(line);
             return;
         }
         for (Player target : living) {
-            if (target.getName().equalsIgnoreCase(args[0])) {
+            if (plugin.disguises().realName(target).equalsIgnoreCase(args[0])) {
                 player.setSpectatorTarget(null);
                 player.teleport(target.getLocation());
-                player.sendMessage(Text.prefixed("<gray>You are with <white><name></white>.", "name", target.getName()));
+                player.sendMessage(Text.prefixed("<gray>You are with <white><name></white>.", "name", plugin.disguises().realName(target)));
                 return;
             }
         }
@@ -155,7 +164,12 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
                 // Only for those already out of the match, so it tells the living nothing.
                 if (sender instanceof Player viewer && viewer.getGameMode() == GameMode.SPECTATOR
                         && !plugin.game().isLiving(viewer.getUniqueId())) {
-                    plugin.game().onlineLiving().forEach(target -> options.add(target.getName()));
+                    plugin.game().onlineLiving().forEach(target -> options.add(plugin.disguises().realName(target)));
+                }
+            } else if (name.equals("morph")) {
+                // Only the impostor gets names here, and only names they can see on the tab list anyway.
+                if (sender instanceof Player morpher && plugin.disguises().canMorph(morpher)) {
+                    options.addAll(plugin.disguises().targetNames(morpher));
                 }
             } else if (name.equals("sabotage")) {
                 // Offered to everyone, so tab completion cannot be used to tell who the impostor is.

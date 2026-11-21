@@ -7,6 +7,8 @@ import com.eldor.speedrunimpostor.util.Text;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.advancement.Advancement;
+import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -21,6 +23,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -239,6 +242,7 @@ public final class GameManager {
         }
 
         matchId = Long.toString(System.currentTimeMillis(), 36);
+        plugin.disguises().reset();
         participants.clear();
         for (Player player : candidates) {
             PlayerData pd = new PlayerData(player);
@@ -317,6 +321,16 @@ public final class GameManager {
         preassigned.clear();
     }
 
+    /** Takes back every advancement, so each run earns and announces them from the start. */
+    private void resetAdvancements(Player player) {
+        for (Iterator<Advancement> all = Bukkit.advancementIterator(); all.hasNext(); ) {
+            AdvancementProgress progress = player.getAdvancementProgress(all.next());
+            for (String criterion : new ArrayList<>(progress.getAwardedCriteria())) {
+                progress.revokeCriteria(criterion);
+            }
+        }
+    }
+
     private void preparePlayer(Player player, Location spawn) {
         // Ghosts from the last match are floating in spectator mode, so they always go back to spawn.
         boolean wasGhost = plugin.ghosts().isFlagged(player);
@@ -326,6 +340,9 @@ public final class GameManager {
         }
         player.leaveVehicle();
         player.setGameMode(GameMode.SURVIVAL);
+        if (plugin.settings().resetAdvancements) {
+            resetAdvancements(player);
+        }
         if (plugin.settings().preparePlayers) {
             player.getInventory().clear();
             player.setItemOnCursor(null);
@@ -517,6 +534,8 @@ public final class GameManager {
         }
         Player player = pd.player();
         if (player != null) {
+            // A ghost is always themselves, whatever they looked like when they went.
+            plugin.disguises().restore(player);
             plugin.ghosts().makeGhost(player, dropAt != null ? dropAt : player.getLocation(), cause);
             listEveryoneFor(player);
         } else {
@@ -585,6 +604,7 @@ public final class GameManager {
         plugin.meetings().shutdown(previous == GameState.MEETING);
         plugin.checkpoints().reset();
         plugin.sabotage().clearEffects();
+        plugin.disguises().reset();
         plugin.bodies().clearAll();
         plugin.hud().detachAll();
         plugin.tablet().syncAll();

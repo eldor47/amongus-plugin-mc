@@ -22,6 +22,7 @@ Contents of this page:
 [Running a match](#running-a-match) ·
 [How it plays](#how-it-plays) ·
 [Sabotages](#sabotages) ·
+[Morph](#morph) ·
 [Commands](#commands) ·
 [Tasks](#tasks) ·
 [Tablet and menus](#tablet-and-menus) ·
@@ -145,7 +146,7 @@ play on: it creates and deletes two worlds for every seed it tries.
 match runs in test mode: the "last crewmate" rule is switched off so it does not end
 instantly. `/impostor assign <you> impostor` before starting makes you the impostor.
 
-`/impostor sabotage <blackout|rust|earthquake|lockdown|chaos|crisis>` triggers a sabotage immediately during a
+`/impostor sabotage <blackout|rust|names|earthquake|lockdown|chaos|scramble|crisis>` triggers a sabotage immediately during a
 match, whatever your role. It hits every living player, yourself included, and does not use
 up the impostor's cooldown.
 
@@ -170,7 +171,8 @@ The server runs in online mode, so each tester needs their own Minecraft account
 |---|---|---|
 | Goal | Kill the Ender Dragon before time runs out | Run out the clock, or reduce the crew to one |
 | Kill | - | Sneak + swap-hands key (F), or `/eliminate`, within 3 blocks with line of sight |
-| Sabotage | - | `/sabotage` menu, six abilities: see [Sabotages](#sabotages) |
+| Sabotage | - | `/sabotage` menu, eight abilities: see [Sabotages](#sabotages) |
+| Morph | - | Look like another player for a while (off by default): see [Morph](#morph) |
 | Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
 | Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |
 | Voting | Menu opens automatically; the tablet reopens it; or `/vote <player\|skip>` | Same |
@@ -197,14 +199,15 @@ The server runs in online mode, so each tester needs their own Minecraft account
   on the tablet (it asks first), `/meeting`, or the button at spawn. See
   [Emergency meetings](#emergency-meetings).
 - **Normal deaths** (lava, mobs, fall damage) are ordinary Minecraft deaths: the player
-  respawns and keeps playing. Only the impostor's ability and votes eliminate. Items are
-  dropped as usual unless `match.keep-inventory` is `true`.
+  respawns and keeps playing. Only the impostor's ability and votes eliminate. Items and
+  levels are kept (`match.keep-inventory`, on by default), and the player waits 30 seconds
+  before respawning.
 - **Checkpoints**: once the crew has reached the Nether, anyone who dies respawns where the
   run has got to instead of back at spawn. See [Checkpoints](#checkpoints).
 
 ## Sabotages
 
-One at a time, with a shared cooldown (`sabotage.cooldown-seconds`, 5 minutes). Each unlocks
+One at a time, with a shared cooldown (`sabotage.cooldown-seconds`, 2 minutes). Each unlocks
 at its own point in the match; everyone is told when one is used, never by whom. A meeting
 ends whichever one is running.
 
@@ -212,13 +215,73 @@ ends whichever one is running.
 |---|---|---|
 | Blackout | 5:00 | Darkness and Blindness for 15 seconds |
 | Rust | 7:00 | Removes iron ingots, raw iron, nuggets and iron blocks from every inventory, the impostor's too. Tools, armour and buckets are safe |
+| Hidden Names | 8:00 | Nobody can see anybody's name tag for 45 seconds |
 | Earthquake | 10:00 | Mining Fatigue III, Slowness II and Weakness for 20 seconds |
 | Spawner Lockdown | 12:00 | Blaze spawners produce nothing for 5 minutes |
 | Chaos | 15:00 | Teleports every living player 6-16 blocks in a random direction |
+| Identity Scramble | 18:00 | Every living player wears another one's skin and name for 30 seconds. **Off by default** |
 | Resource Crisis | 20:00 | No task progress is recorded for 60 seconds |
 
 Times, lengths, effect levels, the Rust item list and the mobs Spawner Lockdown stops are all
 under `sabotage.abilities` in `config.yml`; `enabled: false` removes an ability.
+
+In the tablet's sabotage menu each ability is a card: red when it can be used now, dim while
+it is locked. The line under the cards shows what they share: the cooldown, or which one is
+running. The tooltip of a card has its description and its own unlock time.
+
+### Identity Scramble
+
+Every living player takes the skin and the name of another one, so nobody can tell by looking
+who is who. Nobody keeps their own. Each player is told who they look like. Name tags, chat
+and the player list all show the borrowed name. A meeting ends it at once, and so does being
+eliminated: a body is always the victim's own.
+
+It is switched off until you turn it on, because it changes how every player is drawn and
+that is best tried with your own group first:
+
+```yaml
+sabotage:
+  abilities:
+    scramble:
+      enabled: true
+```
+
+## Morph
+
+The impostor's disguise. From the head button on the tablet (left of the checkpoint compass)
+or `/morph <player>`, the impostor picks a living player and for 30 seconds everyone sees the
+impostor with that player's skin and name tag. Nothing is announced. Clicking the button
+again changes back early.
+
+```yaml
+morph:
+  enabled: true            # off by default
+  unlock-seconds: 300      # not before 5:00
+  duration-seconds: 30
+  cooldown-seconds: 180    # per impostor
+  ends-on-kill: false      # true = a kill ends the disguise
+```
+
+- **What ends it:** the timer, the button, any meeting, being eliminated, leaving the server.
+- **Kills.** The impostor can kill while disguised, so a witness names the wrong player.
+- **Meetings and votes** always use real names. An emergency meeting called while disguised
+  is announced under the impostor's real name.
+- **Voice gives it away.** A proximity voice mod plays the impostor's real voice and may show
+  their real name. The disguise is for staying quiet and being seen at a distance.
+- **Two of them.** The player being copied is still there. Anyone who sees both knows one is
+  the impostor.
+
+What server owners should know about Morph and Identity Scramble:
+
+- They work by giving the player another profile for a while, which makes each affected
+  player's own game redraw them once when it starts and once when it ends. Open chests and
+  inventories close at that moment.
+- While a morph lasts, two players on the server carry the same name. The server's own
+  commands still find players by the name they joined with. Plugins that list players by name
+  may not cope: spark, the profiler bundled with Paper, logs one "Multiple entries with same
+  key" error the first time it happens and stops recording ping until the next restart.
+  Nothing else is affected.
+- Skins come from the players' Mojang profiles, so they need a server in online mode.
 
 ## Commands
 
@@ -238,6 +301,7 @@ under `sabotage.abilities` in `config.yml`; `enabled: false` removes an ability.
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
 | `/sabotage [name]` | impostor | Open the menu or trigger one directly |
+| `/morph [player]` | impostor | Look like that living player for a while; with no name, pick from a menu or change back |
 | `/report` | players | Report a body within 4 blocks |
 | `/meeting` | players | Call an emergency meeting |
 | `/vote [player\|skip]` | players | Vote, or reopen the menu |
@@ -295,7 +359,7 @@ Right-clicking it opens:
 
 - **Tasks** (normally): your own tasks in run order with progress, the crew meter, the shared objectives,
   and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
-  The impostor's version is headed "Fake tasks". A compass left
+  The impostor's version is headed "Fake tasks" and, when Morph is on, has a head button for it. A compass left
   of the objectives takes you to the [checkpoint](#checkpoints).
 - **The meeting question** (after clicking the bell): "Call the meeting" or "Cancel".
 - **The ballot** (while voting is open and you have not voted yet): one row per player with
@@ -423,7 +487,7 @@ portal when the first player goes through it. Everyone is told: "Checkpoint: the
   use it once every `checkpoints.teleport-cooldown-seconds` (120).
   `checkpoints.tablet-button: false` removes the button.
 - **With `match.keep-inventory: true`** dying costs no items, so it costs a moment instead:
-  the player waits `checkpoints.respawn-countdown-seconds` (5) as a spectator held in place,
+  the player waits `checkpoints.respawn-countdown-seconds` (30) as a spectator held in place,
   with a countdown on screen, and then plays on. A meeting called during the wait ends it.
   With keep-inventory off there is no wait.
 
@@ -488,16 +552,20 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 |---|---|---|
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
-| `match.keep-inventory` | `false` | When true, dying to lava, mobs or a fall costs no items or levels. Players the impostor eliminates still drop everything. |
+| `match.reset-advancements` | `true` | Every player's advancements are taken back when a match starts, so each run earns and announces them again. |
+| `morph.enabled` | `false` | The impostor's disguise. See [Morph](#morph). |
+| `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |
+| `sabotage.cooldown-seconds` | `120` | The wait between any two sabotages. |
+| `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `hud.hide-unreported-deaths` | `false` | When true, the alive / eliminated counters only change at meetings. |
 | `meeting.pause-match-timer` | `true` | Meetings do not eat into the 40 minutes. |
 | `meeting.freeze-world` | `true` | Mobs, furnaces and the dragon stop while everyone is away. |
 | `meeting.pause-potion-effects` | `true` | Potion effects have as much time left after a meeting as before it. |
 | `meeting.bring-spectators` | `true` | Eliminated players are brought to the meeting room to listen, then put back. |
-| `checkpoints.respawn-countdown-seconds` | `5` | The wait before respawning when keep-inventory is on. `0` for none. |
+| `checkpoints.respawn-countdown-seconds` | `30` | The wait before respawning when keep-inventory is on. `0` for none. |
 | `checkpoints.teleport-cooldown-seconds` | `120` | How often a player may use the tablet's checkpoint button. |
 | `resource-pack.sounds` | `true` | Sound files in `plugins/SpeedrunImpostor/sounds` replace the Minecraft sounds for players with the pack. |
-| `kill.cooldown-seconds` | `300` | Raise to 360-420 if the impostor wins too often. |
+| `kill.cooldown-seconds` | `45` | Raise it if the impostor wins too often. |
 | `kill.body-pose` | `SLEEPING` | How the body lies: `SLEEPING`, `SWIMMING`, `STANDING`, `SNEAKING`. |
 | `kill.body-highlight-range` | `8.0` | Players this close to a body see it outlined, through blocks too, with a "Right-click to report" label. `0` turns it off. |
 

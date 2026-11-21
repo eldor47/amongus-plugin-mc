@@ -44,6 +44,14 @@ public final class Settings {
     public boolean disablePvp;
     public boolean hideTabList;
     public boolean hideNametags;
+    /** Take back every player's advancements when a match starts. */
+    public boolean resetAdvancements;
+    /** Morph: the impostor can borrow another player's skin and name. */
+    public boolean morphEnabled;
+    public int morphUnlock;
+    public int morphDuration;
+    public int morphCooldown;
+    public boolean morphEndsOnKill;
     /** An ordinary death (lava, mobs, a fall) keeps the player's items and levels. */
     public boolean keepInventory;
 
@@ -173,10 +181,16 @@ public final class Settings {
         disablePvp = c.getBoolean("match.disable-pvp", true);
         hideTabList = c.getBoolean("match.hide-tab-list", true);
         hideNametags = c.getBoolean("match.hide-nametags", false);
-        keepInventory = c.getBoolean("match.keep-inventory", false);
+        resetAdvancements = c.getBoolean("match.reset-advancements", true);
+        morphEnabled = c.getBoolean("morph.enabled", false);
+        morphUnlock = Math.max(0, c.getInt("morph.unlock-seconds", 300));
+        morphDuration = Math.max(1, c.getInt("morph.duration-seconds", 30));
+        morphCooldown = Math.max(0, c.getInt("morph.cooldown-seconds", 180));
+        morphEndsOnKill = c.getBoolean("morph.ends-on-kill", false);
+        keepInventory = c.getBoolean("match.keep-inventory", true);
 
         killRange = Math.max(1.0, c.getDouble("kill.range", 3.0));
-        killCooldown = Math.max(0, c.getInt("kill.cooldown-seconds", 300));
+        killCooldown = Math.max(0, c.getInt("kill.cooldown-seconds", 45));
         killGrace = Math.max(0, c.getInt("kill.grace-seconds", 60));
         postMeetingKillCooldown = Math.max(0, c.getInt("kill.post-meeting-cooldown-seconds", 30));
         killLineOfSight = c.getBoolean("kill.require-line-of-sight", true);
@@ -205,7 +219,7 @@ public final class Settings {
 
         checkpointsEnabled = c.getBoolean("checkpoints.enabled", true);
         checkpointOverridesBeds = c.getBoolean("checkpoints.override-beds", true);
-        respawnCountdown = Math.max(0, c.getInt("checkpoints.respawn-countdown-seconds", 5));
+        respawnCountdown = Math.max(0, c.getInt("checkpoints.respawn-countdown-seconds", 30));
         // Anything but false shows it, including "auto" from configs written when it depended on keep-inventory.
         checkpointButton = !"false".equalsIgnoreCase(String.valueOf(c.get("checkpoints.tablet-button", "true")).trim());
         checkpointCooldown = Math.max(0, c.getInt("checkpoints.teleport-cooldown-seconds", 120));
@@ -213,12 +227,12 @@ public final class Settings {
         buttonLocation = readLocation(c.getConfigurationSection("meeting.button-location"));
         fallbackLocation = readLocation(c.getConfigurationSection("meeting.fallback-location"));
 
-        sabotageCooldown = Math.max(0, c.getInt("sabotage.cooldown-seconds", 300));
+        sabotageCooldown = Math.max(0, c.getInt("sabotage.cooldown-seconds", 120));
         abilities.clear();
         for (SabotageType type : SabotageType.values()) {
             String path = "sabotage.abilities." + type.configKey + ".";
             Ability ability = new Ability();
-            ability.enabled = c.getBoolean(path + "enabled", true);
+            ability.enabled = c.getBoolean(path + "enabled", type.enabledByDefault);
             ability.unlockSeconds = Math.max(0, c.getInt(path + "unlock-seconds", type.defaultUnlock));
             ability.durationSeconds = Math.max(0, c.getInt(path + "duration-seconds", type.defaultDuration));
             ability.affectImpostor = c.getBoolean(path + "affect-impostor", type.hitsImpostorByDefault);

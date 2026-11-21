@@ -12,9 +12,10 @@ match:
   disable-pvp: true               # no player-vs-player damage; the impostor uses the kill ability
   hide-tab-list: true             # hide other players in the tab list so spectators do not leak deaths
   hide-nametags: false            # hide name tags (they are visible through walls)
+  reset-advancements: true        # every player's advancements are taken back when a match starts
   # true = a player who dies an ordinary death (lava, mobs, a fall) keeps their items and levels.
   # A player the impostor eliminates still drops everything (see kill.drop-victim-inventory).
-  keep-inventory: false
+  keep-inventory: true
 
 # Every match can be played in its own newly generated world (overworld, Nether and End), which
 # is deleted when the next match starts or on /impostor reset. The server's normal world is
@@ -43,7 +44,7 @@ checkpoints:
   # With match.keep-inventory on, dying costs nothing, so a player who dies waits this long,
   # as a spectator held in place, before respawning. 0 = no wait. Without keep-inventory
   # there is never a wait.
-  respawn-countdown-seconds: 5
+  respawn-countdown-seconds: 30
   # A "Go to the checkpoint" button on the tablet, so nobody has to die to catch up with the
   # group. false = no button.
   tablet-button: true
@@ -51,7 +52,7 @@ checkpoints:
 
 kill:
   range: 3.0
-  cooldown-seconds: 300
+  cooldown-seconds: 45
   grace-seconds: 60               # no kills at the start of the match
   post-meeting-cooldown-seconds: 30
   require-line-of-sight: true
@@ -94,7 +95,7 @@ meeting:
   fallback-location: {}
 
 sabotage:
-  cooldown-seconds: 300           # shared cooldown between any two sabotages
+  cooldown-seconds: 120           # shared cooldown between any two sabotages
   abilities:
     blackout:
       enabled: true
@@ -125,10 +126,33 @@ sabotage:
       min-distance: 6
       max-distance: 16
       affect-impostor: true       # keep true: an unmoved player would be an obvious giveaway
+    hidden-names:                 # nobody can see anybody's name tag while it lasts
+      enabled: true
+      unlock-seconds: 480
+      duration-seconds: 45
+    # Every living player takes the skin and name of another one, on name tags, in chat and in
+    # the player list. A meeting ends it. It works by swapping player profiles, which the other
+    # abilities do not do, so it is off until you have tried it on your server.
+    scramble:
+      enabled: false
+      unlock-seconds: 1080
+      duration-seconds: 30
+      affect-impostor: true       # keep true: the one player left unchanged would be the impostor
     resource-crisis:
       enabled: true
       unlock-seconds: 1200
       duration-seconds: 60        # task progress is jammed for this long
+
+# Morph: the impostor picks a living player (the head on the tablet, or /morph <player>) and
+# everyone sees the impostor with that player's skin and name for a while. It is not announced.
+# A meeting ends it. It works by swapping the player's profile, like the scramble sabotage, so
+# it is off until you have tried it on your server.
+morph:
+  enabled: false
+  unlock-seconds: 300             # not available before this point in the match
+  duration-seconds: 30
+  cooldown-seconds: 180           # counted from the end of a morph, for each impostor
+  ends-on-kill: false             # true = making a kill ends the disguise at once
 
 tasks:
   enabled: true

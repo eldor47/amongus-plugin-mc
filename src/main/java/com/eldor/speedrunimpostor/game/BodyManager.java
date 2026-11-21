@@ -88,7 +88,9 @@ public final class BodyManager {
         }
         Location center = lying ? location.clone().add(headOffset(location.getYaw(), BODY_LENGTH / 2)) : location.clone();
 
-        Body body = new Body(victim.getUniqueId(), victim.getName(), plugin.game().elapsed(), location, center);
+        // The body is the victim's own, even if they died looking like someone else.
+        String name = plugin.disguises().realName(victim);
+        Body body = new Body(victim.getUniqueId(), name, plugin.game().elapsed(), location, center);
         String id = victim.getUniqueId().toString();
         World world = location.getWorld();
         body.entities.add(spawnMannequin(victim, location, pose, id, false).getUniqueId());
@@ -110,7 +112,7 @@ public final class BodyManager {
             Mannequin outlined = spawnMannequin(victim, location, pose, id, true);
             TextDisplay label = world.spawn(center.clone().add(0, lying ? 1.0 : 2.3, 0), TextDisplay.class, entity -> {
                 entity.setVisibleByDefault(false);
-                entity.text(Component.text(victim.getName() + "'s body", NamedTextColor.RED)
+                entity.text(Component.text(name + "'s body", NamedTextColor.RED)
                         .append(Component.newline())
                         .append(Component.text("Right-click to report", NamedTextColor.GRAY)));
                 entity.setBillboard(Display.Billboard.CENTER);
@@ -138,14 +140,14 @@ public final class BodyManager {
                 entity.setVisibleByDefault(false);
                 entity.setGlowing(true);
             }
-            entity.setProfile(ResolvableProfile.resolvableProfile(victim.getPlayerProfile()));
+            entity.setProfile(ResolvableProfile.resolvableProfile(plugin.disguises().realProfile(victim)));
             entity.setImmovable(true);
             entity.setInvulnerable(true);
             entity.setGravity(false);
             entity.setSilent(true);
             entity.setCollidable(false);
             entity.setPersistent(true);
-            entity.customName(Component.text(victim.getName(), NamedTextColor.RED));
+            entity.customName(Component.text(plugin.disguises().realName(victim), NamedTextColor.RED));
             entity.setCustomNameVisible(false);
             entity.setDescription(Component.text("Eliminated - right-click to report", NamedTextColor.GRAY));
             entity.setPose(pose, true);

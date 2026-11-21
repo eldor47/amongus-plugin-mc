@@ -57,6 +57,7 @@ public final class KillManager {
         player.sendMessage(Text.prefixed("<red>You eliminated <name>.", "name", victim.name));
         Sfx.KILL.play(plugin, player);
         game.eliminate(victim, Cause.KILLED, where);
+        plugin.disguises().killed(player);
     }
 
     /** The valid target closest to where the impostor is looking, or null. */

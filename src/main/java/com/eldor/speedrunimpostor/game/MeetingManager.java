@@ -366,6 +366,8 @@ public final class MeetingManager {
         votes.clear();
         spectatorReturns.clear();
         pausedEffects.clear();
+        // Everyone is themselves at a meeting: disguises end before anyone is named or seated.
+        plugin.disguises().restoreAll();
         plugin.sabotage().clearEffects();
         game.publishDeaths();
         plugin.bodies().clearAll();

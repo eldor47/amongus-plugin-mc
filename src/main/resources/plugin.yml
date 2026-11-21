@@ -18,7 +18,7 @@ commands:
     permission: speedrunimpostor.play
   sabotage:
     description: Impostor only - open the sabotage menu or trigger a sabotage
-    usage: /sabotage [blackout|rust|earthquake|lockdown|chaos|crisis]
+    usage: /sabotage [blackout|rust|names|earthquake|lockdown|chaos|scramble|crisis]
     permission: speedrunimpostor.play
   report:
     description: Report a nearby body
@@ -39,6 +39,10 @@ commands:
   hud:
     description: Show or hide the detailed sidebar
     usage: /hud
+    permission: speedrunimpostor.play
+  morph:
+    description: Impostor only - look like another player for a short time
+    usage: /morph [player]
     permission: speedrunimpostor.play
   spectate:
     description: Eliminated players - jump to a living player

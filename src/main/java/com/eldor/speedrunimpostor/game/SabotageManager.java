@@ -37,23 +37,29 @@ public final class SabotageManager {
 
     public enum SabotageType {
         // In the order they unlock, which is also the order of the menu.
-        BLACKOUT("blackout", "blackout", "Blackout", Material.SCULK, 300, 15, false, false,
+        BLACKOUT("blackout", "blackout", "Blackout", "Blackout", Material.SCULK, 300, 15, false, false, true,
                 "Plunges the crew into darkness."),
-        RUST("rust", "rust", "Rust", Material.RAW_IRON, 420, 0, true, true,
+        RUST("rust", "rust", "Rust", "Rust", Material.RAW_IRON, 420, 0, true, true, true,
                 "Everyone's iron crumbles away."),
-        EARTHQUAKE("earthquake", "earthquake", "Earthquake", Material.COBBLED_DEEPSLATE, 600, 20, false, false,
+        HIDDEN_NAMES("hidden-names", "names", "Hidden Names", "No names", Material.NAME_TAG, 480, 45, false, true, true,
+                "Nobody's name tag can be seen."),
+        EARTHQUAKE("earthquake", "earthquake", "Earthquake", "Quake", Material.COBBLED_DEEPSLATE, 600, 20, false, false, true,
                 "Digging, walking and hitting all get weaker."),
-        SPAWNER_LOCKDOWN("spawner-lockdown", "lockdown", "Spawner Lockdown", Material.SPAWNER, 720, 300, false, false,
+        SPAWNER_LOCKDOWN("spawner-lockdown", "lockdown", "Spawner Lockdown", "Lockdown", Material.SPAWNER, 720, 300, false, false, true,
                 "Blaze spawners stop working."),
-        CHAOS("chaos", "chaos", "Chaos", Material.ENDER_PEARL, 900, 0, true, true,
+        CHAOS("chaos", "chaos", "Chaos", "Chaos", Material.ENDER_PEARL, 900, 0, true, true, true,
                 "Scatters every living player a short distance."),
-        RESOURCE_CRISIS("resource-crisis", "crisis", "Resource Crisis", Material.CHEST, 1200, 60, false, false,
+        SCRAMBLE("scramble", "scramble", "Identity Scramble", "Scramble", Material.ARMOR_STAND, 1080, 30, false, true, false,
+                "Everyone swaps skins and name tags."),
+        RESOURCE_CRISIS("resource-crisis", "crisis", "Resource Crisis", "Crisis", Material.CHEST, 1200, 60, false, false, true,
                 "Jams all task progress.");
 
         public final String configKey;
         /** The short name typed after /sabotage. */
         public final String command;
         public final String display;
+        /** A name short enough for a card in the drawn menu. */
+        public final String card;
         public final Material icon;
         public final int defaultUnlock;
         public final int defaultDuration;
@@ -61,18 +67,22 @@ public final class SabotageManager {
         public final boolean instant;
         /** Whether the impostor is hit too unless the config says otherwise. */
         public final boolean hitsImpostorByDefault;
+        /** Whether a server whose config does not mention this ability has it. */
+        public final boolean enabledByDefault;
         public final String description;
 
-        SabotageType(String configKey, String command, String display, Material icon, int defaultUnlock, int defaultDuration,
-                     boolean instant, boolean hitsImpostorByDefault, String description) {
+        SabotageType(String configKey, String command, String display, String card, Material icon, int defaultUnlock, int defaultDuration,
+                     boolean instant, boolean hitsImpostorByDefault, boolean enabledByDefault, String description) {
             this.configKey = configKey;
             this.command = command;
             this.display = display;
+            this.card = card;
             this.icon = icon;
             this.defaultUnlock = defaultUnlock;
             this.defaultDuration = defaultDuration;
             this.instant = instant;
             this.hitsImpostorByDefault = hitsImpostorByDefault;
+            this.enabledByDefault = enabledByDefault;
             this.description = description;
         }
 
@@ -189,7 +199,9 @@ public final class SabotageManager {
     /** Called once per match second. */
     void tick() {
         int now = plugin.game().elapsed();
+        plugin.disguises().tick();
         if (active != null && now >= activeUntil) {
+            undo(active);
             active = null;
         }
         boolean unlockedSomething = false;
@@ -305,6 +317,8 @@ public final class SabotageManager {
             case RUST -> rust(targets(type, everyone));
             case CHAOS -> scatter(targets(type, everyone));
             case RESOURCE_CRISIS -> plugin.tasks().jam(game.elapsed() + ability.durationSeconds);
+            case HIDDEN_NAMES -> plugin.hud().hideNametags(true);
+            case SCRAMBLE -> plugin.disguises().scramble(targets(type, everyone));
             case SPAWNER_LOCKDOWN -> {
                 // Nothing to do now: spawners are refused while this is the active sabotage.
             }
@@ -380,10 +394,19 @@ public final class SabotageManager {
             case BLACKOUT -> remove(PotionEffectType.DARKNESS, PotionEffectType.BLINDNESS);
             case EARTHQUAKE -> remove(PotionEffectType.MINING_FATIGUE, PotionEffectType.SLOWNESS, PotionEffectType.WEAKNESS);
             case RESOURCE_CRISIS -> plugin.tasks().jam(-1);
+            default -> undo(active);
+        }
+        active = null;
+    }
+
+    /** Puts back what a sabotage changed that does not wear off by itself. */
+    private void undo(SabotageType type) {
+        switch (type) {
+            case HIDDEN_NAMES -> plugin.hud().hideNametags(false);
+            case SCRAMBLE -> plugin.disguises().endScramble();
             default -> {
             }
         }
-        active = null;
     }
 
     private void remove(PotionEffectType... types) {
@@ -407,21 +430,27 @@ public final class SabotageManager {
         }
         Menu menu = new Menu();
         if (plugin.pack().has(player)) {
-            // Drawn menu: one row per ability, the whole row clickable.
-            List<MenuLayouts.AbilityRow> rows = new ArrayList<>();
+            // Drawn menu: a card per ability in two columns, the whole card clickable, and one status line.
+            List<MenuLayouts.AbilityCard> cards = new ArrayList<>();
             for (SabotageType type : SabotageType.values()) {
-                rows.add(row(type));
+                cards.add(card(type));
             }
-            menu.inventory = Bukkit.createInventory(menu, 54, Icons.title(MenuLayouts.sabotage(plugin.pack().font(), rows)));
-            int row = 0;
+            String[] overall = overall();
+            menu.inventory = Bukkit.createInventory(menu, 54, Icons.title(MenuLayouts.sabotage(plugin.pack().font(), cards,
+                    overall[0], Integer.parseInt(overall[1]))));
+            int card = 0;
             for (SabotageType type : SabotageType.values()) {
+                if (card >= MenuLayouts.SABOTAGE_CARDS) {
+                    break;
+                }
                 ItemStack item = abilityItem(type);
                 ItemStack filler = Icons.filler(true, item.getItemMeta().customName(), item.getItemMeta().lore());
-                for (int col = 0; col < 9 && row < MenuLayouts.SABOTAGE_ROWS; col++) {
-                    menu.inventory.setItem(row * 9 + col, col == 0 ? item : filler);
-                    menu.slots.put(row * 9 + col, type);
+                int first = MenuLayouts.slot(MenuLayouts.voteRow(card), MenuLayouts.voteCol(card));
+                for (int i = 0; i < MenuLayouts.BUTTON_WIDTH; i++) {
+                    menu.inventory.setItem(first + i, i == 0 ? item : filler);
+                    menu.slots.put(first + i, type);
                 }
-                row++;
+                card++;
             }
         } else {
             menu.inventory = Bukkit.createInventory(menu, 9, Text.mm("<dark_red>Sabotage"));
@@ -448,22 +477,35 @@ public final class SabotageManager {
         return item;
     }
 
-    /** The short state shown beside an ability in the drawn menu. */
-    private MenuLayouts.AbilityRow row(SabotageType type) {
+    /** One ability's card in the drawn menu: faint when disabled, dim when locked, red when it can be used now. */
+    private MenuLayouts.AbilityCard card(SabotageType type) {
         Settings.Ability ability = plugin.settings().ability(type);
         if (!ability.enabled) {
-            return new MenuLayouts.AbilityRow(type.display, "Disabled", MenuLayouts.FAINT, false);
+            return new MenuLayouts.AbilityCard(type.card, MenuLayouts.FAINT, false);
         }
         if (plugin.game().elapsed() < ability.unlockSeconds) {
-            return new MenuLayouts.AbilityRow(type.display, "Locked", MenuLayouts.DIM, false);
+            return new MenuLayouts.AbilityCard(type.card, MenuLayouts.DIM, false);
         }
         if (active != null) {
-            return new MenuLayouts.AbilityRow(type.display, active == type ? "Active" : "Waiting", MenuLayouts.YELLOW, false);
+            return new MenuLayouts.AbilityCard(type.card, active == type ? MenuLayouts.YELLOW : MenuLayouts.SOFT, false);
+        }
+        boolean ready = cooldownLeft() <= 0;
+        return new MenuLayouts.AbilityCard(type.card, ready ? MenuLayouts.WHITE : MenuLayouts.SOFT, ready);
+    }
+
+    /** The line under the cards: what all abilities share. Returns the text and its colour. */
+    private String[] overall() {
+        if (active != null) {
+            return new String[] {active.display + " is active: " + Text.time(activeLeft()), String.valueOf(MenuLayouts.YELLOW)};
         }
         if (cooldownLeft() > 0) {
-            return new MenuLayouts.AbilityRow(type.display, Text.time(cooldownLeft()), MenuLayouts.YELLOW, false);
+            return new String[] {"Cooldown: " + Text.time(cooldownLeft()), String.valueOf(MenuLayouts.YELLOW)};
         }
-        return new MenuLayouts.AbilityRow(type.display, "Ready", MenuLayouts.GREEN, true);
+        if (unlockedCount() == 0) {
+            int wait = nextUnlockIn();
+            return new String[] {wait >= 0 ? "First unlock in " + Text.time(wait) : "Nothing to use", String.valueOf(MenuLayouts.DIM)};
+        }
+        return new String[] {"Ready: pick one", String.valueOf(MenuLayouts.GREEN)};
     }
 
     /** MiniMessage status line for one ability. */

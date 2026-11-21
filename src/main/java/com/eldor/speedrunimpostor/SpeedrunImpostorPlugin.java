@@ -5,6 +5,7 @@ import com.eldor.speedrunimpostor.commands.PlayerCommands;
 import com.eldor.speedrunimpostor.game.BarterManager;
 import com.eldor.speedrunimpostor.game.BodyManager;
 import com.eldor.speedrunimpostor.game.CheckpointManager;
+import com.eldor.speedrunimpostor.game.DisguiseManager;
 import com.eldor.speedrunimpostor.game.GameManager;
 import com.eldor.speedrunimpostor.game.GhostManager;
 import com.eldor.speedrunimpostor.game.KillManager;
@@ -41,6 +42,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private MatchWorlds worlds;
     private BarterManager barter;
     private CheckpointManager checkpoints;
+    private DisguiseManager disguises;
     /** Marks every entity the plugin spawns with the id of the match that created it. */
     private NamespacedKey matchKey;
 
@@ -64,6 +66,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         worlds = new MatchWorlds(this);
         barter = new BarterManager(this);
         checkpoints = new CheckpointManager(this);
+        disguises = new DisguiseManager(this);
         // Match worlds from before a restart are never loaded again; remove their folders.
         worlds.cleanup();
 
@@ -84,13 +87,14 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(worlds, this);
         Bukkit.getPluginManager().registerEvents(barter, this);
         Bukkit.getPluginManager().registerEvents(checkpoints, this);
+        Bukkit.getPluginManager().registerEvents(disguises, this);
         // Players who are already online (a plugin reload) get the pack too.
         Bukkit.getOnlinePlayers().forEach(pack::send);
 
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "tasks", "role", "hud", "spectate"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "tasks", "role", "hud", "spectate", "morph"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -198,5 +202,9 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public CheckpointManager checkpoints() {
         return checkpoints;
+    }
+
+    public DisguiseManager disguises() {
+        return disguises;
     }
 }

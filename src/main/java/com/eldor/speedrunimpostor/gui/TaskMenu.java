@@ -79,10 +79,16 @@ public final class TaskMenu implements ClickMenu {
         boolean travel = pd.alive && game.isRunning() && plugin.checkpoints().buttonShown();
         String travelRefusal = travel ? plugin.checkpoints().travelRefusal(player) : null;
 
+        // Morph: the impostor borrows another player's skin and name for a while.
+        boolean morph = game.isRunning() && plugin.disguises().canMorph(player);
+        boolean morphed = morph && plugin.disguises().morphed(player);
+        String morphRefusal = morph && !morphed ? plugin.disguises().morphRefusal(player) : null;
+
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
                 objectivesDone, objectives.size(), "My role", rightButton, !canVote && canSabotage,
                 !bell ? -1 : bellRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT,
-                !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT);
+                !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT,
+                !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT);
         Component title = hasPack
                 ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
                 : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
@@ -187,6 +193,24 @@ public final class TaskMenu implements ClickMenu {
             menu.actions.put(slot, () -> {
                 player.closeInventory();
                 plugin.checkpoints().travel(player);
+            });
+        }
+        if (morph) {
+            List<Component> morphLore = new ArrayList<>();
+            if (morphed) {
+                morphLore.add(Icons.line("<gray>You are wearing someone else's skin and name."));
+                morphLore.add(Icons.line("<green>Click to look like yourself again."));
+            } else {
+                morphLore.add(Icons.line("<gray>Everyone sees you with another player's"));
+                morphLore.add(Icons.line("<gray>skin and name for " + Text.time(plugin.settings().morphDuration) + "."));
+                morphLore.add(Icons.line(morphRefusal != null ? morphRefusal : "<green>Ready. Click to pick a player."));
+            }
+            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.MORPH_COL);
+            menu.inventory.setItem(slot, Icons.item(Material.PLAYER_HEAD,
+                    Icons.line((morphed || morphRefusal == null ? "<red>" : "<gray>") + (morphed ? "Change back" : "Morph")), morphLore));
+            menu.actions.put(slot, () -> {
+                player.closeInventory();
+                plugin.disguises().openMenu(player);
             });
         }
         if (canVote) {
