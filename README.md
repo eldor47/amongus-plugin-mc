@@ -83,6 +83,22 @@ With five players over ten matches:
 - `0` is a strict round: nobody is the impostor again until everyone has been. Towards the end
   of each round the players can work out who is left, so use it only if that is what you want.
 
+### Lobby size
+
+The plugin has no upper limit on players; `match.min-players` (4) is the only rule. It has
+been run with 15: the start, two impostors, meetings and votes. The crew's task goal, the
+seats at a meeting, the majority that skips a discussion and the suspect list all go by the
+number of players, so they need no setting.
+
+For a big lobby, look at these:
+
+| Setting | Default | With about ten players or more |
+|---|---|---|
+| `match.impostor-count` | `1` | `2`. One impostor cannot thin out fourteen crewmates in 40 minutes. The impostors are told who the other one is, and they win as soon as the crew no longer outnumbers them. Voting one out does not end the match. |
+| `meeting.voting-seconds` | `20` | `30` or more: there are more names to read. |
+| `meeting.calls-per-player` | `1` | Every player has an emergency meeting, so fifteen players have fifteen. `0` shares `meeting.emergency-meetings` (3) between all of them instead. |
+| `max-players` in `server.properties` | `20` | Not a plugin setting: the server, and the plan of a rented host, must allow that many. |
+
 ### Worlds and seeds
 
 Every match is played in its own overworld, Nether and End, generated when the match starts
@@ -476,8 +492,9 @@ Right-clicking it opens:
   of the objectives takes you to the [checkpoint](#checkpoints).
 - **The meeting question** (after clicking the bell): "Call the meeting" or "Cancel".
 - **The ballot** (while voting is open and you have not voted yet): one row per player with
-  five or fewer candidates, two columns of name cards up to twelve. Click anywhere on a card
-  to vote. With more than twelve candidates the plain grid of heads is used instead.
+  five or fewer candidates, two columns of name cards up to twelve, three columns of narrower
+  cards (the name, without the head) up to fifteen. Click anywhere on a card to vote. With
+  more than fifteen candidates the plain grid of heads is used instead.
 
 The tablet cannot be dropped, put in a container, crafted with or lost on death, it is not
 dropped when a player is eliminated, and it is removed when the match ends. Settings are

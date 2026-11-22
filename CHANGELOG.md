@@ -29,6 +29,11 @@ are explained in the [README](README.md) and in the comments of
   meeting bar counts them without names ("Ready to vote 2/3"), and voting opens at once when
   more than half of the living players are ready (`meeting.skip-discussion`: `majority`,
   `all` or `off`).
+- **Lobbies of up to 15.** The drawn ballot now holds 15 names: from 13 names on, the cards
+  are three to a row and show the name without the head (it used to fall back to the plain
+  grid of heads). A match with 15 players and two impostors was run through with bots; the
+  README has a "Lobby size" section with the settings to look at, `match.impostor-count`
+  first. Players download the resource pack again once, because one texture changed.
 
 ### Changed
 - **The "Alive" count no longer gives a kill away.** A kill only lowers it once a living

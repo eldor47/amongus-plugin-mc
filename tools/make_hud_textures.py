@@ -278,10 +278,9 @@ def menu_background(rows):
 
 def plates():
     """Row backgrounds the plugin lays under menu entries. White, so the text colour tints them."""
-    c = Canvas(162, 54)
+    c = Canvas(162, 72)
     fill, edge = (255, 255, 255, 20), (255, 255, 255, 66)
-    for index, width in enumerate((162, 72)):       # full row, half-row card
-        top = index * 18
+    for top, width in ((0, 162), (18, 72), (54, 54)):   # full row, half-row card, third-of-a-row card
         c.rect(1, top + 1, width - 2, 16, fill)
         c.rect(1, top, width - 2, 1, edge)
         c.rect(1, top + 17, width - 2, 1, edge)

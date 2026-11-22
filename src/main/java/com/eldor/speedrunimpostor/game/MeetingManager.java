@@ -766,7 +766,7 @@ public final class MeetingManager {
         }
         List<PlayerData> candidates = game.living();
         candidates.sort(Comparator.comparing(pd -> pd.name.toLowerCase()));
-        if (plugin.pack().has(player) && candidates.size() <= MenuLayouts.VOTE_CARDS) {
+        if (plugin.pack().has(player) && candidates.size() <= MenuLayouts.VOTE_MAX) {
             openDrawnVoteMenu(player, candidates);
             return;
         }
@@ -816,13 +816,20 @@ public final class MeetingManager {
         VoteMenu menu = new VoteMenu();
         menu.inventory = Bukkit.createInventory(menu, 54, Icons.title(MenuLayouts.vote(plugin.pack().font(), names)));
         boolean list = MenuLayouts.voteAsList(candidates.size());
+        boolean thirds = MenuLayouts.voteInThirds(candidates.size());
         for (int i = 0; i < candidates.size(); i++) {
+            if (thirds) {
+                // Three slots are all the room a name has here, so the card shows no head.
+                voteCard(menu, MenuLayouts.slot(MenuLayouts.thirdRow(i), MenuLayouts.thirdCol(i)), MenuLayouts.VOTE_THIRD_WIDTH,
+                        voteHead(candidates.get(i)), candidates.get(i).id, false);
+                continue;
+            }
             int first = list ? MenuLayouts.slot(i, 0) : MenuLayouts.slot(MenuLayouts.voteRow(i), MenuLayouts.voteCol(i));
             voteCard(menu, first, list ? 9 : MenuLayouts.BUTTON_WIDTH, voteHead(candidates.get(i)), candidates.get(i).id);
         }
         ItemStack skip = Icons.custom(true, Icons.SKIP, Material.BARRIER, Icons.line("<white>Skip vote"),
                 Icons.lines("<gray>Vote to eject nobody"));
-        if (list) {
+        if (list || thirds) {
             voteCard(menu, MenuLayouts.slot(MenuLayouts.VOTE_SKIP_ROW, 0), 9, skip, SKIP);
         } else {
             voteCard(menu, MenuLayouts.slot(MenuLayouts.VOTE_SKIP_ROW, MenuLayouts.VOTE_SKIP_COL), 1, skip, SKIP);
@@ -832,11 +839,14 @@ public final class MeetingManager {
 
     /** One clickable card: the icon, then invisible items so the rest of the card reacts too. */
     private void voteCard(VoteMenu menu, int first, int width, ItemStack icon, UUID target) {
-        menu.inventory.setItem(first, icon);
-        menu.slots.put(first, target);
+        voteCard(menu, first, width, icon, target, true);
+    }
+
+    /** showIcon false leaves the first slot invisible as well; the icon then only lends its name and tooltip. */
+    private void voteCard(VoteMenu menu, int first, int width, ItemStack icon, UUID target, boolean showIcon) {
         ItemStack filler = Icons.filler(true, icon.getItemMeta().customName(), icon.getItemMeta().lore());
-        for (int i = 1; i < width; i++) {
-            menu.inventory.setItem(first + i, filler);
+        for (int i = 0; i < width; i++) {
+            menu.inventory.setItem(first + i, i == 0 && showIcon ? icon : filler);
             menu.slots.put(first + i, target);
         }
     }

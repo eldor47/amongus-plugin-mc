@@ -40,7 +40,7 @@ public final class HudFont {
         GUI_6("gui_6", 222, 13, 1, 1, 0xE200, false),
         GUI_4("gui_4", 186, 13, 1, 1, 0xE201, false),
         /** Row plates. Only used through the row fonts; the ascent here is replaced per row. */
-        PLATES("plates", 18, 0, 1, 3, 0xE300, true);
+        PLATES("plates", 18, 0, 1, 4, 0xE300, true);
 
         public final String file;
         /** Cell height in pixels; glyphs are drawn at their natural size. */
@@ -94,10 +94,11 @@ public final class HudFont {
 
     public static final char MENU_6 = Sheet.GUI_6.at(0);
     public static final char MENU_4 = Sheet.GUI_4.at(0);
-    /** A plate under a whole menu row (9 slots), under half a row (4 slots), and under one slot. */
+    /** A plate under a whole menu row (9 slots), under half a row (4 slots), under one slot, and under a third of a row (3 slots). */
     public static final char PLATE_ROW = Sheet.PLATES.at(0);
     public static final char PLATE_CARD = Sheet.PLATES.at(1);
     public static final char PLATE_SLOT = Sheet.PLATES.at(2);
+    public static final char PLATE_THIRD = Sheet.PLATES.at(3);
 
     private static final int SPACE_BITS = 9;
     private static final char SPACE_RIGHT = 0xF800;

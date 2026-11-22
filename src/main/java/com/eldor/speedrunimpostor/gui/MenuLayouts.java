@@ -48,8 +48,12 @@ public final class MenuLayouts {
     public static final int CONFIRM_YES_ROW = 1;
     public static final int CONFIRM_NO_ROW = 2;
 
-    // ---- vote menu: 6 rows, two columns of cards ----
+    // ---- vote menu: 6 rows. Two columns of cards hold 12 names, three columns of narrower ones 15 ----
     public static final int VOTE_CARDS = 12;
+    /** With more candidates than this the ballot is the plain grid of heads. */
+    public static final int VOTE_MAX = 15;
+    /** Slots a narrow card covers. Three of them fill a row. */
+    public static final int VOTE_THIRD_WIDTH = 3;
     public static final int VOTE_SKIP_ROW = 5;
     public static final int VOTE_SKIP_COL = 4;
 
@@ -158,8 +162,34 @@ public final class MenuLayouts {
         return candidates <= VOTE_SKIP_ROW;
     }
 
+    /** With more candidates than two columns hold, the cards are three to a row and show the name only. */
+    public static boolean voteInThirds(int candidates) {
+        return candidates > VOTE_CARDS;
+    }
+
+    /** Narrow cards fill left to right, top to bottom: card i sits on row i / 3. */
+    public static int thirdRow(int card) {
+        return card / 3;
+    }
+
+    public static int thirdCol(int card) {
+        return card % 3 * VOTE_THIRD_WIDTH;
+    }
+
     public static List<Segment> vote(HudFont font, List<String> names) {
         MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_6);
+        if (voteInThirds(names.size())) {
+            for (int card = 0; card < names.size() && card < VOTE_MAX; card++) {
+                int row = thirdRow(card);
+                int col = thirdCol(card);
+                canvas.plate(row, col, HudFont.PLATE_THIRD, WHITE);
+                canvas.text(row, MenuCanvas.GRID_LEFT + col * MenuCanvas.SLOT + 4,
+                        HudFont.fit(names.get(card), VOTE_THIRD_WIDTH * MenuCanvas.SLOT - 7), WHITE);
+            }
+            canvas.plate(VOTE_SKIP_ROW, 0, HudFont.PLATE_ROW, WHITE);
+            canvas.text(VOTE_SKIP_ROW, MenuCanvas.TEXT_AFTER_ICON, "Skip vote", SOFT);
+            return canvas.finish("Who is the impostor?", RED);
+        }
         if (voteAsList(names.size())) {
             for (int row = 0; row < names.size(); row++) {
                 canvas.plate(row, 0, HudFont.PLATE_ROW, WHITE);
