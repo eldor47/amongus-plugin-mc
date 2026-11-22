@@ -32,6 +32,11 @@ commands:
     description: Vote during a meeting
     usage: /vote [player|skip]
     permission: speedrunimpostor.play
+  ready:
+    description: Say you are ready to vote, to cut a meeting's discussion short
+    usage: /ready
+    aliases: [skipdiscussion]
+    permission: speedrunimpostor.play
   tasks:
     description: Show your tasks and the crew's progress
     usage: /tasks

@@ -44,8 +44,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Body reports, emergency meetings, the meeting room, the emergency button and voting. */
@@ -55,6 +57,10 @@ public final class MeetingManager {
 
     /** Vote target meaning "skip". */
     public static final UUID SKIP = new UUID(0L, 0L);
+
+    /** A chat button that runs /ready for whoever clicks it. */
+    private static final String READY_BUTTON = "<click:run_command:'/ready'><hover:show_text:'<gray>Say you are ready to vote'>"
+            + "<green>[Skip to voting]</green></hover></click>";
 
     /** Inventory holder that marks the voting menu. */
     public static final class VoteMenu implements InventoryHolder {
@@ -84,6 +90,8 @@ public final class MeetingManager {
     private boolean frozeWorld;
     private BossBar bar;
     private final Map<UUID, UUID> votes = new LinkedHashMap<>();
+    /** Players who have asked to cut this meeting's discussion short. */
+    private final Set<UUID> ready = new LinkedHashSet<>();
 
     /** Blocks replaced by the generated meeting platform, with what was there before. */
     private final Map<Block, BlockData> roomBlocks = new LinkedHashMap<>();
@@ -364,6 +372,7 @@ public final class MeetingManager {
         game.setState(GameState.MEETING);
         active = true;
         votes.clear();
+        ready.clear();
         spectatorReturns.clear();
         pausedEffects.clear();
         // Everyone is themselves at a meeting: disguises end before anyone is named or seated.
@@ -416,7 +425,10 @@ public final class MeetingManager {
         }
         if (settings.discussionSeconds > 0) {
             setPhase(Phase.DISCUSSION, settings.discussionSeconds);
-            game.broadcast(Text.prefixed("<gray>Discuss! Voting opens in <white><time></white>.", "time", Text.time(settings.discussionSeconds)));
+            game.broadcast(Text.prefixed("<gray>Discuss! Voting opens in <white><time></white>"
+                    + (skipNeeded() <= 0 ? "." : ", or sooner when " + (settings.skipDiscussion.equals("all") ? "all" : "most")
+                            + " of you click " + READY_BUTTON + "<gray> (or type <white>/ready</white>)."),
+                    "time", Text.time(settings.discussionSeconds)));
         } else {
             startVoting();
         }
@@ -605,7 +617,9 @@ public final class MeetingManager {
             case VOTING -> "<red><bold>VOTING</bold> <white>";
             case RESULTS -> "<white><bold>RESULTS</bold> <gray>";
         };
-        bar.name(Text.mm(label + Text.time(secondsLeft)));
+        int needed = phase == Phase.DISCUSSION ? skipNeeded() : 0;
+        bar.name(Text.mm(label + Text.time(secondsLeft)
+                + (needed > 0 ? "  <gray>Ready to vote <white>" + readyCount() + "/" + needed : "")));
         bar.color(phase == Phase.VOTING ? BossBar.Color.RED : phase == Phase.DISCUSSION ? BossBar.Color.YELLOW : BossBar.Color.WHITE);
         bar.progress(Math.max(0f, Math.min(1f, secondsLeft / (float) phaseLength)));
     }
@@ -617,6 +631,11 @@ public final class MeetingManager {
         }
         secondsLeft--;
         updateBar();
+        // Someone leaving can make the players who are ready enough.
+        if (phase == Phase.DISCUSSION && secondsLeft > 0 && skipReached()) {
+            cutDiscussion();
+            return;
+        }
         if (secondsLeft > 0) {
             if (phase == Phase.VOTING && secondsLeft <= 5) {
                 for (Player player : plugin.game().onlineLiving()) {
@@ -641,7 +660,87 @@ public final class MeetingManager {
         return true;
     }
 
+    // ------------------------------------------------------------------ skipping the discussion
+
+    /** How many living players have to ask before the discussion is cut short; 0 when that is off. */
+    public int skipNeeded() {
+        int living = plugin.game().onlineLiving().size();
+        return switch (plugin.settings().skipDiscussion) {
+            case "all" -> living;
+            case "majority" -> living == 0 ? 0 : living / 2 + 1;
+            default -> 0;
+        };
+    }
+
+    /** Of the players who asked, those who are still alive and online. */
+    private int readyCount() {
+        int count = 0;
+        for (Player player : plugin.game().onlineLiving()) {
+            if (ready.contains(player.getUniqueId())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean skipReached() {
+        int needed = skipNeeded();
+        return needed > 0 && readyCount() >= needed;
+    }
+
+    /** True while this player could still ask to skip the discussion. */
+    public boolean canSkipDiscussion(UUID id) {
+        return active && phase == Phase.DISCUSSION && skipNeeded() > 0 && !ready.contains(id);
+    }
+
+    /** A living player says they are ready to vote. When enough have, voting opens at once. */
+    public void readyToVote(Player player) {
+        if (!active || phase != Phase.DISCUSSION) {
+            player.sendMessage(Text.prefixed(votingOpen() ? "<gray>Voting is already open." : "<red>There is no discussion to skip right now."));
+            return;
+        }
+        if (!plugin.game().isLiving(player.getUniqueId())) {
+            player.sendMessage(Text.prefixed("<red>Only living players can skip the discussion."));
+            return;
+        }
+        int needed = skipNeeded();
+        if (needed <= 0) {
+            player.sendMessage(Text.prefixed("<red>Skipping the discussion is turned off on this server."));
+            return;
+        }
+        boolean added = ready.add(player.getUniqueId());
+        int count = readyCount();
+        if (count >= needed) {
+            cutDiscussion();
+            return;
+        }
+        // Like a vote, this is anonymous: the others see the count on the bar, not a name.
+        player.sendMessage(Text.prefixed((added ? "<green>You are ready to vote. " : "<gray>You have already said you are ready. ")
+                + "<gray>Voting opens early when <white><needed></white> players are (<white><count></white> so far).",
+                "needed", String.valueOf(needed), "count", String.valueOf(count)));
+        if (!added) {
+            return;
+        }
+        Sfx.VOTE.play(plugin, player);
+        if (count == 1) {
+            // Only the first one is announced, so the others learn that they can.
+            Component nudge = Text.prefixed("<gray>A player is ready to vote. " + READY_BUTTON);
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (online != player && plugin.game().isLiving(online.getUniqueId())) {
+                    online.sendMessage(nudge);
+                }
+            }
+        }
+        updateBar();
+    }
+
+    private void cutDiscussion() {
+        plugin.game().broadcast(Text.prefixed("<yellow>Enough players are ready to vote: the discussion is cut short."));
+        startVoting();
+    }
+
     private void startVoting() {
+        ready.clear();
         setPhase(Phase.VOTING, plugin.settings().votingSeconds);
         plugin.game().broadcast(Text.prefixed("<red>Voting is open for <white><time></white>! <gray>Pick a player in the menu (your tablet reopens it), or use /vote <player|skip>.",
                 "time", Text.time(plugin.settings().votingSeconds)));
@@ -898,6 +997,7 @@ public final class MeetingManager {
         returnSpectators();
         pausedEffects.clear();
         votes.clear();
+        ready.clear();
         if (resume) {
             lastMeetingEnd = game.elapsed();
             game.setState(GameState.RUNNING);

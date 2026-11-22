@@ -76,6 +76,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             }
             case "meeting" -> plugin.meetings().callEmergency(player, true);
             case "vote" -> vote(player, args);
+            case "ready" -> plugin.meetings().readyToVote(player);
             case "tasks" -> TaskMenu.open(plugin, player);
             case "intel" -> IntelBook.open(plugin, player);
             case "spectate" -> spectate(player, args);

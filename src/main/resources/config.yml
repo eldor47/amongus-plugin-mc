@@ -90,6 +90,10 @@ meeting:
   emergency-meetings: 3           # only when calls-per-player is 0: shared by the whole lobby, per match
   emergency-cooldown-seconds: 60  # at match start and after any meeting, before another can be called
   discussion-seconds: 90
+  # Players can cut the discussion short: with the [Skip to voting] button in chat, the button
+  # on the tablet, or /ready. Voting opens at once when enough of the living players have asked.
+  #   majority = more than half of them   all = every one of them   off = the discussion always runs out
+  skip-discussion: majority
   voting-seconds: 20
   results-seconds: 6
   end-voting-when-all-voted: true

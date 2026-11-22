@@ -76,6 +76,8 @@ public final class Settings {
     public int meetingsPerPlayer;
     public int emergencyCooldown;
     public int discussionSeconds;
+    /** Who has to ask before the discussion is cut short: "majority", "all" or "off". */
+    public String skipDiscussion;
     public int votingSeconds;
     public int resultsSeconds;
     public boolean endVotingEarly;
@@ -216,6 +218,12 @@ public final class Settings {
         meetingsPerPlayer = Math.max(0, c.getInt("meeting.calls-per-player", 1));
         emergencyCooldown = Math.max(0, c.getInt("meeting.emergency-cooldown-seconds", 60));
         discussionSeconds = Math.max(0, c.getInt("meeting.discussion-seconds", 90));
+        // An unquoted off in YAML is read as the boolean false, so that spelling counts too.
+        skipDiscussion = switch (String.valueOf(c.get("meeting.skip-discussion", "majority")).trim().toLowerCase(Locale.ROOT)) {
+            case "all", "everyone", "unanimous" -> "all";
+            case "off", "false", "no", "none", "never" -> "off";
+            default -> "majority";
+        };
         votingSeconds = Math.max(5, c.getInt("meeting.voting-seconds", 20));
         resultsSeconds = Math.max(2, c.getInt("meeting.results-seconds", 6));
         endVotingEarly = c.getBoolean("meeting.end-voting-when-all-voted", true);

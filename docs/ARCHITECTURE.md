@@ -111,8 +111,8 @@ IDLE --/impostor start--> STARTING --countdown--> RUNNING <--> MEETING
    the time has run out. Nearly everything timed in the game counts in these match seconds,
    not in wall-clock time, so pausing the clock for a meeting pauses cooldowns with it.
 4. **Meetings.** A report or an emergency call moves the state to `MEETING`.
-   `MeetingManager` remembers where everyone stood, seats them, runs discussion, voting and
-   results, ejects whoever the vote names, then puts everyone back and returns the state to
+   `MeetingManager` remembers where everyone stood, seats them, runs discussion (which the
+   players can cut short with `/ready`), voting and results, ejects whoever the vote names, then puts everyone back and returns the state to
    `RUNNING`.
 5. **Eliminations.** A kill or an ejection goes through `GameManager.eliminate`, which hands
    the player to `GhostManager` and calls `checkWin`.

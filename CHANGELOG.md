@@ -24,6 +24,11 @@ are explained in the [README](README.md) and in the comments of
 - **The blind checkpoint.** Once the fortress and bastion objectives are both done, the first
   player to leave the Nether through a portal moves the checkpoint to where they come out in
   the overworld (`checkpoints.blind`).
+- **Vote to skip the discussion.** A living player can say they are ready to vote with the
+  `[Skip to voting]` button in chat, the right-hand button on the tablet, or `/ready`. The
+  meeting bar counts them without names ("Ready to vote 2/3"), and voting opens at once when
+  more than half of the living players are ready (`meeting.skip-discussion`: `majority`,
+  `all` or `off`).
 
 ### Changed
 - **The "Alive" count no longer gives a kill away.** A kill only lowers it once a living

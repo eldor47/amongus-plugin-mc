@@ -202,6 +202,7 @@ The server runs in online mode, so each tester needs their own Minecraft account
 | Morph | - | Look like another player for a while (off by default): see [Morph](#morph) |
 | Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
 | Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |
+| Skip the discussion | The `[Skip to voting]` button in chat, the tablet, or `/ready` | Same |
 | Voting | Menu opens automatically; the tablet reopens it; or `/vote <player\|skip>` | Same |
 
 - **Bodies** are mannequins wearing the victim's skin. Reporting one starts a meeting and
@@ -213,6 +214,11 @@ The server runs in online mode, so each tester needs their own Minecraft account
   default) the whole world and the match clock, then return everyone to where they stood.
   If that spot is no longer safe, the nearest safe spot or the fallback location is used.
   Everyone is blind for the first 5 seconds back, so nobody can watch where the others go.
+- **The discussion can be cut short.** Any living player can say they are ready to vote: the
+  `[Skip to voting]` button in the "Discuss!" chat line, the right-hand button on the tablet,
+  or `/ready`. The meeting bar counts them ("Ready to vote 2/3"), without names, and voting
+  opens at once when more than half of the living players are ready
+  (`meeting.skip-discussion`: `majority`, `all` or `off`).
 - **Voting** is anonymous. A strict plurality ejects; ties and skips eject nobody. The
   ejected player's role is revealed. Voting out the impostor does not end the match: the
   crew still has to kill the dragon in time, otherwise nobody wins.
@@ -339,6 +345,7 @@ What server owners should know about Morph and Identity Scramble:
 | `/morph [player]` | impostor | Look like that living player for a while; with no name, pick from a menu or change back |
 | `/report` | players | Report a body within 4 blocks |
 | `/meeting` | players | Call an emergency meeting |
+| `/ready` (`/skipdiscussion`) | players | Say you are ready to vote; enough of them cut the discussion short |
 | `/vote [player\|skip]` | players | Vote, or reopen the menu |
 | `/tasks`, `/role` | players | Open the tasks menu / show your role again |
 | `/intel` | players | Read what the crew has learned so far: clues, cleared players, pointers |
@@ -734,6 +741,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `hud.notice-seconds` | `10` | How long such a line stays on the screen. |
 | `hud.alive-count` | `found` | When a kill lowers the "Alive" count: `found` (a crewmate is near the body, or a meeting), `meeting` (only at a meeting) or `instant`. |
 | `kill.body-found-range` | `8.0` | How close a living crewmate has to come for a body to count as found. `0` = only a meeting counts. |
+| `meeting.skip-discussion` | `majority` | Who has to ask before the discussion is cut short: `majority` (more than half of the living), `all`, or `off`. |
 | `meeting.blindness-after-seconds` | `5` | Blindness for everyone when a meeting ends. `0` for none. |
 | `meeting.blind-impostors` | `true` | `false` lets the impostor see during that time. |
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |

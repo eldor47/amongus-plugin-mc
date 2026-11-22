@@ -69,8 +69,9 @@ public final class TaskMenu implements ClickMenu {
 
         // ---- buttons ----
         boolean canVote = pd.alive && plugin.meetings().votingOpen() && !plugin.meetings().hasVoted(player.getUniqueId());
+        boolean canSkip = pd.alive && plugin.meetings().canSkipDiscussion(player.getUniqueId());
         boolean canSabotage = pd.alive && pd.isImpostor();
-        String rightButton = canVote ? "Vote" : canSabotage ? "Sabotage" : null;
+        String rightButton = canVote ? "Vote" : canSkip ? "Skip talk" : canSabotage ? "Sabotage" : null;
 
         // The bell: an emergency meeting from wherever the player is, after a confirmation.
         boolean bell = pd.alive && game.isRunning() && plugin.meetings().callableAnywhere();
@@ -86,7 +87,7 @@ public final class TaskMenu implements ClickMenu {
         String morphRefusal = morph && !morphed ? plugin.disguises().morphRefusal(player) : null;
 
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
-                objectivesDone, objectives.size(), "My role", rightButton, !canVote && canSabotage,
+                objectivesDone, objectives.size(), "My role", rightButton, !canVote && !canSkip && canSabotage,
                 !bell ? -1 : bellRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT,
                 !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT,
                 !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT);
@@ -238,6 +239,15 @@ public final class TaskMenu implements ClickMenu {
             menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
                     Icons.item(Material.WRITABLE_BOOK, Icons.line("<red>Vote"), Icons.lines("<gray>Open the ballot.")),
                     hasPack, () -> plugin.meetings().openVoteMenu(player));
+        } else if (canSkip) {
+            int needed = plugin.meetings().skipNeeded();
+            menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+                    Icons.item(Material.CLOCK, Icons.line("<yellow>Skip the discussion"), Icons.lines("<gray>Say you are ready to vote.",
+                            "<gray>Voting opens early when " + needed + (needed == 1 ? " player is." : " players are."))),
+                    hasPack, () -> {
+                        player.closeInventory();
+                        plugin.meetings().readyToVote(player);
+                    });
         } else if (canSabotage) {
             menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
                     Icons.item(Material.TNT, Icons.line("<red>Sabotage"), Icons.lines("<gray>Open the sabotage menu.")),
