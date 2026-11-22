@@ -131,7 +131,8 @@ match worlds. A match is never resumed.
 Bukkit also uses the jar's `config.yml` for keys the server's file lacks. A server that
 keeps an old `config.yml` therefore gets new features with default values, and any value it
 does have wins. When you add a setting, add it in three places: `config.yml` with a comment,
-`Settings`, and the README.
+`Settings`, and the README. Anything a player or server owner would notice also gets a line
+in `CHANGELOG.md`.
 
 **Players without the resource pack must lose nothing.** Every screen has two forms. With
 the pack, the strip and the menus are drawn with custom font glyphs; without it the same

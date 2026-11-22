@@ -16,6 +16,7 @@ eliminates crewmates at close range, triggers sabotages and lies through the mee
 | Know the rules and what each role can do | [How it plays](#how-it-plays) |
 | Look up a command or a setting | [Commands](#commands), [Settings worth knowing](#settings-worth-knowing), and the comments in [`config.yml`](src/main/resources/config.yml) |
 | Change the code | [How the code is organised](docs/ARCHITECTURE.md) |
+| See what changed and when | [Changelog](CHANGELOG.md) |
 
 Contents of this page:
 [Build and install](#build-and-install) ·
