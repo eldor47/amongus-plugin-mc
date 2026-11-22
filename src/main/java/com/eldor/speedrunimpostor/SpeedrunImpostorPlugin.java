@@ -22,9 +22,22 @@ import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
@@ -98,7 +111,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "tasks", "role", "hud", "spectate", "morph"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "tasks", "intel", "role", "hud", "spectate", "morph"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -124,6 +137,64 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         }
         if (pack != null) {
             pack.disable();
+        }
+    }
+
+    /**
+     * One of the plugin's files other than config.yml, tasks.yml for instance. Anything the
+     * server's copy leaves out is read from the copy in the jar.
+     * <p>
+     * The file is written out the first time, so that the owner has something to edit. A copy
+     * nobody has edited since is replaced when a new version of the plugin brings a newer one,
+     * so new tasks arrive by themselves; a copy that was edited is never touched.
+     */
+    public YamlConfiguration dataFile(String name) {
+        File file = new File(getDataFolder(), name);
+        YamlConfiguration config = new YamlConfiguration();
+        try (InputStream in = getResource(name)) {
+            if (in == null) {
+                throw new IOException("the plugin's jar has no " + name);
+            }
+            byte[] shipped = in.readAllBytes();
+            String shippedMark = fingerprint(shipped);
+            File marks = new File(getDataFolder(), "shipped-files.yml");
+            YamlConfiguration known = YamlConfiguration.loadConfiguration(marks);
+            String key = name.replace('.', '_');
+            if (!file.exists()) {
+                getDataFolder().mkdirs();
+                Files.write(file.toPath(), shipped);
+                known.set(key, shippedMark);
+                known.save(marks);
+            } else {
+                String mine = fingerprint(Files.readAllBytes(file.toPath()));
+                if (!mine.equals(shippedMark) && mine.equals(known.getString(key))) {
+                    Files.write(file.toPath(), shipped);
+                    known.set(key, shippedMark);
+                    known.save(marks);
+                    getLogger().info(name + " had not been edited, so it was replaced by this version's.");
+                }
+            }
+            config.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(new ByteArrayInputStream(shipped), StandardCharsets.UTF_8)));
+        } catch (IOException e) {
+            getLogger().warning("Could not write " + name + ": " + e.getMessage() + ". The settings built into the plugin are used.");
+        }
+        if (file.exists()) {
+            try {
+                config.load(file);
+            } catch (IOException | InvalidConfigurationException e) {
+                getLogger().severe(name + " could not be read, so the settings built into the plugin are used: " + e.getMessage());
+            }
+        }
+        return config;
+    }
+
+    /** A checksum of a text file that does not change when only its line endings do, as an upload can cause. */
+    private static String fingerprint(byte[] content) throws IOException {
+        try {
+            byte[] text = new String(content, StandardCharsets.UTF_8).replace("\r", "").getBytes(StandardCharsets.UTF_8);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException(e);
         }
     }
 

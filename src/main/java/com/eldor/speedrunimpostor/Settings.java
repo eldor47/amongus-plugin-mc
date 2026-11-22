@@ -1,12 +1,10 @@
 package com.eldor.speedrunimpostor;
 
 import com.eldor.speedrunimpostor.game.SabotageManager.SabotageType;
-import com.eldor.speedrunimpostor.game.TaskManager.Stage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
-import com.eldor.speedrunimpostor.util.Loot;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.EntityType;
@@ -19,7 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 /** Typed view of config.yml. Rebuilt on every reload. */
 public final class Settings {
@@ -124,18 +121,12 @@ public final class Settings {
     public double chaosMinDistance;
     public double chaosMaxDistance;
 
+    /** Everything about the personal tasks themselves is in tasks.yml, which TaskManager reads. */
     public boolean tasksEnabled;
-    /** How many personal tasks each player gets from each stage of the run. */
-    public final Map<Stage, Integer> tasksPerStage = new EnumMap<>(Stage.class);
     public boolean exonerateReward;
     /** How many of the crew objectives clear an innocent player, per match. */
     public int specialClears;
-    /** Items for finishing a personal task, by the task's stage. A stage without lines gives nothing. */
-    public final Map<Stage, List<Loot>> taskRewards = new EnumMap<>(Stage.class);
-    /** Percent threshold -> reward id. */
-    public final TreeMap<Integer, String> milestones = new TreeMap<>();
 
-    public int majorSuspects;
     public int disconnectGrace;
     public final List<String> ghostBlockedCommands = new ArrayList<>();
     public String hudTitle;
@@ -143,6 +134,10 @@ public final class Settings {
     public String aliveCount;
     /** The compact strip at the top of the screen. */
     public boolean hudStrip;
+    /** Where intel and task notes go: "screen", "chat" or "both". */
+    public String notices;
+    /** How long a line of intel stays on the screen. */
+    public int noticeSeconds;
     /** Whether the detailed sidebar is open by default; players flip it with /hud. */
     public boolean hudSidebar;
 
@@ -282,41 +277,8 @@ public final class Settings {
         chaosMaxDistance = Math.max(chaosMinDistance, c.getDouble("sabotage.abilities.chaos.max-distance", 16));
 
         tasksEnabled = c.getBoolean("tasks.enabled", true);
-        tasksPerStage.clear();
-        for (Stage stage : Stage.values()) {
-            tasksPerStage.put(stage, Math.max(0, c.getInt("tasks.per-stage." + stage.configKey(), 1)));
-        }
         exonerateReward = "exonerate".equalsIgnoreCase(c.getString("tasks.special-reward", "exonerate"));
         specialClears = exonerateReward ? Math.max(0, c.getInt("tasks.special-clears", 2)) : 0;
-        taskRewards.clear();
-        if (c.getBoolean("tasks.rewards.enabled", true)) {
-            for (Stage stage : Stage.values()) {
-                List<Loot> table = new ArrayList<>();
-                for (Map<?, ?> row : c.getMapList("tasks.rewards." + stage.configKey())) {
-                    Loot loot = Loot.parse(row, "tasks.rewards." + stage.configKey(), plugin.getLogger());
-                    if (loot != null) {
-                        table.add(loot);
-                    }
-                }
-                taskRewards.put(stage, table);
-            }
-        }
-        milestones.clear();
-        ConfigurationSection ms = c.getConfigurationSection("tasks.milestones");
-        if (ms != null) {
-            for (String key : ms.getKeys(false)) {
-                try {
-                    int percent = Integer.parseInt(key);
-                    if (percent > 0 && percent <= 100) {
-                        milestones.put(percent, String.valueOf(ms.get(key)).toLowerCase(Locale.ROOT));
-                    }
-                } catch (NumberFormatException e) {
-                    plugin.getLogger().warning("Ignoring task milestone with non-numeric percent: " + key);
-                }
-            }
-        }
-
-        majorSuspects = Math.max(2, c.getInt("clues.major-suspect-count", 3));
         disconnectGrace = Math.max(0, c.getInt("disconnect.grace-seconds", 120));
         abandonSeconds = Math.max(10, c.getInt("disconnect.abandon-after-seconds", 600));
 
@@ -348,6 +310,9 @@ public final class Settings {
         String style = c.getString("hud.style", "strip").toLowerCase(Locale.ROOT);
         hudStrip = !style.equals("sidebar");
         hudSidebar = style.equals("sidebar") || style.equals("both");
+        String where = c.getString("hud.notices", "screen").trim().toLowerCase(Locale.ROOT);
+        notices = where.equals("chat") || where.equals("both") ? where : "screen";
+        noticeSeconds = Math.max(3, Math.min(60, c.getInt("hud.notice-seconds", 10)));
 
         tabletEnabled = c.getBoolean("tablet.enabled", true);
         tabletSlot = Math.max(1, Math.min(9, c.getInt("tablet.hotbar-slot", 9))) - 1;

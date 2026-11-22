@@ -1,0 +1,237 @@
+# SpeedrunImpostor: personal tasks
+#
+# Every player holds a few tasks at a time. Finishing one pays an item and brings a new task,
+# so there is always something to do, also for players who are not carrying the run. Every
+# task a crewmate finishes fills the crew's meter, which pays out clues about the impostor.
+# The impostor gets tasks and rewards too, but theirs never count.
+#
+# The crew objectives (Enter the Nether, Find a bastion...) are not here. They are under
+# "tasks" in config.yml, where "tasks.enabled: false" also switches all of this off.
+#
+# This file is kept up to date for you: as long as you have not edited it, a new version of
+# the plugin replaces it with its own. Once you edit it, it is yours and is never touched;
+# anything you leave out then falls back to the plugin's own value.
+# /impostor reload reads it again.
+
+active: 3                         # how many tasks a player holds at a time (the tablet shows three)
+
+# The crew meter is full when the crew has finished this many tasks for each crewmate, whoever
+# did them. A crewmate known to be dead only counts for what they finished.
+goal-per-crewmate: 8
+
+# A player can trade a task they hold for another one by clicking it on the tablet.
+swap:
+  enabled: true
+  cooldown-seconds: 90            # the wait before the same player can swap again
+
+# A task that belongs to another dimension than the one its player is in is replaced by one
+# that fits, once the player has been away this long. 0 = tasks are only replaced by hand.
+out-of-place-seconds: 60
+
+# Tasks marked "nearby: true" are only dealt while what they need is close to the player.
+nearby:
+  mob-range: 64                   # blocks, for tasks about a mob (a sheep to shear, a villager to trade with)
+  structure-range: 250            # blocks, for tasks about reaching a structure
+
+# How often each difficulty comes up when a task is dealt. A task with weight 4 is four times
+# as likely as one with weight 1. 0 = tasks of that difficulty are never dealt.
+weights:
+  easy: 4
+  medium: 4
+  hard: 2
+  extreme: 1
+
+# What finishing a task pays: one line from the list for the task's difficulty, picked by
+# weight (1 when left out). "about" is what the tablet says the reward is.
+#   {item: NAME, amount: 2}  or  {item: NAME, min: 2, max: 4}
+#   potion: FIRE_RESISTANCE          for POTION and SPLASH_POTION
+#   enchant: sharpness, level: 2     an enchanted item (a random level when "level" is left out)
+#   with: [{item: ARROW, amount: 16}]   more items handed over together with it
+# An empty list = no reward for that difficulty.
+rewards:
+  enabled: true
+  easy:
+    about: "food, arrows or a few ingots"
+    items:
+      - {item: COOKED_BEEF, min: 4, max: 6, weight: 3}
+      - {item: BREAD, min: 4, max: 6, weight: 2}
+      - {item: IRON_INGOT, min: 2, max: 3, weight: 3}
+      - {item: GOLD_INGOT, min: 2, max: 4, weight: 2}
+      - {item: ARROW, min: 8, max: 12, weight: 2}
+      - {item: TORCH, min: 12, max: 16, weight: 1}
+      - {item: LEATHER_CHESTPLATE, weight: 1}
+  medium:
+    about: "iron armor, a bow, a potion"
+    items:
+      - {item: IRON_HELMET, weight: 2}
+      - {item: IRON_BOOTS, weight: 2}
+      - {item: SHIELD, weight: 2}
+      - {item: IRON_SWORD, weight: 2}
+      - {item: BOW, weight: 3, with: [{item: ARROW, amount: 16}]}
+      - {item: POTION, potion: SWIFTNESS, weight: 2}
+      - {item: POTION, potion: FIRE_RESISTANCE, weight: 2}
+      - {item: POTION, potion: HEALING, weight: 1}
+      - {item: ENDER_PEARL, min: 1, max: 2, weight: 2}
+      - {item: GOLD_INGOT, min: 6, max: 8, weight: 2}
+      - {item: OBSIDIAN, min: 2, max: 4, weight: 1}
+  hard:
+    about: "an enchanted weapon, better armor, a golden apple"
+    items:
+      - {item: IRON_SWORD, enchant: sharpness, level: 2, weight: 3}
+      - {item: IRON_AXE, enchant: sharpness, level: 2, weight: 1}
+      - {item: BOW, enchant: power, level: 2, weight: 3, with: [{item: ARROW, amount: 24}]}
+      - {item: CROSSBOW, enchant: quick_charge, level: 1, weight: 1, with: [{item: ARROW, amount: 16}]}
+      - {item: IRON_CHESTPLATE, enchant: protection, level: 1, weight: 3}
+      - {item: IRON_LEGGINGS, enchant: protection, level: 1, weight: 3}
+      - {item: DIAMOND_HELMET, weight: 1}
+      - {item: DIAMOND_BOOTS, weight: 1}
+      - {item: IRON_PICKAXE, enchant: efficiency, level: 2, weight: 1}
+      - {item: GOLDEN_APPLE, min: 1, max: 2, weight: 3}
+      - {item: POTION, potion: STRENGTH, weight: 2}
+      - {item: POTION, potion: STRONG_SWIFTNESS, weight: 2}
+      - {item: POTION, potion: REGENERATION, weight: 1}
+      - {item: ENDER_PEARL, min: 3, max: 4, weight: 2}
+  extreme:
+    about: "an enchanted golden apple or diamond gear"
+    items:
+      - {item: ENCHANTED_GOLDEN_APPLE, weight: 4}
+      - {item: DIAMOND_SWORD, enchant: sharpness, level: 3, weight: 2}
+      - {item: DIAMOND_CHESTPLATE, enchant: protection, level: 2, weight: 2}
+      - {item: BOW, enchant: power, level: 4, weight: 1, with: [{item: ARROW, amount: 32}]}
+
+# Clues: what the crew is told when its meter reaches a percentage. None of them names anyone
+# but the last, and that one names more players the more are alive.
+#   sabotage-count      how many sabotages have been used so far
+#   impostor-dimension  "The impostor is in the Nether right now."
+#   impostor-biome      "The impostor was just tracked to a Plains biome in the Overworld."
+#   impostor-item       "The impostor is holding Iron Pickaxe right now."
+#   suspects            "The impostor is one of: A, B, C, D."
+# Remove a line for no clue at that point; an empty list (milestones: {}) = no clues at all.
+milestones:
+  25: sabotage-count
+  50: impostor-dimension
+  75: impostor-biome
+  100: suspects
+clues:
+  # The "suspects" clue names this share of the players still alive, the impostor among them,
+  # and never fewer than three. 0.7 = four names with five alive, five with seven.
+  suspect-share: 0.7
+
+# The tasks.
+#   id          a name of your own for the task; each one once
+#   name        what the player reads
+#   type        what has to be done, see below
+#   amount      how many (1 when left out)
+#   targets     what it is about: items or blocks, mobs, structures or a dimension
+#   stage       where it can be done: overworld, nether, end or any (any when left out).
+#               A task is only dealt to a player who is there.
+#   difficulty  easy, medium, hard or extreme (easy when left out): how often it comes up and
+#               what it pays
+#   after       the id of a crew objective in config.yml (nether, fortress, bastion,
+#               stronghold). The task is not dealt before the crew has completed it.
+#   nearby      true = only dealt while one of its mobs, or its structure, is close to the player
+#   icon        the item shown beside it on the tablet, when the plugin's own choice is wrong
+#
+# Types:
+#   COLLECT  hold <amount> matching items at once      CRAFT  craft matching items
+#   MINE     break matching blocks                     SMELT  take matching items out of a furnace
+#   KILL     kill matching mobs                        SHEAR  shear matching mobs
+#   RIDE     get onto a matching mob                   BREED  breed matching mobs
+#   TRADE    make a trade with a matching mob          PEARL  throw an ender pearl <distance> blocks
+#   FIND_STRUCTURE  stand inside a structure           ENTER  be in a dimension: overworld, nether, end
+# Targets: item, block and mob names; "#tag" (a vanilla item or block tag); "@edible" (any food);
+#          "@hostile" (any monster); "@animal" (any animal); the start of a structure's name
+#          (village, fortress, bastion, stronghold).
+# A player is never dealt a task they hold already or one they would finish on the spot, and
+# no task twice in a match as long as there are others.
+pool:
+  # ---- Overworld, easy: the first minutes of a run ----
+  - {id: logs, name: "Collect 16 logs", type: COLLECT, amount: 16, targets: ["#logs"], stage: overworld, difficulty: easy, icon: OAK_LOG}
+  - {id: planks, name: "Collect 24 planks", type: COLLECT, amount: 24, targets: ["#planks"], stage: overworld, difficulty: easy, icon: OAK_PLANKS}
+  - {id: cobblestone, name: "Collect 32 cobblestone", type: COLLECT, amount: 32, targets: [COBBLESTONE, COBBLED_DEEPSLATE], stage: overworld, difficulty: easy, icon: COBBLESTONE}
+  - {id: food, name: "Collect 8 food items", type: COLLECT, amount: 8, targets: ["@edible"], stage: overworld, difficulty: easy, icon: COOKED_BEEF}
+  - {id: flowers, name: "Collect 6 flowers", type: COLLECT, amount: 6, targets: ["#small_flowers"], stage: overworld, difficulty: easy, icon: POPPY}
+  - {id: wool, name: "Collect 4 wool", type: COLLECT, amount: 4, targets: ["#wool"], stage: overworld, difficulty: easy, icon: WHITE_WOOL}
+  - {id: flint, name: "Collect 3 flint", type: COLLECT, amount: 3, targets: [FLINT], stage: overworld, difficulty: easy}
+  - {id: seeds, name: "Collect 12 wheat seeds", type: COLLECT, amount: 12, targets: [WHEAT_SEEDS], stage: overworld, difficulty: easy}
+  - {id: coal_ore, name: "Mine 6 coal ore", type: MINE, amount: 6, targets: ["#coal_ores"], stage: overworld, difficulty: easy, icon: COAL}
+  - {id: iron_ore, name: "Mine 3 iron ore", type: MINE, amount: 3, targets: ["#iron_ores"], stage: overworld, difficulty: easy, icon: RAW_IRON}
+  - {id: torches, name: "Craft 16 torches", type: CRAFT, amount: 16, targets: [TORCH], stage: overworld, difficulty: easy}
+  - {id: furnace, name: "Craft a furnace", type: CRAFT, targets: [FURNACE], stage: overworld, difficulty: easy}
+  - {id: boat, name: "Craft a boat", type: CRAFT, targets: ["#boats"], stage: overworld, difficulty: easy, icon: OAK_BOAT}
+  - {id: charcoal, name: "Make 4 charcoal", type: SMELT, amount: 4, targets: [CHARCOAL], stage: overworld, difficulty: easy}
+  - {id: glass, name: "Smelt 4 glass", type: SMELT, amount: 4, targets: [GLASS], stage: overworld, difficulty: easy}
+  - {id: cook, name: "Cook 6 pieces of food in a furnace", type: SMELT, amount: 6, targets: ["@edible"], stage: overworld, difficulty: easy, icon: COOKED_PORKCHOP}
+  - {id: animals, name: "Kill 4 animals", type: KILL, amount: 4, targets: ["@animal"], stage: overworld, difficulty: easy, nearby: true, icon: BEEF}
+  - {id: horse, name: "Get on a horse", type: RIDE, targets: [HORSE, DONKEY, MULE], stage: overworld, difficulty: easy, nearby: true}
+  - {id: village_visit, name: "Reach a village", type: FIND_STRUCTURE, targets: [village], stage: overworld, difficulty: easy, nearby: true}
+  # ---- Overworld, medium: needs iron, a mob or some luck ----
+  - {id: iron_ingots, name: "Smelt 5 iron ingots", type: SMELT, amount: 5, targets: [IRON_INGOT], stage: overworld, difficulty: medium}
+  - {id: bucket, name: "Craft a bucket", type: CRAFT, targets: [BUCKET], stage: overworld, difficulty: medium}
+  - {id: iron_pickaxe, name: "Craft an iron pickaxe", type: CRAFT, targets: [IRON_PICKAXE], stage: overworld, difficulty: medium}
+  - {id: flint_and_steel, name: "Craft a flint and steel", type: CRAFT, targets: [FLINT_AND_STEEL], stage: overworld, difficulty: medium}
+  - {id: shield, name: "Craft a shield", type: CRAFT, targets: [SHIELD], stage: overworld, difficulty: medium}
+  - {id: bow, name: "Craft a bow", type: CRAFT, targets: [BOW], stage: overworld, difficulty: medium}
+  - {id: bread, name: "Craft 3 bread", type: CRAFT, amount: 3, targets: [BREAD], stage: overworld, difficulty: medium}
+  - {id: lava, name: "Fill a bucket with lava", type: COLLECT, targets: [LAVA_BUCKET], stage: overworld, difficulty: medium}
+  - {id: beds, name: "Collect 3 beds", type: COLLECT, amount: 3, targets: ["#beds"], stage: overworld, difficulty: medium, icon: WHITE_BED}
+  - {id: string, name: "Collect 3 string", type: COLLECT, amount: 3, targets: [STRING], stage: overworld, difficulty: medium}
+  - {id: leather, name: "Collect 3 leather", type: COLLECT, amount: 3, targets: [LEATHER], stage: overworld, difficulty: medium}
+  - {id: shear_2, name: "Shear 2 sheep", type: SHEAR, amount: 2, targets: [SHEEP], stage: overworld, difficulty: medium, nearby: true}
+  - {id: breed, name: "Breed 2 baby animals", type: BREED, amount: 2, targets: ["@animal"], stage: overworld, difficulty: medium, nearby: true}
+  - {id: trade, name: "Trade with a villager", type: TRADE, targets: [VILLAGER, WANDERING_TRADER], stage: overworld, difficulty: medium, nearby: true}
+  - {id: creeper, name: "Kill a creeper", type: KILL, targets: [CREEPER], stage: overworld, difficulty: medium}
+  - {id: zombies, name: "Kill 3 zombies", type: KILL, amount: 3, targets: [ZOMBIE, ZOMBIE_VILLAGER, HUSK, DROWNED], stage: overworld, difficulty: medium}
+  - {id: skeletons, name: "Kill 2 skeletons", type: KILL, amount: 2, targets: [SKELETON, STRAY, BOGGED], stage: overworld, difficulty: medium}
+  - {id: spiders, name: "Kill 2 spiders", type: KILL, amount: 2, targets: [SPIDER, CAVE_SPIDER], stage: overworld, difficulty: medium}
+  # ---- Overworld, hard ----
+  - {id: shear_5, name: "Shear 5 sheep", type: SHEAR, amount: 5, targets: [SHEEP], stage: overworld, difficulty: hard, nearby: true}
+  - {id: golem, name: "Kill an iron golem", type: KILL, targets: [IRON_GOLEM], stage: overworld, difficulty: hard, nearby: true}
+  - {id: iron_chestplate, name: "Craft an iron chestplate", type: CRAFT, targets: [IRON_CHESTPLATE], stage: overworld, difficulty: hard}
+  - {id: cake, name: "Craft a cake", type: CRAFT, targets: [CAKE], stage: overworld, difficulty: hard}
+  - {id: redstone_ore, name: "Mine 5 redstone ore", type: MINE, amount: 5, targets: ["#redstone_ores"], stage: overworld, difficulty: hard, icon: REDSTONE}
+  - {id: diamond_ore, name: "Mine a diamond ore", type: MINE, targets: ["#diamond_ores"], stage: overworld, difficulty: hard, icon: DIAMOND_ORE}
+  # ---- Anywhere ----
+  - {id: hostile, name: "Kill 5 hostile mobs", type: KILL, amount: 5, targets: ["@hostile"], stage: any, difficulty: medium}
+  - {id: pearl_throw, name: "Throw an ender pearl 30 blocks", type: PEARL, distance: 30, stage: any, difficulty: medium, after: nether}
+  - {id: blaze_powder, name: "Craft 2 blaze powder", type: CRAFT, amount: 2, targets: [BLAZE_POWDER], stage: any, difficulty: medium, after: fortress}
+  - {id: obsidian, name: "Collect 10 obsidian", type: COLLECT, amount: 10, targets: [OBSIDIAN], stage: any, difficulty: hard}
+  - {id: golden_apple, name: "Craft a golden apple", type: CRAFT, targets: [GOLDEN_APPLE], stage: any, difficulty: hard}
+  - {id: enderman, name: "Kill an enderman", type: KILL, targets: [ENDERMAN], stage: any, difficulty: hard}
+  - {id: pearls, name: "Collect 6 ender pearls", type: COLLECT, amount: 6, targets: [ENDER_PEARL], stage: any, difficulty: hard, after: nether}
+  - {id: eyes, name: "Craft 4 eyes of ender", type: CRAFT, amount: 4, targets: [ENDER_EYE], stage: any, difficulty: hard, after: fortress}
+  - {id: diamonds, name: "Collect 3 diamonds", type: COLLECT, amount: 3, targets: [DIAMOND], stage: any, difficulty: extreme}
+  - {id: enchanting_table, name: "Craft an enchanting table", type: CRAFT, targets: [ENCHANTING_TABLE], stage: any, difficulty: extreme}
+  # ---- Overworld again, after the Nether ----
+  - {id: stronghold_visit, name: "Reach the stronghold", type: FIND_STRUCTURE, targets: [stronghold], stage: overworld, difficulty: hard, after: fortress}
+  - {id: enter_end, name: "Enter the End", type: ENTER, targets: [end], stage: overworld, difficulty: hard, after: stronghold}
+  # ---- Nether, easy ----
+  - {id: netherrack, name: "Collect 32 netherrack", type: COLLECT, amount: 32, targets: [NETHERRACK], stage: nether, difficulty: easy}
+  - {id: quartz_ore, name: "Mine 6 nether quartz ore", type: MINE, amount: 6, targets: [NETHER_QUARTZ_ORE], stage: nether, difficulty: easy, icon: QUARTZ}
+  - {id: nether_gold_ore, name: "Mine 4 nether gold ore", type: MINE, amount: 4, targets: [NETHER_GOLD_ORE], stage: nether, difficulty: easy, icon: GOLD_NUGGET}
+  - {id: stems, name: "Collect 6 crimson or warped stems", type: COLLECT, amount: 6, targets: ["#crimson_stems", "#warped_stems"], stage: nether, difficulty: easy, icon: CRIMSON_STEM}
+  - {id: magma_blocks, name: "Collect 4 magma blocks", type: COLLECT, amount: 4, targets: [MAGMA_BLOCK], stage: nether, difficulty: easy}
+  # ---- Nether, medium ----
+  - {id: fortress_visit, name: "Reach a Nether fortress", type: FIND_STRUCTURE, targets: [fortress], stage: nether, difficulty: medium}
+  - {id: bastion_visit, name: "Reach a bastion", type: FIND_STRUCTURE, targets: [bastion], stage: nether, difficulty: medium}
+  - {id: gold, name: "Collect 8 gold ingots", type: COLLECT, amount: 8, targets: [GOLD_INGOT], stage: nether, difficulty: medium}
+  - {id: glowstone, name: "Collect 6 glowstone dust", type: COLLECT, amount: 6, targets: [GLOWSTONE_DUST], stage: nether, difficulty: medium}
+  - {id: crying_obsidian, name: "Collect 3 crying obsidian", type: COLLECT, amount: 3, targets: [CRYING_OBSIDIAN], stage: nether, difficulty: medium}
+  - {id: blackstone, name: "Collect 16 blackstone", type: COLLECT, amount: 16, targets: [BLACKSTONE], stage: nether, difficulty: medium, after: bastion}
+  - {id: piglins, name: "Kill 2 piglins", type: KILL, amount: 2, targets: [PIGLIN], stage: nether, difficulty: medium}
+  - {id: zombified_piglins, name: "Kill 2 zombified piglins", type: KILL, amount: 2, targets: [ZOMBIFIED_PIGLIN], stage: nether, difficulty: medium}
+  - {id: magma_cube, name: "Kill a magma cube", type: KILL, targets: [MAGMA_CUBE], stage: nether, difficulty: medium}
+  # ---- Nether, hard ----
+  - {id: hoglin, name: "Kill a hoglin", type: KILL, targets: [HOGLIN], stage: nether, difficulty: hard}
+  - {id: blazes, name: "Kill 3 blazes", type: KILL, amount: 3, targets: [BLAZE], stage: nether, difficulty: hard, after: fortress}
+  - {id: blaze_rods, name: "Collect 4 blaze rods", type: COLLECT, amount: 4, targets: [BLAZE_ROD], stage: nether, difficulty: hard, after: fortress}
+  - {id: wither_skeleton, name: "Kill a wither skeleton", type: KILL, targets: [WITHER_SKELETON], stage: nether, difficulty: hard, after: fortress}
+  - {id: gilded_blackstone, name: "Collect 2 gilded blackstone", type: COLLECT, amount: 2, targets: [GILDED_BLACKSTONE], stage: nether, difficulty: hard, after: bastion}
+  - {id: strider, name: "Ride a strider", type: RIDE, targets: [STRIDER], stage: nether, difficulty: hard, nearby: true}
+  # ---- Nether, extreme: what an enchanted golden apple is for ----
+  - {id: piglin_brute, name: "Kill a piglin brute", type: KILL, targets: [PIGLIN_BRUTE], stage: nether, difficulty: extreme, after: bastion}
+  - {id: ghast, name: "Kill a ghast", type: KILL, targets: [GHAST], stage: nether, difficulty: extreme}
+  - {id: ancient_debris, name: "Mine ancient debris", type: MINE, targets: [ANCIENT_DEBRIS], stage: nether, difficulty: extreme}
+  # ---- The End ----
+  - {id: end_stone, name: "Collect 16 end stone", type: COLLECT, amount: 16, targets: [END_STONE], stage: end, difficulty: easy}
+  - {id: endermen, name: "Kill 3 endermen", type: KILL, amount: 3, targets: [ENDERMAN], stage: end, difficulty: hard}

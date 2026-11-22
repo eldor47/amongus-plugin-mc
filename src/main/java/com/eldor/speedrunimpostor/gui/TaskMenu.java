@@ -15,7 +15,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,9 +47,8 @@ public final class TaskMenu implements ClickMenu {
         boolean fake = pd.isImpostor();
         TaskMenu menu = new TaskMenu();
 
-        // ---- your tasks, in the order of the run: Overworld, Nether, Stronghold ----
+        // ---- the tasks you are working on; a finished one is replaced by a new one ----
         List<PlayerTask> mine = new ArrayList<>(plugin.settings().tasksEnabled ? pd.tasks : List.<PlayerTask>of());
-        mine.sort(Comparator.comparing(task -> task.def.stage));
         List<MenuLayouts.TaskRow> rows = new ArrayList<>();
         for (int i = 0; i < mine.size() && i < MenuLayouts.TASK_ROWS; i++) {
             PlayerTask task = mine.get(i);
@@ -58,8 +56,11 @@ public final class TaskMenu implements ClickMenu {
             String progress = task.def.amount > 1 ? task.progress + "/" + task.def.amount : null;
             rows.add(overflow
                     ? new MenuLayouts.TaskRow("+ " + (mine.size() - i) + " more (hover)", null, false)
-                    : new MenuLayouts.TaskRow(task.def.name, progress, task.done));
+                    : new MenuLayouts.TaskRow(task.def.name, progress, false));
         }
+        // A task can be traded for another one with a click, every so often.
+        boolean swaps = pd.alive && game.isRunning() && tasks.swappingAllowed();
+        int swapWait = tasks.swapWait(pd);
 
         // ---- crew progress and objectives ----
         int[] meter = tasks.meter();
@@ -107,18 +108,31 @@ public final class TaskMenu implements ClickMenu {
                 }
             } else {
                 name = taskLine(task);
-                lore.add(Icons.line("<gray>Stage: <white>" + task.def.stage.display));
-                lore.add(Icons.line(task.done ? "<green>Complete" : task.def.amount > 1
-                        ? "<gray>Progress: <aqua>" + task.progress + "/" + task.def.amount : "<gray>Not done yet"));
+                lore.add(Icons.line("<gray>Difficulty: " + task.def.difficulty.color + task.def.difficulty.display
+                        + (task.def.stage == TaskManager.Stage.ANY ? "" : " <dark_gray>| <gray>" + task.def.stage.display)));
+                String pays = tasks.rewardAbout(task.def.difficulty);
+                if (!pays.isEmpty()) {
+                    lore.add(Icons.line("<gray>Reward: <white><pays>", "pays", pays));
+                }
+                if (task.def.amount > 1) {
+                    lore.add(Icons.line("<gray>Progress: <aqua>" + task.progress + "/" + task.def.amount));
+                }
+                lore.add(Icons.line("<gray>Finishing it gets you a new task."));
+                if (swaps) {
+                    lore.add(Icons.line(swapWait > 0 ? "<dark_gray>You can swap a task again in " + Text.time(swapWait) + "."
+                            : "<green>Click to swap it for another task."));
+                }
             }
             if (fake) {
                 lore.add(Icons.line("<red>Fake: it never adds to the crew's progress."));
             }
-            // Unfinished tasks show their stage (grass, netherrack, eye of ender); finished ones a green tick.
-            ItemStack icon = !overflow && task.done
-                    ? Icons.custom(hasPack, Icons.BOX_DONE, Material.LIME_DYE, name, lore)
-                    : Icons.item(overflow ? Material.PAPER : task.def.stage.icon, name, lore);
-            menu.row(i, 0, 9, icon, hasPack, null);
+            // Each task shows the thing it is about: the item, the mob's spawn egg, the tool.
+            ItemStack icon = Icons.item(overflow ? Material.PAPER : task.def.icon(), name, lore);
+            TaskDef def = task.def;
+            menu.row(i, 0, 9, icon, hasPack, overflow || !swaps ? null : () -> {
+                plugin.tasks().swap(player, def);
+                open(plugin, player);
+            });
         }
 
         int percent = meter[1] <= 0 ? 0 : meter[0] * 100 / meter[1];
@@ -126,13 +140,20 @@ public final class TaskMenu implements ClickMenu {
         if (tasks.jammed()) {
             crewLore.add(Icons.line("<red>Resource Crisis: progress is jammed."));
         }
-        crewLore.add(Icons.line("<gray>Finished tasks unlock intel for the crew:"));
-        for (Map.Entry<Integer, String> milestone : plugin.settings().milestones.entrySet()) {
+        crewLore.add(Icons.line("<gray>Every task a crewmate finishes counts."));
+        crewLore.add(Icons.line("<gray>The crew's progress unlocks intel:"));
+        for (Map.Entry<Integer, String> milestone : tasks.milestones().entrySet()) {
             boolean reached = percent >= milestone.getKey();
             crewLore.add(Icons.line((reached ? "<green>" : "<dark_gray>") + milestone.getKey() + "% <gray>- " + rewardLabel(milestone.getValue())));
         }
+        int learned = tasks.intel().size();
+        crewLore.add(Icons.line(learned == 0 ? "<dark_gray>No intel yet. What the crew learns is kept here."
+                : "<yellow>Click to read the intel so far (" + learned + ")."));
         menu.row(MenuLayouts.CREW_ROW, 0, 9, Icons.custom(hasPack, Icons.CLIPBOARD, Material.WRITABLE_BOOK,
-                Icons.line("<aqua>Crew tasks <white>" + meter[0] + "/" + meter[1] + " <gray>(" + percent + "%)"), crewLore), hasPack, null);
+                Icons.line("<aqua>Crew tasks <white>" + meter[0] + "/" + meter[1] + " <gray>(" + percent + "%)"), crewLore), hasPack, () -> {
+                    player.closeInventory();
+                    IntelBook.open(plugin, player);
+                });
 
         int shown = Math.min(MenuLayouts.MAX_OBJECTIVES, objectives.size());
         for (int i = 0; i < shown; i++) {
@@ -251,16 +272,17 @@ public final class TaskMenu implements ClickMenu {
     }
 
     private static Component taskLine(PlayerTask task) {
-        String progress = task.def.amount > 1 && !task.done ? " <aqua>" + task.progress + "/" + task.def.amount : "";
-        return Icons.line((task.done ? "<green>" : "<white>") + "<name>" + progress, "name", task.def.name);
+        String progress = task.def.amount > 1 ? " <aqua>" + task.progress + "/" + task.def.amount : "";
+        return Icons.line("<white><name>" + progress, "name", task.def.name);
     }
 
     private static String rewardLabel(String reward) {
         return switch (reward) {
             case "sabotage-count" -> "how many sabotages have been used";
+            case "impostor-dimension", "vague-clue" -> "the dimension the impostor is in";
             case "impostor-biome" -> "the biome the impostor is in";
-            case "vague-clue" -> "a vague clue about the impostor";
-            case "major-clue" -> "a short list of suspects";
+            case "impostor-item" -> "what the impostor is holding";
+            case "suspects", "major-clue" -> "a list of suspects";
             default -> reward;
         };
     }

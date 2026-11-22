@@ -10,6 +10,7 @@ through its states, and the handful of ideas that the rest of the code leans on.
 |---|---|
 | `src/main/java/com/eldor/speedrunimpostor` | The plugin |
 | `src/main/resources/config.yml` | Default settings, with a comment on every one |
+| `src/main/resources/tasks.yml` | The personal tasks, their rewards and the clue milestones |
 | `src/main/resources/plugin.yml` | Commands and permissions |
 | `src/main/resources/pack` | Textures that go into the resource pack |
 | `tools/make_hud_textures.py` | Draws those textures from pixel grids |
@@ -62,7 +63,7 @@ each other directly; there is no event bus between them.
 | `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
-| `TaskManager` | Personal tasks, shared crew objectives, the progress meter, clues and rewards |
+| `TaskManager` | Personal tasks (dealing, rotation, swapping, rewards), shared crew objectives, the crew meter and its clues |
 | `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
 | `DisguiseManager` | Making a player look like another: the impostor's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |
@@ -74,6 +75,7 @@ each other directly; there is no event bus between them.
 `StructureCompass` is the optional second item: a compass given a lodestone position, which is
 what lets its needle point at a structure in any dimension. The tablet's rules against dropping
 and storing cover both items.
+`IntelBook` is the tablet's log of what the crew has learned, opened as a book.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest
 inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them.
 `MenuLayouts` holds nothing but positions, and is used twice: by `MenuCanvas` to paint the
@@ -84,7 +86,7 @@ numbers in one place is what keeps picture and click area lined up.
 
 | Class | Responsibility |
 |---|---|
-| `HudManager` | Builds the strip (a boss bar title) and the optional sidebar for each player |
+| `HudManager` | Builds the strip (a boss bar title) and the optional sidebar for each player, and shows the short notices under the strip |
 | `HudFont` | The fonts in the pack: which character is which icon, and how wide each one is |
 | `HudPack` | Assembles the resource pack at startup, serves it over HTTP, tracks who has it loaded |
 | `Sfx` | The moments that make a sound, each with its vanilla fallback |
@@ -138,6 +140,18 @@ does have wins. When you add a setting, add it in three places: `config.yml` wit
 `Settings`, and the README. Anything a player or server owner would notice also gets a line
 in `CHANGELOG.md`.
 
+**`tasks.yml` follows the plugin until the owner edits it.** A list in a server's file
+replaces the default list as a whole, so a task list in `config.yml` would never gain the
+tasks a later version adds. `SpeedrunImpostorPlugin.dataFile` therefore keeps a checksum of
+the copy it wrote (`shipped-files.yml`): a file that still matches it is replaced by the new
+version's, a file the owner has changed is left alone, and keys it lacks fall back to the
+jar's copy.
+
+**A personal task is only dealt when it can be done.** `TaskManager.choose` filters the pool
+by the player's dimension, by the crew objective a task waits for, by whether its mob or
+structure is close (`nearby`), and drops anything the player holds, has had this match, or
+would finish on the spot. What is left is picked by the weight of its difficulty.
+
 **Players without the resource pack must lose nothing.** Every screen has two forms. With
 the pack, the strip and the menus are drawn with custom font glyphs; without it the same
 information is plain text and the menus are ordinary chests with the same items.
@@ -174,6 +188,13 @@ living crewmate comes near the body or a meeting starts (`hud.alive-count`). Eve
 living player can see, the HUD count and `/impostor status` included, goes by
 `GameManager.publicDeadCount()`.
 
+**Intel goes to the screen and into a log, not into chat.** What the whole crew is told
+(clues, cleared players, pointers to a structure) goes through `TaskManager.tellCrew`, which
+keeps it in a list for the match and hands it to `HudManager.notice`. A notice is a second
+boss bar under the strip, blue like the strip because that is the bar the pack makes
+invisible. `IntelBook` shows the list as a book. `hud.notices` can send the same lines to
+chat instead.
+
 **Who hears whom follows from who sees whom.** Proximity voice mods play a voice to the
 players whose game has the speaker's entity. The game never sends a spectator to a
 non-spectator, which is why the living do not hear ghosts. A player waiting to respawn is a
@@ -190,8 +211,9 @@ thread-safe fields and schedule anything else back onto the server thread.
 
 ## Adding things
 
-- **A task:** add an entry under `tasks:` in `config.yml`. The types are listed in the README;
-  a new type needs a case in `TaskManager`.
+- **A task:** add a line to `pool` in `tasks.yml`. The types are listed in that file and in
+  the README; a new type needs a constant in `TaskManager.TaskType`, an event handler that
+  calls `progress`, and an icon in `TaskDef.icon`.
 - **A sabotage:** add a constant to `SabotageManager.SabotageType` (with a short name for
   its card in the menu), its effect in `apply`, what has to be put back in `undo`, and its
   block under `sabotage.abilities` in `config.yml`. The menu holds ten cards.

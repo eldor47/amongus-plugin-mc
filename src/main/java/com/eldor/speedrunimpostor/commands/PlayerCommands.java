@@ -7,6 +7,7 @@ import com.eldor.speedrunimpostor.game.GameState;
 import com.eldor.speedrunimpostor.game.MeetingManager;
 import com.eldor.speedrunimpostor.game.PlayerData;
 import com.eldor.speedrunimpostor.game.SabotageManager.SabotageType;
+import com.eldor.speedrunimpostor.gui.IntelBook;
 import com.eldor.speedrunimpostor.gui.TaskMenu;
 import com.eldor.speedrunimpostor.util.Text;
 import net.kyori.adventure.text.Component;
@@ -24,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** /eliminate, /sabotage, /morph, /report, /meeting, /vote, /tasks, /role, /hud and /spectate. */
+/** /eliminate, /sabotage, /morph, /report, /meeting, /vote, /tasks, /intel, /role, /hud and /spectate. */
 public final class PlayerCommands implements CommandExecutor, TabCompleter {
 
     private final SpeedrunImpostorPlugin plugin;
@@ -76,6 +77,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             case "meeting" -> plugin.meetings().callEmergency(player, true);
             case "vote" -> vote(player, args);
             case "tasks" -> TaskMenu.open(plugin, player);
+            case "intel" -> IntelBook.open(plugin, player);
             case "spectate" -> spectate(player, args);
             case "hud" -> player.sendMessage(Text.prefixed(plugin.hud().toggleSidebar(player)
                     ? "<gray>Detailed sidebar <green>on<gray>. Use <white>/hud<gray> again to hide it."

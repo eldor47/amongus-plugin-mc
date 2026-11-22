@@ -57,6 +57,10 @@ public final class HudManager {
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
     private final Map<UUID, Integer> lineCounts = new HashMap<>();
     private final Map<UUID, BossBar> strips = new HashMap<>();
+    /** Lines of intel on screen right now, by player, oldest first. */
+    private final Map<UUID, List<BossBar>> notices = new HashMap<>();
+    /** More lines than this at once would cover the view. */
+    private static final int MAX_NOTICES = 3;
     /** True while the Hidden Names sabotage has every name tag switched off. */
     private boolean namesHidden;
     /** Players who used /hud to flip the sidebar away from the configured default. */
@@ -123,8 +127,44 @@ public final class HudManager {
         }
     }
 
+    /**
+     * Puts a line of text near the top of the player's screen for a few seconds, under the
+     * strip. It is a boss bar like the strip, and blue, because that is the bar the resource
+     * pack makes invisible: with the pack only the text shows.
+     */
+    public void notice(Player player, Component text, int seconds) {
+        UUID id = player.getUniqueId();
+        BossBar bar = BossBar.bossBar(text, 1f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
+        List<BossBar> shown = notices.computeIfAbsent(id, key -> new ArrayList<>());
+        while (shown.size() >= MAX_NOTICES) {
+            player.hideBossBar(shown.remove(0));
+        }
+        shown.add(bar);
+        player.showBossBar(bar);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            List<BossBar> left = notices.get(id);
+            Player online = Bukkit.getPlayer(id);
+            if (left != null && left.remove(bar) && online != null) {
+                online.hideBossBar(bar);
+            }
+        }, seconds * 20L);
+    }
+
+    private void clearNotices(UUID id) {
+        List<BossBar> shown = notices.remove(id);
+        Player player = Bukkit.getPlayer(id);
+        if (shown != null && player != null) {
+            for (BossBar bar : shown) {
+                player.hideBossBar(bar);
+            }
+        }
+    }
+
     public void detachAll() {
         namesHidden = false;
+        for (UUID id : List.copyOf(notices.keySet())) {
+            clearNotices(id);
+        }
         for (UUID id : boards.keySet()) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {
@@ -143,6 +183,7 @@ public final class HudManager {
     }
 
     public void forget(Player player) {
+        clearNotices(player.getUniqueId());
         boards.remove(player.getUniqueId());
         lineCounts.remove(player.getUniqueId());
         BossBar strip = strips.remove(player.getUniqueId());
@@ -379,9 +420,7 @@ public final class HudManager {
             lines.add(Text.mm("<aqua>Your tasks"));
             for (PlayerTask task : pd.tasks) {
                 String progress = task.def.amount > 1 ? " " + task.progress + "/" + task.def.amount : "";
-                lines.add(task.done
-                        ? Text.mm("<green><strikethrough><task>", "task", task.def.name)
-                        : Text.mm("<white><task><gray><progress>", "task", task.def.name, "progress", progress));
+                lines.add(Text.mm("<white><task><gray><progress>", "task", task.def.name, "progress", progress));
             }
         }
         return lines;

@@ -220,12 +220,15 @@ The server runs in online mode, so each tester needs their own Minecraft account
   and eyes of ender are never lost), and can only chat with other ghosts. They are brought to
   every meeting to listen and put back afterwards, and `/spectate` (or the spectator menu on
   the number keys) jumps them to any living player.
-- **Tasks** follow the route of a speedrun: every player gets one from each stage (Overworld,
-  Nether, Stronghold), all things a runner does anyway. They fill a shared meter that pays
-  out clues at 25 / 50 / 75 / 100 %. The four shared crew objectives are the run's
-  checkpoints (enter the Nether, find a fortress, find a bastion, find the stronghold). Each
-  one gives every living player a small item, two of the four also clear one innocent
-  player, and the Nether ones say which way the bastion or fortress is. Finishing a task of your own pays a small item reward as well. See [Tasks](#tasks).
+- **Tasks**: every player holds three at a time, dealt from a list of about 80 to fit where
+  they are (shear 2 sheep, collect 10 obsidian, kill a piglin brute, ride a strider...).
+  Finishing one pays an item, better the harder the task was, and brings a new task, so
+  players who are not carrying the run always have something useful to do. Every finished
+  task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %. The four shared crew
+  objectives are the run's checkpoints (enter the Nether, find a fortress, find a bastion,
+  find the stronghold). Each one gives every living player a small item, two of the four
+  also clear one innocent player, and the Nether ones say which way the bastion or fortress
+  is. See [Tasks](#tasks).
 - **Emergency meetings**: every player can call one per match, from anywhere, with the bell
   on the tablet (it asks first), `/meeting`, or the button at spawn. See
   [Emergency meetings](#emergency-meetings).
@@ -338,6 +341,7 @@ What server owners should know about Morph and Identity Scramble:
 | `/meeting` | players | Call an emergency meeting |
 | `/vote [player\|skip]` | players | Vote, or reopen the menu |
 | `/tasks`, `/role` | players | Open the tasks menu / show your role again |
+| `/intel` | players | Read what the crew has learned so far: clues, cleared players, pointers |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -345,13 +349,88 @@ Permissions: `speedrunimpostor.admin` (op) and `speedrunimpostor.play` (everyone
 
 ## Tasks
 
-Each player gets `tasks.per-stage` tasks (default 1) from each stage, picked at random:
+There are two kinds: personal tasks, which every player has a few of at a time, and the four
+crew objectives, which the crew shares.
 
-| Stage | Tasks in the default pool |
+### Personal tasks
+
+Every player holds three tasks at a time. They are in a file of their own,
+[`tasks.yml`](src/main/resources/tasks.yml), next to `config.yml`.
+
+- **Dealt to fit where you are.** A task belongs to the Overworld, the Nether, the End or
+  anywhere, and you are only dealt tasks for the dimension you are in. Some wait for the crew
+  to get somewhere first: killing blazes waits for the fortress objective, a piglin brute for
+  the bastion. Some need their mob close by: you are only asked to shear sheep, trade with a
+  villager or ride a strider while one is within 64 blocks of you.
+- **A new one for each one finished.** Finishing a task pays its reward and deals the next
+  task at once. You get no task twice in a match as long as there are others, and never one
+  you would finish on the spot.
+- **They follow you.** A task for another dimension than the one you are in is replaced by
+  one that fits after 60 seconds there.
+- **Swap one you do not want.** Click a task on the tablet to trade it for another. You can
+  do that once every 90 seconds.
+- **The harder the task, the better the reward:**
+
+  | Difficulty | Examples | Pays one of |
+  |---|---|---|
+  | Easy | Collect 16 logs, collect 24 planks, mine 3 iron ore, craft a boat, get on a horse | Food, arrows, torches, a few iron or gold ingots |
+  | Medium | Shear 2 sheep, kill a creeper, trade with a villager, breed 2 animals, throw an ender pearl 30 blocks | Iron helmet or boots, a shield, an iron sword, a bow with 16 arrows, a potion, ender pearls |
+  | Hard | Shear 5 sheep, collect 10 obsidian, craft a golden apple, collect 2 gilded blackstone, ride a strider, kill 3 blazes | An enchanted sword, axe or bow, enchanted iron armor, diamond helmet or boots, golden apples, a strength or speed potion |
+  | Extreme | Kill a piglin brute, kill a ghast, mine ancient debris, collect 3 diamonds | An enchanted golden apple, a Sharpness III diamond sword, a Protection II diamond chestplate, a Power IV bow |
+
+  Easy and medium tasks come up most. In the Overworld about one task in ten is hard and
+  one in a hundred extreme; in the Nether, where most of the extreme ones are, about one in
+  five and one in twenty. `weights` in `tasks.yml` changes that.
+- **The impostor** gets tasks and rewards like anyone, so neither shows who is who. Theirs
+  never add to the crew meter.
+
+**The crew meter and its clues.** The meter is full when the crew has finished 8 tasks for
+each crewmate (`goal-per-crewmate`), whoever did them: 32 tasks with four crewmates. A
+crewmate known to be dead only counts for what they finished. On the way it pays out clues:
+
+| Meter | Clue |
 |---|---|
-| Overworld | Collect 16 logs, craft an iron pickaxe, craft a bucket, craft a flint and steel, fill a bucket with lava, collect 3 beds, collect 8 food items, kill an iron golem, craft a boat, craft a shield |
-| Nether | Kill 3 blazes, collect 4 blaze rods, collect 6 ender pearls, collect 8 gold ingots, reach a Nether fortress |
-| Stronghold | Craft 2 blaze powder, craft 4 eyes of ender, reach the stronghold, enter the End |
+| 25% | How many sabotages have been used |
+| 50% | The dimension the impostor is in right now |
+| 75% | The biome the impostor is in right now |
+| 100% | A list of suspects with the impostor on it: 70% of the players still alive, and never fewer than three (four names with five alive) |
+
+No clue says anything about the impostor's name. `impostor-item` (what the impostor is
+holding) is there to use as well; `milestones` in `tasks.yml` says which clue comes when.
+
+**Intel is shown on the screen, not in chat.** A clue, a cleared player ("Bob is NOT the
+impostor") and the pointer to the next structure each appear as a line near the top of the
+screen for 10 seconds, and so does the note that tells you your next task. Nothing of it goes
+into chat, where it used to scroll away. Everything the crew has learned stays in the
+**intel log**: click the crew tasks row on the tablet, or type `/intel`, and it opens as a
+book with the newest entry first. `hud.notices: chat` (or `both`) puts the lines back into
+chat; the log is kept either way.
+
+**Changing the tasks.** Each line of `pool` in `tasks.yml` is one task:
+
+```yaml
+- {id: shear_2, name: "Shear 2 sheep", type: SHEAR, amount: 2, targets: [SHEEP], stage: overworld, difficulty: medium, nearby: true}
+```
+
+| Type | Finished by |
+|---|---|
+| `COLLECT` | Holding the items at once |
+| `CRAFT`, `SMELT`, `MINE` | Crafting them, taking them out of a furnace, breaking the blocks |
+| `KILL`, `SHEAR`, `BREED` | Doing that to the mobs |
+| `RIDE` | Getting onto the mob |
+| `TRADE` | Making a trade with the mob |
+| `PEARL` | Throwing an ender pearl `distance` blocks |
+| `FIND_STRUCTURE`, `ENTER` | Standing inside the structure, being in the dimension |
+
+`stage` is where it can be done (`overworld`, `nether`, `end`, `any`), `difficulty` what it
+pays, `after` the crew objective it waits for, and `nearby: true` keeps it back until its mob
+or structure is close. The comments in the file explain the rest, the reward lists included.
+
+The plugin keeps `tasks.yml` up to date for you: as long as you have not edited the file, an
+update replaces it with its own, so new tasks arrive by themselves. Once you edit it, it is
+yours and is never touched.
+
+### Crew objectives
 
 Crew objectives are shared: the first living crewmate to get there completes it for everyone.
 By default they are entering the Nether, finding a fortress, finding a bastion and finding
@@ -371,16 +450,8 @@ the stronghold. Completing one pays out in up to three ways:
   a structure the crew has already found. `tasks.special-hints` maps objective ids to
   structures; `tasks.hint-distance: true` adds a rough distance.
 
-Everything is defined under `tasks:` in `config.yml`. Task types are `COLLECT` (hold the items
-at once), `CRAFT`, `KILL`, `SMELT`, `MINE`, `FIND_STRUCTURE` (stand inside one) and `ENTER`
-(be in a dimension). The impostor gets a list of the same shape; their tasks tick off like
-anyone's, but never add to the crew meter.
-
-Finishing one of your own tasks gives an item: one line picked from `tasks.rewards.<stage>`.
-By default an Overworld task pays food, iron, gold or obsidian; a Nether task gold, a fire
-resistance potion, pearls or obsidian; a Stronghold task pearls, beds, arrows or a golden
-apple. The impostor's fake tasks pay out as well, so a reward never shows who is who.
-`tasks.rewards.enabled: false` turns rewards off.
+The objectives and what they pay are under `tasks:` in `config.yml`. `tasks.enabled: false`
+turns objectives and personal tasks off together.
 
 ## Tablet and menus
 
@@ -389,7 +460,7 @@ apple. The impostor's fake tasks pay out as well, so a reward never shows who is
 When a match begins every living player gets a **Crew Tablet** in the last hotbar slot.
 Right-clicking it opens:
 
-- **Tasks** (normally): your own tasks in run order with progress, the crew meter, the shared objectives,
+- **Tasks** (normally): the tasks you hold with their progress (hover for difficulty and reward, click to swap one), the crew meter (click it for the intel log), the shared objectives,
   and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
   The impostor's version is headed "Fake tasks" and, when Morph is on, has a head button for it. A compass left
   of the objectives takes you to the [checkpoint](#checkpoints).
@@ -656,6 +727,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `sabotage.cooldown-seconds` | `120` | The wait between any two sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |
+| `hud.notices` | `screen` | Where clues, cleared players, structure pointers and "new task" notes are shown: `screen` (a line near the top for a few seconds), `chat` or `both`. The tablet's intel log keeps them either way. |
+| `hud.notice-seconds` | `10` | How long such a line stays on the screen. |
 | `hud.alive-count` | `found` | When a kill lowers the "Alive" count: `found` (a crewmate is near the body, or a meeting), `meeting` (only at a meeting) or `instant`. |
 | `kill.body-found-range` | `8.0` | How close a living crewmate has to come for a body to count as found. `0` = only a meeting counts. |
 | `meeting.blindness-after-seconds` | `5` | Blindness for everyone when a meeting ends. `0` for none. |

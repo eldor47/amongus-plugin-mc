@@ -6,7 +6,9 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Per-match state for one participant. */
@@ -25,8 +27,15 @@ public final class PlayerData {
     /** Emergency meetings this player may still call (when each player has their own). */
     public int meetingsLeft;
 
+    /** The personal tasks the player is working on. A finished one makes way for a new one. */
     public final List<PlayerTask> tasks = new ArrayList<>();
-    /** Set once this player's death is public, so unfinished tasks stop counting toward the total. */
+    /** Personal tasks finished this match. */
+    public int tasksDone;
+    /** Ids of the tasks this player has been dealt this match, so that a new task is a different one. */
+    public final Set<String> taskHistory = new HashSet<>();
+    /** Match second from which the player may swap a task again. */
+    public int taskSwapReadyAt;
+    /** Set once this player's death is public, so the tasks they did not get to stop counting toward the goal. */
     public boolean tasksPruned;
     /** True once other players are allowed to know this player is dead. */
     public volatile boolean deathPublic;

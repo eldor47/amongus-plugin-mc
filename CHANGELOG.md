@@ -40,6 +40,37 @@ are explained in the [README](README.md) and in the comments of
   the eliminated are now hidden from each other for the length of the wait, which is what the
   voice mod goes by.
 
+### Changed (later the same day): tasks and clues reworked
+- **About 80 personal tasks instead of 19**, in four difficulties. New kinds: shear sheep,
+  ride a strider or a horse, trade with a villager, breed animals, throw an ender pearl a
+  given distance. Among the new ones: collect 24 planks, collect 10 obsidian, kill a creeper,
+  kill a piglin brute, collect gilded blackstone, craft a golden apple.
+- **Tasks rotate.** Every player holds three at a time. Finishing one deals the next, a task
+  for another dimension is replaced after 60 seconds there, and a click on the tablet swaps
+  one you do not want (every 90 seconds).
+- **Tasks fit where you are.** You are only dealt tasks for your dimension, tasks that need a
+  mob only while one is within 64 blocks (sheep, a villager, a strider), and tasks such as
+  killing blazes only once the crew has found the fortress.
+- **Rewards by difficulty.** Easy tasks pay food, arrows or ingots; medium ones iron armor, a
+  bow with arrows or a potion; hard ones enchanted weapons and armor or golden apples;
+  extreme ones an enchanted golden apple or enchanted diamond gear.
+- **The crew meter is a goal, not a list.** It is full at 8 finished tasks for each crewmate
+  (it was 3), so the clues take longer to earn.
+- **Softer clues.** The clue about the letters or the length of the impostor's name is gone.
+  The clues are now the sabotage count (25%), the impostor's dimension (50%), their biome
+  (75%) and a list of suspects (100%) that names 70% of the living players instead of three.
+- **Intel on the screen instead of in chat.** Clues, cleared players, the pointer to the
+  next structure and the note about your next task appear as a line near the top of the
+  screen for a few seconds and no longer go into chat (`hud.notices`, `hud.notice-seconds`).
+  An objective and its reward are one chat line instead of two.
+- **Intel log.** Everything the crew has learned in a match can be read again as a book:
+  click the crew tasks row on the tablet, or `/intel`.
+- **`tasks.yml`.** The personal tasks, their rewards and the clues moved out of `config.yml`
+  into a file of their own, which updates itself as long as nobody has edited it. The old
+  `tasks.per-stage`, `tasks.rewards`, `tasks.milestones`, `tasks.pool` and
+  `clues.major-suspect-count` in a `config.yml` are no longer read. The crew objectives stay
+  in `config.yml`.
+
 ### Known limits
 - The voice chat fix is tested by what each player's game is sent, and rests on reading the
   Simple Voice Chat source for 26.3. It has not been tried with the mod running. Voice groups

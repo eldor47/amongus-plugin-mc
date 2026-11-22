@@ -24,6 +24,8 @@ No other plugin is required. A proximity voice chat mod is a good fit but is sep
    | File or folder | What it is |
    |---|---|
    | `config.yml` | Every setting. Edit it, then `/impostor reload` or restart |
+   | `tasks.yml` | The personal tasks, their rewards and the clues. Same: edit, then reload |
+   | `shipped-files.yml` | The plugin's own note on which version of `tasks.yml` it wrote. Leave it alone |
    | `hud-pack.zip` | The resource pack, rebuilt at every start |
    | `sounds/` | Put your own sound effects here (see below) |
    | `worlds.yml` | The plugin's own notes on match worlds and the seed list position. Leave it alone |
@@ -91,7 +93,10 @@ sound comes from a game or another creator, keep it to private matches.
    [`config.yml`](../src/main/resources/config.yml) in this repository.
 3. A value that is in your file always wins over a changed default. If an update changes a
    default you want (a cooldown, for example), change the line in your file too.
-4. If you host the pack yourself (option B above), upload the new `hud-pack.zip`.
+4. `tasks.yml` works the other way round, because its list of tasks grows with updates: as
+   long as you have never edited it, an update replaces it with the new one. Once you have
+   edited it, it is kept exactly as it is, like `config.yml`.
+5. If you host the pack yourself (option B above), upload the new `hud-pack.zip`.
 
 One table is an exception: a `config.yml` from an early version holds a more generous piglin
 trade table. `/impostor trades reset` replaces it with the current default.

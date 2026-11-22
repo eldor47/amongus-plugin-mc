@@ -36,6 +36,10 @@ commands:
     description: Show your tasks and the crew's progress
     usage: /tasks
     permission: speedrunimpostor.play
+  intel:
+    description: Read what the crew has learned so far
+    usage: /intel
+    permission: speedrunimpostor.play
   hud:
     description: Show or hide the detailed sidebar
     usage: /hud

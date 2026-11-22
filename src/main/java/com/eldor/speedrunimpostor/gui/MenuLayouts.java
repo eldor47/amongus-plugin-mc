@@ -76,7 +76,7 @@ public final class MenuLayouts {
         for (int row = 0; row < TASK_ROWS; row++) {
             if (row >= data.rows().size()) {
                 if (row == 0) {
-                    canvas.text(row, MenuCanvas.GRID_LEFT + 4, "You have no tasks this match.", DIM);
+                    canvas.text(row, MenuCanvas.GRID_LEFT + 4, "No task for you right now.", DIM);
                 }
                 continue;
             }

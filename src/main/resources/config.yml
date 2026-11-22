@@ -178,32 +178,9 @@ morph:
 
 tasks:
   enabled: true
-  # Every player gets this many personal tasks from each stage of the run. All of them are
-  # things a speedrunner does anyway, so nobody has to leave the route to finish them.
-  per-stage:
-    overworld: 1                  # the first few minutes: tools, iron, food, beds
-    nether: 1                     # blaze rods and ender pearls
-    stronghold: 1                 # eyes of ender, the stronghold, the End portal
-  # What a player gets for finishing one of their own tasks: one line from the list for that
-  # task's stage, picked by weight (1 when left out). The impostor's fake tasks pay out too, so a
-  # reward never gives anyone away. An empty list = no reward for that stage.
-  rewards:
-    enabled: true
-    overworld:
-      - {item: COOKED_BEEF, min: 6, max: 8, weight: 3}
-      - {item: IRON_INGOT, min: 2, max: 4, weight: 3}
-      - {item: GOLD_INGOT, min: 4, max: 6, weight: 2}
-      - {item: OBSIDIAN, min: 2, max: 3, weight: 2}
-    nether:
-      - {item: GOLD_INGOT, min: 6, max: 10, weight: 3}
-      - {item: POTION, potion: FIRE_RESISTANCE, weight: 3}
-      - {item: ENDER_PEARL, min: 1, max: 2, weight: 2}
-      - {item: OBSIDIAN, min: 3, max: 4, weight: 2}
-    stronghold:
-      - {item: ENDER_PEARL, min: 2, max: 3, weight: 3}
-      - {item: WHITE_BED, min: 1, max: 2, weight: 3}
-      - {item: ARROW, min: 16, max: 24, weight: 2}
-      - {item: GOLDEN_APPLE, amount: 1, weight: 2}
+  # The personal tasks (what they are, how they rotate, what they pay) and the clues the crew
+  # earns with them have a file of their own: tasks.yml, next to this one.
+  #
   # The shared crew objectives (the list under "special" below) pay out in three ways.
   # 1. Clearing a player: "Intel: <name> is NOT the impostor." Only special-clears of the
   #    objectives do this, spread over the run: with 4 objectives and 2 clears it is the 2nd and
@@ -233,12 +210,6 @@ tasks:
       - {item: ENDER_PEARL, amount: 1, weight: 3}
       - {item: WHITE_BED, amount: 1, weight: 3}
       - {item: ARROW, min: 12, max: 16, weight: 2}
-  # Crew task completion (percent) -> reward. Rewards: sabotage-count, impostor-biome, vague-clue, major-clue
-  milestones:
-    25: sabotage-count
-    50: impostor-biome
-    75: vague-clue
-    100: major-clue
   # 3. A pointer to the next stop: "Hint: the nearest bastion is NORTH-EAST of <player>", from
   #    where the player who completed the objective stands. Objective id: structure to point to
   #    (bastion, fortress, stronghold, village...). No hint is given for a structure the crew has
@@ -248,47 +219,16 @@ tasks:
     bastion: fortress
     fortress: bastion
   hint-distance: false            # true = the hint also says roughly how many blocks away
-  # Task types:
-  #   COLLECT  hold <amount> matching items at once      CRAFT  craft matching items
-  #   KILL     kill matching entities                    SMELT  take matching items out of a furnace
-  #   MINE     break matching blocks                     ENTER  be in a dimension: overworld, nether, end
-  #   FIND_STRUCTURE  stand inside a structure
-  # Targets: material / entity names, "#tag" (vanilla item or block tag), "@edible", "@hostile",
-  #          structure id prefixes (village, fortress, bastion, stronghold), or a dimension for ENTER.
-  # stage: overworld, nether or stronghold (overworld when left out).
-  pool:
-    # ---- Overworld: getting set up for the Nether ----
-    - {id: logs, stage: overworld, type: COLLECT, amount: 16, targets: ["#logs"], name: "Collect 16 logs"}
-    - {id: iron_pickaxe, stage: overworld, type: CRAFT, amount: 1, targets: [IRON_PICKAXE], name: "Craft an iron pickaxe"}
-    - {id: bucket, stage: overworld, type: CRAFT, amount: 1, targets: [BUCKET], name: "Craft a bucket"}
-    - {id: flint_and_steel, stage: overworld, type: CRAFT, amount: 1, targets: [FLINT_AND_STEEL], name: "Craft a flint and steel"}
-    - {id: lava, stage: overworld, type: COLLECT, amount: 1, targets: [LAVA_BUCKET], name: "Fill a bucket with lava"}
-    - {id: beds, stage: overworld, type: COLLECT, amount: 3, targets: ["#beds"], name: "Collect 3 beds"}
-    - {id: food, stage: overworld, type: COLLECT, amount: 8, targets: ["@edible"], name: "Collect 8 food items"}
-    - {id: golem, stage: overworld, type: KILL, amount: 1, targets: [IRON_GOLEM], name: "Kill an iron golem"}
-    - {id: boat, stage: overworld, type: CRAFT, amount: 1, targets: ["#boats"], name: "Craft a boat"}
-    - {id: shield, stage: overworld, type: CRAFT, amount: 1, targets: [SHIELD], name: "Craft a shield"}
-    # ---- Nether: blaze rods and pearls ----
-    - {id: blazes, stage: nether, type: KILL, amount: 3, targets: [BLAZE], name: "Kill 3 blazes"}
-    - {id: blaze_rods, stage: nether, type: COLLECT, amount: 4, targets: [BLAZE_ROD], name: "Collect 4 blaze rods"}
-    - {id: pearls, stage: nether, type: COLLECT, amount: 6, targets: [ENDER_PEARL], name: "Collect 6 ender pearls"}
-    - {id: gold, stage: nether, type: COLLECT, amount: 8, targets: [GOLD_INGOT], name: "Collect 8 gold ingots"}
-    - {id: fortress_visit, stage: nether, type: FIND_STRUCTURE, targets: [fortress], name: "Reach a Nether fortress"}
-    # ---- Stronghold: eyes of ender and the way to the End ----
-    - {id: blaze_powder, stage: stronghold, type: CRAFT, amount: 2, targets: [BLAZE_POWDER], name: "Craft 2 blaze powder"}
-    - {id: eyes, stage: stronghold, type: CRAFT, amount: 4, targets: [ENDER_EYE], name: "Craft 4 eyes of ender"}
-    - {id: stronghold_visit, stage: stronghold, type: FIND_STRUCTURE, targets: [stronghold], name: "Reach the stronghold"}
-    - {id: enter_end, stage: stronghold, type: ENTER, targets: [end], name: "Enter the End"}
   # Shared crew objectives: the checkpoints of the run. The first living crewmate to get there
-  # completes it for everyone. Types: COLLECT, FIND_STRUCTURE or ENTER. The menu shows the first four.
+  # completes it for everyone. The menu shows the first four.
+  #   COLLECT         hold <amount> of the target items at once
+  #   FIND_STRUCTURE  stand inside a structure (village, fortress, bastion, stronghold...)
+  #   ENTER           be in a dimension: overworld, nether or end
   special:
     - {id: nether, type: ENTER, targets: [nether], name: "Enter the Nether"}
     - {id: fortress, type: FIND_STRUCTURE, targets: [fortress], name: "Find a Nether fortress"}
     - {id: bastion, type: FIND_STRUCTURE, targets: [bastion], name: "Find a bastion"}
     - {id: stronghold, type: FIND_STRUCTURE, targets: [stronghold], name: "Find the stronghold"}
-
-clues:
-  major-suspect-count: 3          # the 100% clue names this many suspects, one of whom is the impostor
 
 disconnect:
   grace-seconds: 120              # a living player offline longer than this is removed from the match
@@ -338,6 +278,14 @@ hud:
   #   meeting  only at the next meeting
   #   instant  at once
   alive-count: found
+  # Where the crew's intel goes (the clues that tasks earn, "X is NOT the impostor", which way
+  # the next structure is) and the note that tells you your next task.
+  #   screen  a line near the top of the screen for a few seconds, and nothing in chat
+  #   chat    a chat message
+  #   both
+  # Wherever it is shown, the intel is kept in the tablet: click the crew tasks row, or /intel.
+  notices: screen
+  notice-seconds: 10              # how long a line of intel stays on the screen; a task note stays a little shorter
 
 # Every living player carries this item during a match. Right-clicking it opens the tasks
 # menu, or the ballot while voting is open. It cannot be dropped, stored or lost.
