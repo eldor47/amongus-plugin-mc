@@ -1133,6 +1133,18 @@ public final class TaskManager implements Listener {
         switch (reward) {
             case "sabotage-count":
                 return "Sabotages triggered so far: " + plugin.sabotage().count() + ".";
+            case "unfound-bodies": {
+                // Kills the "Alive" count does not show yet. How many there are, never who or where.
+                int unfound = 0;
+                for (PlayerData pd : plugin.game().participants()) {
+                    if (!pd.alive && !pd.deathPublic) {
+                        unfound++;
+                    }
+                }
+                return unfound == 0 ? "There is no body waiting to be found right now."
+                        : unfound == 1 ? "There is 1 body that nobody has found yet."
+                        : "There are " + unfound + " bodies that nobody has found yet.";
+            }
             case "impostor-dimension":
             // What used to be a clue about the letters of the impostor's name. That narrowed it down too far.
             case "vague-clue":

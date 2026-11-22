@@ -101,6 +101,8 @@ rewards:
 
 # Clues: what the crew is told when its meter reaches a percentage. None of them names anyone
 # but the last, and that one names more players the more are alive.
+#   unfound-bodies      "There is 1 body that nobody has found yet." It counts the kills that the
+#                       "Alive" count does not show yet, and says nothing about who or where.
 #   sabotage-count      how many sabotages have been used so far
 #   impostor-dimension  "The impostor is in the Nether right now."
 #   impostor-biome      "The impostor was just tracked to a Plains biome in the Overworld."
@@ -108,7 +110,7 @@ rewards:
 #   suspects            "The impostor is one of: A, B, C, D."
 # Remove a line for no clue at that point; an empty list (milestones: {}) = no clues at all.
 milestones:
-  25: sabotage-count
+  25: unfound-bodies
   50: impostor-dimension
   75: impostor-biome
   100: suspects

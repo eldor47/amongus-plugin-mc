@@ -390,13 +390,16 @@ crewmate known to be dead only counts for what they finished. On the way it pays
 
 | Meter | Clue |
 |---|---|
-| 25% | How many sabotages have been used |
+| 25% | How many bodies nobody has found yet ("There is 1 body that nobody has found yet.") |
 | 50% | The dimension the impostor is in right now |
 | 75% | The biome the impostor is in right now |
 | 100% | A list of suspects with the impostor on it: 70% of the players still alive, and never fewer than three (four names with five alive) |
 
-No clue says anything about the impostor's name. `impostor-item` (what the impostor is
-holding) is there to use as well; `milestones` in `tasks.yml` says which clue comes when.
+No clue says anything about the impostor's name. The first one counts the kills that the
+"Alive" count is still hiding, without saying who or where; with `hud.alive-count: instant`
+there are never any. `impostor-item` (what the impostor is holding) and `sabotage-count` (how
+many sabotages have been used) are there to use as well; `milestones` in `tasks.yml` says
+which clue comes when.
 
 **Intel is shown on the screen, not in chat.** A clue, a cleared player ("Bob is NOT the
 impostor") and the pointer to the next structure each appear as a line near the top of the

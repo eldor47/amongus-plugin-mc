@@ -57,8 +57,9 @@ are explained in the [README](README.md) and in the comments of
 - **The crew meter is a goal, not a list.** It is full at 8 finished tasks for each crewmate
   (it was 3), so the clues take longer to earn.
 - **Softer clues.** The clue about the letters or the length of the impostor's name is gone.
-  The clues are now the sabotage count (25%), the impostor's dimension (50%), their biome
-  (75%) and a list of suspects (100%) that names 70% of the living players instead of three.
+  The clues are now the number of bodies nobody has found yet (25%, it replaces the sabotage
+  count), the impostor's dimension (50%), their biome (75%) and a list of suspects (100%)
+  that names 70% of the living players instead of three.
 - **Intel on the screen instead of in chat.** Clues, cleared players, the pointer to the
   next structure and the note about your next task appear as a line near the top of the
   screen for a few seconds and no longer go into chat (`hud.notices`, `hud.notice-seconds`).

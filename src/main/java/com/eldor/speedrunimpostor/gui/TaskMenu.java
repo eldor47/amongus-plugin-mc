@@ -279,6 +279,7 @@ public final class TaskMenu implements ClickMenu {
     private static String rewardLabel(String reward) {
         return switch (reward) {
             case "sabotage-count" -> "how many sabotages have been used";
+            case "unfound-bodies" -> "how many bodies nobody has found";
             case "impostor-dimension", "vague-clue" -> "the dimension the impostor is in";
             case "impostor-biome" -> "the biome the impostor is in";
             case "impostor-item" -> "what the impostor is holding";
