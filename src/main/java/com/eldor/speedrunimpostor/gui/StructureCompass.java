@@ -1,0 +1,376 @@
+package com.eldor.speedrunimpostor.gui;
+
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.game.GameManager;
+import com.eldor.speedrunimpostor.game.TaskManager;
+import com.eldor.speedrunimpostor.util.Text;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Allay;
+import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.generator.structure.Structure;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.CompassMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * An optional compass (structure-compass.enabled) that every living player carries. Its needle
+ * points to the nearest structure of one kind, such as a bastion; holding it shows which kind
+ * and how far, and a right-click moves on to the next kind for the dimension the player is in.
+ *
+ * <p>It is an ordinary compass given a lodestone position, which is what makes the needle work in
+ * the Nether too, and which also gives it the enchanted look that tells it apart.
+ */
+public final class StructureCompass implements Listener {
+
+    /** One kind of structure the compass can point to. */
+    private record Kind(String name, List<Structure> structures) {
+    }
+
+    /** What one player's compass is doing. */
+    private static final class Tracking {
+        /** Which kind is chosen in each dimension, by World.Environment. */
+        final int[] choice = new int[World.Environment.values().length];
+        /** Where the needle points; null when nothing was found. */
+        Location target;
+        /** World and kind of the last search, so a change of either is noticed. */
+        String searchedFor;
+        Location searchedFrom;
+        int searchedAt;
+    }
+
+    /** Looking for a structure is not free, so a search is only repeated after this much time and travel. */
+    private static final int SEARCH_AGAIN_TICKS = 20 * 20;
+    private static final double SEARCH_AGAIN_BLOCKS = 96.0;
+    /** Closer than this the structure is "right here": the search only knows roughly where it starts. */
+    private static final double NEAR = 32.0;
+
+    private final SpeedrunImpostorPlugin plugin;
+    private final NamespacedKey key;
+    private final Map<World.Environment, List<Kind>> kinds = new EnumMap<>(World.Environment.class);
+    private final Map<UUID, Tracking> tracking = new HashMap<>();
+    /** Right-click fires once per hand; this keeps one click from counting twice. */
+    private final Map<UUID, Integer> lastUsed = new HashMap<>();
+    private boolean warned;
+    /** The last search made, which players standing together can share. */
+    private String sharedFor;
+    private Location sharedFrom;
+    private Location sharedResult;
+    private int sharedAt = -1000;
+
+    public StructureCompass(SpeedrunImpostorPlugin plugin) {
+        this.plugin = plugin;
+        this.key = new NamespacedKey(plugin, "structure_compass");
+        load();
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+    }
+
+    /** Reads structure-compass.targets: for each dimension, the kinds a right-click goes through. */
+    public void load() {
+        kinds.clear();
+        read(World.Environment.NORMAL, "overworld");
+        read(World.Environment.NETHER, "nether");
+        read(World.Environment.THE_END, "end");
+    }
+
+    private void read(World.Environment environment, String name) {
+        List<Kind> list = new ArrayList<>();
+        for (Map<?, ?> entry : plugin.getConfig().getMapList("structure-compass.targets." + name)) {
+            Object label = entry.get("name");
+            Object prefix = entry.get("structure");
+            if (label == null || prefix == null) {
+                continue;
+            }
+            List<Structure> found = TaskManager.structuresStartingWith(String.valueOf(prefix).toLowerCase(Locale.ROOT));
+            if (found.isEmpty()) {
+                plugin.getLogger().warning("structure-compass: no structure id starts with '" + prefix + "', so '" + label + "' is left out.");
+            } else {
+                list.add(new Kind(String.valueOf(label), found));
+            }
+        }
+        kinds.put(environment, list);
+    }
+
+    /** Forgets what everyone was tracking. Called when a match starts. */
+    public void reset() {
+        tracking.clear();
+        lastUsed.clear();
+        sharedFor = null;
+    }
+
+    // ------------------------------------------------------------------ the item
+
+    public boolean isCompass(ItemStack item) {
+        return item != null && item.getType() == Material.COMPASS && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+    }
+
+    private ItemStack create(Kind kind, Location target) {
+        ItemStack item = new ItemStack(Material.COMPASS);
+        CompassMeta meta = (CompassMeta) item.getItemMeta();
+        meta.setMaxStackSize(1);
+        meta.setEnchantmentGlintOverride(true);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
+        describe(meta, kind, target);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void describe(CompassMeta meta, Kind kind, Location target) {
+        String name = "<aqua>" + plugin.settings().compassName;
+        if (kind == null) {
+            meta.customName(Icons.line(name));
+            meta.lore(Icons.lines("<gray>There is nothing to point to in this dimension."));
+        } else {
+            meta.customName(Icons.line(name + " <dark_gray>> <white>" + kind.name()));
+            meta.lore(Icons.lines("<gray>Points to the nearest " + kind.name().toLowerCase(Locale.ROOT) + ".",
+                    "<gray>Hold it to see how far that is.", "<yellow>Right-click <gray>for the next kind of structure."));
+        }
+        // With no position the needle spins, which is the game's own way of saying "nothing here".
+        meta.setLodestone(target);
+        meta.setLodestoneTracked(false);
+    }
+
+    /** True when this player should be carrying the compass right now. */
+    private boolean entitled(Player player) {
+        GameManager game = plugin.game();
+        return plugin.settings().compassEnabled && (game.isRunning() || game.inMeeting())
+                && game.isLiving(player.getUniqueId())
+                && (player.getGameMode() != GameMode.SPECTATOR || plugin.checkpoints().isWaiting(player));
+    }
+
+    /** Gives, keeps or removes the compass so the player has exactly what they should have. */
+    public void sync(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        boolean keep = entitled(player);
+        boolean found = false;
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (isCompass(inventory.getItem(slot))) {
+                if (keep && !found) {
+                    found = true;
+                } else {
+                    inventory.setItem(slot, null);
+                }
+            }
+        }
+        if (isCompass(player.getItemOnCursor())) {
+            if (keep && !found) {
+                found = true;
+            } else {
+                player.setItemOnCursor(null);
+            }
+        }
+        if (keep && !found) {
+            Tracking mine = tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking());
+            ItemStack item = create(kind(player, mine), sameWorld(mine.target, player));
+            int preferred = plugin.settings().compassSlot;
+            ItemStack there = inventory.getItem(preferred);
+            if (there == null || there.isEmpty()) {
+                inventory.setItem(preferred, item);
+            } else {
+                // No room right now: the next sync tries again.
+                inventory.addItem(item);
+            }
+        }
+    }
+
+    public void syncAll() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            sync(player);
+        }
+    }
+
+    // ------------------------------------------------------------------ pointing
+
+    private void tick() {
+        GameManager game = plugin.game();
+        if (!plugin.settings().compassEnabled || !game.isRunning()) {
+            return;
+        }
+        for (Player player : game.onlineLiving()) {
+            if (player.getGameMode() == GameMode.SPECTATOR || player.isDead()) {
+                continue;
+            }
+            sync(player);
+            update(player, false);
+        }
+    }
+
+    private Kind kind(Player player, Tracking mine) {
+        World.Environment environment = player.getWorld().getEnvironment();
+        List<Kind> list = kinds.getOrDefault(environment, List.of());
+        return list.isEmpty() ? null : list.get(Math.floorMod(mine.choice[environment.ordinal()], list.size()));
+    }
+
+    private static Location sameWorld(Location target, Player player) {
+        return target != null && target.getWorld() == player.getWorld() ? target : null;
+    }
+
+    /** Searches again when it is due (or when told to), repoints the needle, and tells a player holding it. */
+    private void update(Player player, boolean searchNow) {
+        Tracking mine = tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking());
+        Kind kind = kind(player, mine);
+        Location here = player.getLocation();
+        String wanted = here.getWorld().getName() + "/" + (kind == null ? "" : kind.name());
+        int now = Bukkit.getCurrentTick();
+        boolean due = searchNow || !wanted.equals(mine.searchedFor)
+                || (now - mine.searchedAt >= SEARCH_AGAIN_TICKS && flat(mine.searchedFrom, here) >= SEARCH_AGAIN_BLOCKS);
+        if (due) {
+            Location found = null;
+            if (kind != null && wanted.equals(sharedFor) && now - sharedAt <= 100 && flat(sharedFrom, here) <= 24.0) {
+                found = sharedResult;
+            } else if (kind != null) {
+                try {
+                    found = plugin.tasks().nearest(here, kind.structures());
+                    sharedFor = wanted;
+                    sharedFrom = here;
+                    sharedResult = found;
+                    sharedAt = now;
+                } catch (RuntimeException e) {
+                    if (!warned) {
+                        warned = true;
+                        plugin.getLogger().warning("The structure compass could not look for a " + kind.name() + ": " + e);
+                    }
+                }
+            }
+            boolean changed = !Objects.equals(found, mine.target) || !wanted.equals(mine.searchedFor);
+            mine.target = found;
+            mine.searchedFor = wanted;
+            mine.searchedFrom = here;
+            mine.searchedAt = now;
+            if (changed) {
+                repoint(player, kind, found);
+            }
+        }
+        // A morph counts down in the same line of the screen, and that matters more.
+        if (holding(player) && !plugin.disguises().morphed(player)) {
+            player.sendActionBar(status(kind, mine.target, here));
+        }
+    }
+
+    private static double flat(Location a, Location b) {
+        return a == null || a.getWorld() != b.getWorld() ? Double.MAX_VALUE : Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ());
+    }
+
+    private void repoint(Player player, Kind kind, Location target) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (isCompass(item)) {
+                CompassMeta meta = (CompassMeta) item.getItemMeta();
+                describe(meta, kind, target);
+                item.setItemMeta(meta);
+                inventory.setItem(slot, item);
+            }
+        }
+    }
+
+    private boolean holding(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        return isCompass(inventory.getItemInMainHand()) || isCompass(inventory.getItemInOffHand());
+    }
+
+    private Component status(Kind kind, Location target, Location here) {
+        if (kind == null) {
+            return Text.mm("<gray>Nothing to point to in this dimension.");
+        }
+        if (target == null) {
+            return Text.mm("<aqua><name> <dark_gray>| <gray>none found nearby", "name", kind.name());
+        }
+        double distance = flat(target, here);
+        if (distance < NEAR) {
+            return Text.mm("<aqua><name> <dark_gray>| <green>right here", "name", kind.name());
+        }
+        return plugin.settings().compassDistance
+                ? Text.mm("<aqua><name> <dark_gray>| <white><n> blocks", "name", kind.name(), "n", String.valueOf(Math.round(distance)))
+                : Text.mm("<aqua><name>", "name", kind.name());
+    }
+
+    // ------------------------------------------------------------------ using it
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteract(PlayerInteractEvent event) {
+        if (!isCompass(event.getItem())
+                || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+            return;
+        }
+        Block clicked = event.getClickedBlock();
+        if (clicked != null && clicked.getType() != Material.LODESTONE && clicked.getType().isInteractable()
+                && !event.getPlayer().isSneaking()) {
+            // A chest, a door, a crafting table: the click is for the block, not for the compass.
+            return;
+        }
+        // Cancelling also keeps the compass from being tied to a real lodestone.
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        int now = Bukkit.getCurrentTick();
+        Integer last = lastUsed.put(player.getUniqueId(), now);
+        if ((last == null || now - last > 3) && plugin.game().isRunning() && entitled(player)
+                && player.getGameMode() != GameMode.SPECTATOR) {
+            next(player);
+        }
+    }
+
+    /** Moves on to the next kind of structure for the dimension the player is in. */
+    private void next(Player player) {
+        Tracking mine = tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking());
+        World.Environment environment = player.getWorld().getEnvironment();
+        if (kinds.getOrDefault(environment, List.of()).size() > 1) {
+            mine.choice[environment.ordinal()]++;
+        }
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+        update(player, true);
+    }
+
+    /** Keeps it out of item frames and away from allays. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        if (!(event.getRightClicked() instanceof ItemFrame) && !(event.getRightClicked() instanceof Allay)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        ItemStack held = event.getHand() == EquipmentSlot.OFF_HAND
+                ? player.getInventory().getItemInOffHand() : player.getInventory().getItemInMainHand();
+        if (isCompass(held)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** It is never left lying where a player died; the next sync hands them a new one. */
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        event.getDrops().removeIf(this::isCompass);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        lastUsed.remove(event.getPlayer().getUniqueId());
+    }
+}

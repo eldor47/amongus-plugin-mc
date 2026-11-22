@@ -80,6 +80,11 @@ public final class Tablet implements Listener {
                 && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 
+    /** The tablet, or the structure compass, which is kept in a player's hands the same way. */
+    private boolean locked(ItemStack item) {
+        return isTablet(item) || plugin.compass().isCompass(item);
+    }
+
     /** True when this player should be carrying a tablet right now. */
     private boolean entitled(Player player) {
         GameManager game = plugin.game();
@@ -180,7 +185,7 @@ public final class Tablet implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onArmorStand(PlayerArmorStandManipulateEvent event) {
-        if (isTablet(event.getPlayerItem())) {
+        if (locked(event.getPlayerItem())) {
             event.setCancelled(true);
         }
     }
@@ -189,7 +194,7 @@ public final class Tablet implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        if (isTablet(event.getItemDrop().getItemStack())) {
+        if (locked(event.getItemDrop().getItemStack())) {
             event.setCancelled(true);
         }
     }
@@ -200,9 +205,9 @@ public final class Tablet implements Listener {
             return;
         }
         PlayerInventory inventory = player.getInventory();
-        boolean involved = isTablet(event.getCurrentItem()) || isTablet(event.getCursor())
-                || (event.getClick() == ClickType.NUMBER_KEY && isTablet(inventory.getItem(event.getHotbarButton())))
-                || (event.getClick() == ClickType.SWAP_OFFHAND && isTablet(inventory.getItemInOffHand()));
+        boolean involved = locked(event.getCurrentItem()) || locked(event.getCursor())
+                || (event.getClick() == ClickType.NUMBER_KEY && locked(inventory.getItem(event.getHotbarButton())))
+                || (event.getClick() == ClickType.SWAP_OFFHAND && locked(inventory.getItemInOffHand()));
         if (!involved) {
             return;
         }
@@ -218,7 +223,7 @@ public final class Tablet implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
-        if (!isTablet(event.getOldCursor())) {
+        if (!locked(event.getOldCursor())) {
             return;
         }
         int topSize = event.getView().getTopInventory().getSize();

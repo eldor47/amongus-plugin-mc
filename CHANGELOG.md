@@ -4,6 +4,49 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-22
+
+### Added
+- **The impostor role goes round.** The pick is still by chance, but a player who has been
+  the impostor more often than the others is less likely to be picked again
+  (`match.impostor-repeat-weight`, 0.35). With five players over ten matches, somebody getting
+  the role four times or more drops from 56% of sessions to 4%. `/impostor picks` shows the
+  tally between matches and `/impostor picks reset` clears it; it also starts again when the
+  server restarts.
+- **Blindness after a meeting.** Every living player is blind for 5 seconds when a meeting
+  puts them back, so nobody can watch where the others go
+  (`meeting.blindness-after-seconds`, `meeting.blind-impostors`).
+- **Structure compass** (off by default). An enchanted-looking compass for every player whose
+  needle points to the nearest structure of one kind, in the Nether too. Holding it shows the
+  kind and the distance; a right-click moves on to the next kind (Village, Ruined portal,
+  Stronghold in the overworld; Bastion, Fortress in the Nether). Turn it on with
+  `structure-compass.enabled: true`; the kinds are a list in the config.
+- **The blind checkpoint.** Once the fortress and bastion objectives are both done, the first
+  player to leave the Nether through a portal moves the checkpoint to where they come out in
+  the overworld (`checkpoints.blind`).
+
+### Changed
+- **The "Alive" count no longer gives a kill away.** A kill only lowers it once a living
+  crewmate comes within 8 blocks of the body (`kill.body-found-range`) or a meeting starts.
+  The impostor being near does not count. `hud.alive-count` chooses between `found` (the new
+  default), `meeting` and `instant` (how it was). It replaces `hud.hide-unreported-deaths`;
+  a config that still has that set to `true` gets `meeting`.
+- `/impostor status` shows an admin who is still playing the same count as their screen, not
+  the true one.
+
+### Fixed
+- **Voice chat during the respawn wait.** A player waiting to respawn is a spectator for that
+  time, and a proximity voice mod let them talk with eliminated players. Waiting players and
+  the eliminated are now hidden from each other for the length of the wait, which is what the
+  voice mod goes by.
+
+### Known limits
+- The voice chat fix is tested by what each player's game is sent, and rests on reading the
+  Simple Voice Chat source for 26.3. It has not been tried with the mod running. Voice groups
+  are not affected by it: players in the same group can always talk.
+- The structure compass points at where the game's `/locate` puts a structure, which is its
+  first chunk and not always its middle.
+
 ## 2026-11-20
 
 ### Added

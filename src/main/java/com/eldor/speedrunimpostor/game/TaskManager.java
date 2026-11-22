@@ -324,7 +324,7 @@ public final class TaskManager implements Listener {
         }
     }
 
-    private static List<Structure> structuresStartingWith(String prefix) {
+    public static List<Structure> structuresStartingWith(String prefix) {
         List<Structure> found = new ArrayList<>();
         Registry<Structure> registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE);
         registry.stream().forEach(structure -> {
@@ -395,6 +395,27 @@ public final class TaskManager implements Listener {
 
     public List<TaskDef> specialTasks() {
         return special;
+    }
+
+    /**
+     * True when the crew has done what it came to the Nether for, the fortress and the bastion,
+     * and has not found the stronghold yet. Leaving the Nether at that point is "the blind".
+     */
+    public boolean readyForBlind() {
+        boolean any = false;
+        for (TaskDef def : special) {
+            boolean done = specialDone.contains(def.id);
+            if (def.id.equals("stronghold") && done) {
+                return false;
+            }
+            if (def.id.equals("fortress") || def.id.equals("bastion")) {
+                if (!done) {
+                    return false;
+                }
+                any = true;
+            }
+        }
+        return any;
     }
 
     public boolean specialDone(TaskDef def) {
@@ -646,7 +667,7 @@ public final class TaskManager implements Listener {
      * first one it meets in a ring, which is often not the nearest, so in the Nether each of the
      * nine regions around the player is asked for its structure and the nearest one is taken.
      */
-    private Location nearest(Location from, List<Structure> structures) {
+    public Location nearest(Location from, List<Structure> structures) {
         World world = from.getWorld();
         boolean nether = world.getEnvironment() == World.Environment.NETHER;
         List<Location> origins = new ArrayList<>();

@@ -65,6 +65,7 @@ public final class GameListener implements Listener {
         plugin.pack().send(event.getPlayer());
         // Removes a tablet left over from a match that ended while this player was away.
         plugin.tablet().sync(event.getPlayer());
+        plugin.compass().sync(event.getPlayer());
     }
 
     @EventHandler

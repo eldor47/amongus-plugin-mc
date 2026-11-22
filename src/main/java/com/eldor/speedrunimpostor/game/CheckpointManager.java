@@ -62,6 +62,7 @@ public final class CheckpointManager implements Listener {
     private Location checkpoint;
     private String label = "";
     private boolean endReached;
+    private boolean blindReached;
     /** Match second from which each player may use the tablet's checkpoint button again. */
     private final Map<UUID, Integer> teleportReadyAt = new HashMap<>();
     private final Map<UUID, Wait> waiting = new HashMap<>();
@@ -78,6 +79,7 @@ public final class CheckpointManager implements Listener {
         checkpoint = null;
         label = "";
         endReached = false;
+        blindReached = false;
         teleportReadyAt.clear();
     }
 
@@ -117,23 +119,44 @@ public final class CheckpointManager implements Listener {
         plugin.game().broadcast(Text.prefixed("<gold>Checkpoint: <white><name></white>. <gray><how>", "name", name, "how", how));
     }
 
-    /** The first living player to step through an End portal moves the checkpoint to that portal. */
+    /**
+     * Two checkpoints come from portals. The blind: the first living player to leave the Nether
+     * once the fortress and the bastion are done moves it to where they come out. The End: the
+     * first living player to step through an End portal moves it to that portal.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {
-        if (endReached || !plugin.settings().checkpointsEnabled || event.getCause() != TeleportCause.END_PORTAL) {
+        if (endReached || !plugin.settings().checkpointsEnabled) {
             return;
         }
         GameManager game = plugin.game();
+        Player player = event.getPlayer();
         Location to = event.getTo();
-        if (!game.isRunning() || !game.isLiving(event.getPlayer().getUniqueId()) || to == null || to.getWorld() == null
-                || to.getWorld().getEnvironment() != World.Environment.THE_END
-                || event.getFrom().getWorld().getEnvironment() == World.Environment.THE_END) {
+        if (!game.isRunning() || !game.isLiving(player.getUniqueId()) || to == null || to.getWorld() == null) {
             return;
         }
-        // Beside the portal rather than in it: the frame and the floor around it are safe to stand on.
-        Location beside = SafeLocations.findNear(event.getFrom(), 4, 2);
-        set(beside != null ? beside : event.getFrom(), "the End portal");
-        endReached = true;
+        World.Environment from = event.getFrom().getWorld().getEnvironment();
+        World.Environment into = to.getWorld().getEnvironment();
+        if (event.getCause() == TeleportCause.END_PORTAL && into == World.Environment.THE_END && from != World.Environment.THE_END) {
+            // Beside the portal rather than in it: the frame and the floor around it are safe to stand on.
+            Location beside = SafeLocations.findNear(event.getFrom(), 4, 2);
+            set(beside != null ? beside : event.getFrom(), "the End portal");
+            endReached = true;
+        } else if (event.getCause() == TeleportCause.NETHER_PORTAL && from == World.Environment.NETHER
+                && into == World.Environment.NORMAL && plugin.settings().blindCheckpoint && !blindReached
+                && plugin.tasks().readyForBlind()) {
+            blindReached = true;
+            // Where they come out is only known once the game has found, or built, the portal there.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline() || !plugin.game().isActive() || endReached
+                        || player.getWorld().getEnvironment() != World.Environment.NORMAL) {
+                    blindReached = false;
+                    return;
+                }
+                Location beside = SafeLocations.findNear(player.getLocation(), 4, 2);
+                set(beside != null ? beside : player.getLocation(), "the blind");
+            });
+        }
     }
 
     private Location destination() {
@@ -226,6 +249,7 @@ public final class CheckpointManager implements Listener {
         }
         player.getPersistentDataContainer().set(waitingKey, PersistentDataType.BYTE, (byte) 1);
         player.setGameMode(GameMode.SPECTATOR);
+        isolate(player);
         showCount(player, wait);
         if (countdown == null) {
             countdown = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
@@ -247,6 +271,8 @@ public final class CheckpointManager implements Listener {
             } else if (--wait.secondsLeft <= 0) {
                 release(player);
             } else {
+                // Again each second: someone may have been eliminated, or have joined, meanwhile.
+                isolate(player);
                 showCount(player, wait);
             }
         }
@@ -263,6 +289,7 @@ public final class CheckpointManager implements Listener {
         if (wait == null) {
             return;
         }
+        endIsolation(player);
         PlayerData pd = plugin.game().get(player);
         if (pd != null && !pd.alive) {
             // Removed from the match while waiting: they stay a spectator, as a ghost.
@@ -278,6 +305,36 @@ public final class CheckpointManager implements Listener {
             pd.protectedUntil = System.currentTimeMillis() + plugin.settings().returnProtection * 1000L;
         }
         player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.7f, 1.2f);
+    }
+
+    /**
+     * Keeps a waiting player and the eliminated out of each other's sight. A voice chat mod plays
+     * a voice to every player whose game has the speaker in view, and spectators all have each
+     * other in view, so a player who is only waiting could otherwise talk with the dead and carry
+     * what they say back into the match. The living are not affected: a spectator sees them anyway.
+     */
+    private void isolate(Player waiter) {
+        GameManager game = plugin.game();
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other == waiter || game.isLiving(other.getUniqueId())) {
+                continue;
+            }
+            if (waiter.canSee(other)) {
+                waiter.hidePlayer(plugin, other);
+            }
+            if (other.canSee(waiter)) {
+                other.hidePlayer(plugin, waiter);
+            }
+        }
+    }
+
+    private void endIsolation(Player waiter) {
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other != waiter) {
+                waiter.showPlayer(plugin, other);
+                other.showPlayer(plugin, waiter);
+            }
+        }
     }
 
     /** Ends every wait at once: before a meeting, and when the match ends. */

@@ -30,6 +30,7 @@ Contents of this page:
 [HUD and resource pack](#hud-and-resource-pack) ·
 [Emergency meetings](#emergency-meetings) ·
 [Checkpoints](#checkpoints) ·
+[Structure compass](#structure-compass) ·
 [Meeting room and emergency button](#meeting-room-and-emergency-button) ·
 [Piglin trades](#piglin-trades) ·
 [Settings worth knowing](#settings-worth-knowing) ·
@@ -56,6 +57,31 @@ design (timers, cooldowns, ranges, counts) lives there.
    stay in the match world afterwards so they can look around.
 4. `/impostor reset` returns everyone to the lobby in survival and deletes the match world.
    Starting the next match does this automatically.
+
+### Who is the impostor
+
+The impostor is picked by chance, but the role goes round. Each time a player has already been
+the impostor more often than the least-picked player in the match, their chance of the next
+pick is multiplied by `match.impostor-repeat-weight` (0.35). Everyone stays possible in every
+match, so nobody can rule a player out, but long runs of the same impostor stop happening.
+
+With five players over ten matches:
+
+| | Plain chance (`1.0`) | Default (`0.35`) |
+|---|---|---|
+| Somebody is the impostor 4 times or more | 56% of sessions | 4% |
+| Somebody is the impostor 5 times or more | 16% | under 0.1% |
+| The same impostor twice in a row | 1.8 times | once |
+
+- `/impostor picks` shows how often each player has had the role, and `/impostor picks reset`
+  clears it. It is hidden while a match is running, because it would give the impostor away.
+- The count starts again when the server restarts.
+- A player who joins a group that has already played, or comes back from a break, starts level
+  with the others, so they are not the obvious next pick.
+- A player made impostor with `/impostor assign` counts as having had a turn. Test matches
+  with one or two players are not counted.
+- `0` is a strict round: nobody is the impostor again until everyone has been. Towards the end
+  of each round the players can work out who is left, so use it only if that is what you want.
 
 ### Worlds and seeds
 
@@ -180,9 +206,13 @@ The server runs in online mode, so each tester needs their own Minecraft account
 
 - **Bodies** are mannequins wearing the victim's skin. Reporting one starts a meeting and
   tells everyone who died and roughly when, never who did it.
+- **The "Alive" count does not give a kill away.** It only drops once the body has been found:
+  a living crewmate comes within 8 blocks of it, or a meeting starts. Until then everyone,
+  the impostor too, sees the old number. See `hud.alive-count`.
 - **Meetings** teleport every living player to the meeting room, freeze them and (by
   default) the whole world and the match clock, then return everyone to where they stood.
   If that spot is no longer safe, the nearest safe spot or the fallback location is used.
+  Everyone is blind for the first 5 seconds back, so nobody can watch where the others go.
 - **Voting** is anonymous. A strict plurality ejects; ties and skips eject nobody. The
   ejected player's role is revealed. Voting out the impostor does not end the match: the
   crew still has to kill the dragon in time, otherwise nobody wins.
@@ -293,7 +323,8 @@ What server owners should know about Morph and Identity Scramble:
 | `/impostor reset` | admin | Stop, return everyone to the lobby in survival, delete the match world |
 | `/impostor seed [list\|add\|remove\|next]` | admin | The world seeds matches are played on |
 | `/impostor trades [number\|reset]` | admin | What piglins give and how often; `reset` restores the 1.16.1 table |
-| `/impostor status` | admin | Match state, without roles |
+| `/impostor status` | admin | Match state, without roles. An admin who is still playing gets the same "Alive" count as their screen shows |
+| `/impostor picks [reset]` | admin | How often each player has been the impostor; `reset` clears it. Hidden during a match |
 | `/impostor reveal` | admin | Privately list roles (refused for living players) |
 | `/impostor assign <player> <impostor\|crewmate>` | admin | Pick the next impostor, or change a role mid-match |
 | `/impostor skip` | admin | Skip the current meeting phase |
@@ -474,11 +505,29 @@ During a meeting:
   resistance potion would otherwise run down during the talk. Every effect has as much time
   left after the meeting as it had when the meeting began (`meeting.pause-potion-effects`).
 
+When a meeting ends, every living player is blind for `meeting.blindness-after-seconds` (5).
+Players come back to where they stood, often side by side, and without this the crew can
+simply watch where the impostor walks off to. `meeting.blind-impostors: false` lets the
+impostor see during those seconds; `0` seconds turns the blindness off.
+
 ## Checkpoints
 
 The checkpoint is where the run has got to. It moves to the spot where each crew objective is
 completed (the Nether portal, the fortress, the bastion, the stronghold), and to the End
 portal when the first player goes through it. Everyone is told: "Checkpoint: the bastion."
+
+In order, on a normal run:
+
+| Checkpoint | Set when |
+|---|---|
+| The Nether portal | the first player enters the Nether |
+| The fortress, the bastion | each is found, in whichever order |
+| **The blind** | the first player leaves the Nether through a portal after both the fortress and the bastion are done. It is where they come out in the overworld. `checkpoints.blind: false` leaves it out |
+| The stronghold | it is found |
+| The End portal | the first player goes through it |
+
+Leaving the Nether earlier (before both objectives are done) does not make a blind, and once it
+is set, later trips through a portal do not move it.
 
 - **Dying takes you there.** After the first checkpoint, a player who dies respawns at it
   rather than at world spawn, so nobody has to be teleported back to the group by hand.
@@ -491,9 +540,57 @@ portal when the first player goes through it. Everyone is told: "Checkpoint: the
   the player waits `checkpoints.respawn-countdown-seconds` (30) as a spectator held in place,
   with a countdown on screen, and then plays on. A meeting called during the wait ends it.
   With keep-inventory off there is no wait.
+- **Waiting players and the eliminated are kept apart.** Both are spectators for the moment,
+  and a proximity voice mod lets spectators talk to each other. So that a waiting player
+  cannot hear from the dead who killed them, the two are hidden from each other for the
+  length of the wait. See [voice chat](#things-the-plugin-cannot-enforce).
 
 `checkpoints.enabled: false` turns all of it off: deaths lead to world spawn or a bed as in
 the normal game.
+
+## Structure compass
+
+An optional compass that points to the nearest structure. It is off until you turn it on:
+
+```yaml
+structure-compass:
+  enabled: true
+```
+
+Every living player, the impostor too, is given one when the match starts. It looks enchanted
+and is named, so it is not mistaken for an ordinary compass.
+
+- **The needle points to the nearest structure of one kind.** It works in the Nether as well,
+  where an ordinary compass only spins.
+- **Hold it** to see what it points to and how far away that is: `Bastion | 143 blocks`, or
+  `right here` once you are within about 30 blocks.
+- **Right-click** to move on to the next kind of structure. In the overworld that is Village,
+  Ruined portal, Stronghold; in the Nether, Bastion, Fortress. It remembers the choice for each
+  dimension. Right-clicking a chest or a door with it in hand still opens the chest or door.
+- If there is none of that kind in reach the needle spins and it says `none found nearby`.
+- It cannot be dropped, put in a chest or lost on death, like the tablet.
+
+The kinds are a list in `config.yml`, per dimension, so you decide what it can find. Take the
+Stronghold line out if the crew should find it with eyes of ender:
+
+```yaml
+structure-compass:
+  hotbar-slot: 8
+  show-distance: true          # false = no number of blocks
+  targets:
+    overworld:
+      - {name: Village, structure: village}
+      - {name: Ruined portal, structure: ruined_portal}
+      - {name: Stronghold, structure: stronghold}
+    nether:
+      - {name: Bastion, structure: bastion}
+      - {name: Fortress, structure: fortress}
+    end: []
+```
+
+`structure` is the start of a structure id, so `village` covers every kind of village. The
+position is where the game's own `/locate` puts the structure, which is its first chunk and
+not always its middle.
 
 ## Meeting room and emergency button
 
@@ -558,7 +655,13 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |
 | `sabotage.cooldown-seconds` | `120` | The wait between any two sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
-| `hud.hide-unreported-deaths` | `false` | When true, the alive / eliminated counters only change at meetings. |
+| `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |
+| `hud.alive-count` | `found` | When a kill lowers the "Alive" count: `found` (a crewmate is near the body, or a meeting), `meeting` (only at a meeting) or `instant`. |
+| `kill.body-found-range` | `8.0` | How close a living crewmate has to come for a body to count as found. `0` = only a meeting counts. |
+| `meeting.blindness-after-seconds` | `5` | Blindness for everyone when a meeting ends. `0` for none. |
+| `meeting.blind-impostors` | `true` | `false` lets the impostor see during that time. |
+| `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
+| `structure-compass.enabled` | `false` | A compass for every player that points to the nearest structure. See [Structure compass](#structure-compass). |
 | `meeting.pause-match-timer` | `true` | Meetings do not eat into the 40 minutes. |
 | `meeting.freeze-world` | `true` | Mobs, furnaces and the dragon stop while everyone is away. |
 | `meeting.pause-potion-effects` | `true` | Potion effects have as much time left after a meeting as before it. |
@@ -573,7 +676,17 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 ## Things the plugin cannot enforce
 
 - **Voice chat.** Ghosts are cut off from in-game chat and private messages, but Discord or
-  a voice mod has to be handled by the host.
+  a voice mod has to be handled by the host. With a proximity voice mod such as Simple Voice
+  Chat, this is what the plugin's game modes lead to:
+  - The living do not hear the eliminated, and the eliminated hear everyone near them.
+  - The eliminated hear each other.
+  - A player waiting to respawn hears the living near them, but not the eliminated, and
+    nobody hears them until they are back. The plugin arranges this by hiding waiting players
+    and the eliminated from each other; the voice mod only plays a voice to players whose
+    game has the speaker in view. This follows from the mod's source for 26.3 and from what
+    each player's game is sent, which is tested; it has not been tried with the mod running.
+  - Voice **groups** are outside all of this: a living player and an eliminated one in the
+    same group can always talk. Switch groups off in the voice mod's settings if that matters.
 - **Indirect griefing.** PvP damage between players is blocked, but lava buckets, TNT and
   similar tricks are ordinary Minecraft and are left to your rules.
 - **Disconnects.** A living player who is offline for more than `disconnect.grace-seconds`

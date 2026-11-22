@@ -101,6 +101,7 @@ trade table. `/impostor trades reset` replaces it with the current default.
 | Step | Command |
 |---|---|
 | Pick the impostor yourself (optional) | `/impostor assign <player> impostor` |
+| See how often each player has been the impostor | `/impostor picks` (between matches) |
 | Start | `/impostor start` |
 | Skip a meeting phase | `/impostor skip` |
 | End early, no winner | `/impostor stop` |

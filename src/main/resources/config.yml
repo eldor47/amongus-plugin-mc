@@ -5,6 +5,16 @@ match:
   duration-seconds: 2400          # 40 minutes
   min-players: 4                  # "/impostor start force" bypasses this for testing
   impostor-count: 1
+  # The impostor is picked by chance, but the role goes round: each time a player has already
+  # been the impostor more often than the least-picked player in the match, their chance of
+  # being picked is multiplied by this. Counted since the server started; /impostor picks
+  # shows the tally and /impostor picks reset clears it.
+  #   1.0   plain chance, as it used to be
+  #   0.35  a repeat is unlikely but always possible. Over 10 matches with 5 players, hardly
+  #         anyone gets the role more than 3 times
+  #   0     nobody is the impostor again until everyone has been. Players can then work out
+  #         who is left, so the last picks of each round are no secret
+  impostor-repeat-weight: 0.35
   start-countdown-seconds: 10
   prepare-players: true           # clear inventory, ender chest and bed, heal, set survival at match start
   teleport-to-spawn: true         # gather everyone at world spawn at match start
@@ -41,6 +51,10 @@ world:
 checkpoints:
   enabled: true
   override-beds: true             # false = a player with a bed or respawn anchor still respawns at it
+  # The blind: once the fortress and the bastion objectives are both done, the first player to
+  # leave the Nether through a portal moves the checkpoint to where they come out in the
+  # overworld. false = no such checkpoint; the next one is then the stronghold.
+  blind: true
   # With match.keep-inventory on, dying costs nothing, so a player who dies waits this long,
   # as a spectator held in place, before respawning. 0 = no wait. Without keep-inventory
   # there is never a wait.
@@ -63,6 +77,10 @@ kill:
   # Players within this many blocks of a body see it outlined, through blocks too, with a label
   # above it. From further away it looks like an ordinary player lying down. 0 = no highlight.
   body-highlight-range: 8.0
+  # A kill is not shown in the "Alive" count until the body is found: a living crewmate comes
+  # this close to it, or it is reported. The impostor being near does not count. 0 = only a
+  # report (a meeting) lowers the count. See hud.alive-count.
+  body-found-range: 8.0
 
 meeting:
   # Emergency meetings each player may call per match. They call it with the bell on their
@@ -82,6 +100,10 @@ meeting:
   pause-match-timer: true         # the 40 minute clock (and cooldowns) stop during meetings
   freeze-world: true              # freeze mobs, furnaces, etc. during meetings (like /tick freeze)
   return-protection-seconds: 5    # brief invulnerability when returning from a meeting
+  # Everyone is blind for this long when a meeting puts them back, so nobody can watch where
+  # the others go. 0 = no blindness.
+  blindness-after-seconds: 5
+  blind-impostors: true           # false = the impostor can see during that time
   bring-spectators: true          # eliminated players are brought to the meeting to listen, and put back after
   # Players keep ticking while the world is frozen, so a fire resistance potion would run down
   # during the talk. true = every effect has as much time left after the meeting as before it.
@@ -310,7 +332,12 @@ hud:
   # both     strip and sidebar together; /hud closes the sidebar
   style: strip
   title: "SPEEDRUN IMPOSTOR"      # heading of the detailed sidebar
-  hide-unreported-deaths: false   # true = alive / eliminated counts only update at meetings
+  # When a kill lowers the "Alive" count that everyone sees.
+  #   found    when a living crewmate comes within kill.body-found-range of the body, or at the
+  #            next meeting. Watching the count no longer tells anyone that a kill just happened.
+  #   meeting  only at the next meeting
+  #   instant  at once
+  alive-count: found
 
 # Every living player carries this item during a match. Right-clicking it opens the tasks
 # menu, or the ballot while voting is open. It cannot be dropped, stored or lost.
@@ -318,6 +345,31 @@ tablet:
   enabled: true
   hotbar-slot: 9                  # 1-9; used when that slot is free
   name: "Crew Tablet"
+
+# An optional compass that points to the nearest structure. Every living player is given one
+# when the match starts; it looks enchanted, so it is not mistaken for an ordinary compass.
+#   - The needle points to the nearest structure of one kind, in the Nether too.
+#   - Holding it shows which kind that is and how many blocks away.
+#   - Right-clicking it moves on to the next kind for the dimension the player is in.
+# It cannot be dropped, stored or lost, like the tablet.
+structure-compass:
+  enabled: false
+  hotbar-slot: 8                  # 1-9; used when that slot is free
+  name: "Structure Compass"
+  show-distance: true             # false = the kind of structure only, no number of blocks
+  # What it can point to in each dimension, in the order a right-click goes through them.
+  # "structure" is the start of a structure id: village, ruined_portal, shipwreck, pillager_outpost,
+  # desert_pyramid, stronghold, bastion, fortress... A dimension with an empty list has nothing
+  # to point to. Take the stronghold line out if the crew should find it with eyes of ender.
+  targets:
+    overworld:
+      - {name: Village, structure: village}
+      - {name: Ruined portal, structure: ruined_portal}
+      - {name: Stronghold, structure: stronghold}
+    nether:
+      - {name: Bastion, structure: bastion}
+      - {name: Fortress, structure: fortress}
+    end: []
 
 # The strip, the tablet and the menus are drawn with a small resource pack. Players without
 # it get the same information as plain text and ordinary chest menus.

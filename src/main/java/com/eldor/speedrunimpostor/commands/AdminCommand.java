@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "reveal", "skip", "sabotage", "seed", "trades", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "picks", "reveal", "skip", "sabotage", "seed", "trades", "reload", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -60,6 +60,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     game.assign(sender, target, role);
                 }
             }
+            case "picks" -> picks(sender, args, label);
             case "reveal" -> reveal(sender);
             case "skip" -> sender.sendMessage(Text.prefixed(plugin.meetings().skipPhase()
                     ? "<green>Skipping to the next meeting phase." : "<gray>There is no meeting in progress."));
@@ -93,7 +94,9 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Text.prefixed("<gray>No match in progress. Last result: <white><result>", "result", game.lastResult()));
             return;
         }
-        int dead = (int) game.participants().stream().filter(pd -> !pd.alive).count();
+        // Someone still playing gets the count their own screen shows, not the kills nobody has found.
+        int dead = sender instanceof Player player && game.isLiving(player.getUniqueId()) ? game.publicDeadCount()
+                : (int) game.participants().stream().filter(pd -> !pd.alive).count();
         int[] meter = plugin.tasks().meter();
         sender.sendMessage(Text.prefixed("<yellow>State: <white><state></white>  Time left: <white><time></white>  Alive: <white><alive></white>  Eliminated: <white><dead></white>",
                 "state", game.state().name(), "time", Text.time(game.remaining()),
@@ -241,6 +244,30 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Text.prefixed("<green>Saved your position as the <key> location.", "key", key));
     }
 
+    /** Who has been the impostor how often, which is what the next pick goes by. */
+    private void picks(CommandSender sender, String[] args, String label) {
+        com.eldor.speedrunimpostor.game.ImpostorPicker picker = plugin.game().picker();
+        if (args.length > 1 && args[1].equalsIgnoreCase("reset")) {
+            picker.reset();
+            sender.sendMessage(Text.prefixed("<green>The impostor tally is cleared. Everyone is equally likely again."));
+            return;
+        }
+        if (plugin.game().isActive()) {
+            sender.sendMessage(Text.prefixed("<gray>The tally would give this match's impostor away. Look again when the match is over."));
+            return;
+        }
+        if (picker.matches() == 0) {
+            sender.sendMessage(Text.prefixed("<gray>No match has been counted since the server started."));
+            return;
+        }
+        sender.sendMessage(Text.prefixed("<yellow>Times as impostor in <n> since the server started:",
+                "n", picker.matches() == 1 ? "1 match" : picker.matches() + " matches"));
+        for (com.eldor.speedrunimpostor.game.ImpostorPicker.Turns line : picker.tally()) {
+            sender.sendMessage(Text.mm("<gray> <white><name></white>: <n>", "name", line.name(), "n", String.valueOf(line.count())));
+        }
+        sender.sendMessage(Text.mm("<dark_gray>Players with fewer turns are more likely next. /<label> picks reset clears this.", "label", label));
+    }
+
     private void help(CommandSender sender, String label) {
         sender.sendMessage(Text.mm("<red><bold>Speedrun Impostor</bold> <gray>- admin commands"));
         String[][] lines = {
@@ -249,6 +276,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"reset", "stop any match, return everyone to the lobby in survival and delete the match world"},
                 {"status", "match state without revealing roles"},
                 {"assign <player> <role>", "pick the impostor for the next match, or change a role mid-match"},
+                {"picks [reset]", "how often each player has been the impostor, which the next pick goes by"},
                 {"reveal", "privately list every role (not available to living players)"},
                 {"skip", "skip the current meeting phase"},
                 {"sabotage <name>", "test a sabotage right now, ignoring unlock times and cooldowns"},
@@ -274,6 +302,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 case "sabotage" -> options.addAll(SabotageType.commands());
                 case "seed" -> options.addAll(List.of("list", "add", "remove", "next"));
                 case "trades" -> options.addAll(List.of("reset", "10000"));
+                case "picks" -> options.add("reset");
                 case "assign" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
                 default -> {
                 }

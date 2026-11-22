@@ -48,12 +48,12 @@ public final class GhostManager {
         player.leaveVehicle();
         if (plugin.settings().dropInventory && dropAt != null && dropAt.getWorld() != null) {
             ItemStack cursor = player.getItemOnCursor();
-            if (!cursor.isEmpty() && !plugin.tablet().isTablet(cursor)) {
+            if (!cursor.isEmpty() && !plugin.tablet().isTablet(cursor) && !plugin.compass().isCompass(cursor)) {
                 dropAt.getWorld().dropItemNaturally(dropAt, cursor);
                 player.setItemOnCursor(null);
             }
             for (ItemStack item : player.getInventory().getContents()) {
-                if (item != null && !item.isEmpty() && !plugin.tablet().isTablet(item)) {
+                if (item != null && !item.isEmpty() && !plugin.tablet().isTablet(item) && !plugin.compass().isCompass(item)) {
                     dropAt.getWorld().dropItemNaturally(dropAt, item);
                 }
             }

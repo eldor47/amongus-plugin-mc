@@ -37,6 +37,8 @@ public final class Settings {
     public int durationSeconds;
     public int minPlayers;
     public int impostorCount;
+    /** How much each earlier turn as impostor cuts a player's chance of the next. 1 = plain chance. */
+    public double impostorRepeatWeight;
     public int startCountdown;
     public boolean preparePlayers;
     public boolean teleportToSpawn;
@@ -66,6 +68,8 @@ public final class Settings {
     public Pose bodyPose;
     /** Players this close to a body see it outlined and labelled. 0 = never. */
     public double bodyHighlightRange;
+    /** A living crewmate this close to a body has found it. 0 = only a report counts. */
+    public double bodyFoundRange;
 
     public int emergencyMeetings;
     /**
@@ -89,11 +93,16 @@ public final class Settings {
     public boolean bringSpectators;
     /** Potion effects last as long after a meeting as they had left when it began. */
     public boolean pausePotions;
+    /** Seconds of blindness for the players a meeting puts back. 0 = none. */
+    public int blindnessAfterMeeting;
+    public boolean blindImpostors;
 
     public boolean checkpointsEnabled;
     public boolean checkpointOverridesBeds;
     /** Seconds a player waits to respawn when deaths cost no items. 0 = no wait. */
     public int respawnCountdown;
+    /** Leaving the Nether after its objectives moves the checkpoint to the portal's overworld side. */
+    public boolean blindCheckpoint;
     /** "auto" (only when keep-inventory is off), "true" or "false". */
     /** Show the "Go to the checkpoint" button on the tablet. */
     public boolean checkpointButton;
@@ -130,7 +139,8 @@ public final class Settings {
     public int disconnectGrace;
     public final List<String> ghostBlockedCommands = new ArrayList<>();
     public String hudTitle;
-    public boolean hideUnreportedDeaths;
+    /** When a kill lowers the count everyone sees: "found", "meeting" or "instant". */
+    public String aliveCount;
     /** The compact strip at the top of the screen. */
     public boolean hudStrip;
     /** Whether the detailed sidebar is open by default; players flip it with /hud. */
@@ -140,6 +150,11 @@ public final class Settings {
     /** Hotbar slot index (0-8) the tablet is placed in when it is free. */
     public int tabletSlot;
     public String tabletName;
+    /** The optional compass that points to the nearest structure. */
+    public boolean compassEnabled;
+    public int compassSlot;
+    public String compassName;
+    public boolean compassDistance;
 
     /** Each match gets a newly generated world, deleted afterwards. */
     public boolean freshWorld;
@@ -174,6 +189,7 @@ public final class Settings {
         durationSeconds = Math.max(60, c.getInt("match.duration-seconds", 2400));
         minPlayers = Math.max(2, c.getInt("match.min-players", 4));
         impostorCount = Math.max(1, c.getInt("match.impostor-count", 1));
+        impostorRepeatWeight = Math.max(0.0, Math.min(1.0, c.getDouble("match.impostor-repeat-weight", 0.35)));
         startCountdown = Math.max(0, c.getInt("match.start-countdown-seconds", 10));
         preparePlayers = c.getBoolean("match.prepare-players", true);
         teleportToSpawn = c.getBoolean("match.teleport-to-spawn", true);
@@ -199,6 +215,7 @@ public final class Settings {
         reportRange = Math.max(1.0, c.getDouble("kill.report-range", 4.0));
         bodyPose = parsePose(c.getString("kill.body-pose", "SLEEPING"));
         bodyHighlightRange = Math.max(0.0, c.getDouble("kill.body-highlight-range", 8.0));
+        bodyFoundRange = Math.max(0.0, c.getDouble("kill.body-found-range", 8.0));
 
         emergencyMeetings = Math.max(0, c.getInt("meeting.emergency-meetings", 3));
         meetingsPerPlayer = Math.max(0, c.getInt("meeting.calls-per-player", 1));
@@ -216,10 +233,13 @@ public final class Settings {
         returnProtection = Math.max(0, c.getInt("meeting.return-protection-seconds", 5));
         bringSpectators = c.getBoolean("meeting.bring-spectators", true);
         pausePotions = c.getBoolean("meeting.pause-potion-effects", true);
+        blindnessAfterMeeting = Math.max(0, c.getInt("meeting.blindness-after-seconds", 5));
+        blindImpostors = c.getBoolean("meeting.blind-impostors", true);
 
         checkpointsEnabled = c.getBoolean("checkpoints.enabled", true);
         checkpointOverridesBeds = c.getBoolean("checkpoints.override-beds", true);
         respawnCountdown = Math.max(0, c.getInt("checkpoints.respawn-countdown-seconds", 30));
+        blindCheckpoint = c.getBoolean("checkpoints.blind", true);
         // Anything but false shows it, including "auto" from configs written when it depended on keep-inventory.
         checkpointButton = !"false".equalsIgnoreCase(String.valueOf(c.get("checkpoints.tablet-button", "true")).trim());
         checkpointCooldown = Math.max(0, c.getInt("checkpoints.teleport-cooldown-seconds", 120));
@@ -319,7 +339,12 @@ public final class Settings {
             ghostBlockedCommands.add(command.toLowerCase(Locale.ROOT));
         }
         hudTitle = c.getString("hud.title", "SPEEDRUN IMPOSTOR");
-        hideUnreportedDeaths = c.getBoolean("hud.hide-unreported-deaths", false);
+        // A config from before hud.alive-count existed may still say hide-unreported-deaths: true,
+        // which was what "meeting" is now. Only a value the server's own file gives counts here.
+        String count = c.contains("hud.alive-count", true) ? String.valueOf(c.get("hud.alive-count"))
+                : c.getBoolean("hud.hide-unreported-deaths", false) ? "meeting" : "found";
+        count = count.trim().toLowerCase(Locale.ROOT);
+        aliveCount = count.equals("meeting") || count.equals("instant") ? count : "found";
         String style = c.getString("hud.style", "strip").toLowerCase(Locale.ROOT);
         hudStrip = !style.equals("sidebar");
         hudSidebar = style.equals("sidebar") || style.equals("both");
@@ -327,6 +352,10 @@ public final class Settings {
         tabletEnabled = c.getBoolean("tablet.enabled", true);
         tabletSlot = Math.max(1, Math.min(9, c.getInt("tablet.hotbar-slot", 9))) - 1;
         tabletName = c.getString("tablet.name", "Crew Tablet");
+        compassEnabled = c.getBoolean("structure-compass.enabled", false);
+        compassSlot = Math.max(1, Math.min(9, c.getInt("structure-compass.hotbar-slot", 8))) - 1;
+        compassName = c.getString("structure-compass.name", "Structure Compass");
+        compassDistance = c.getBoolean("structure-compass.show-distance", true);
 
         packEnabled = c.getBoolean("resource-pack.enabled", true);
         packRequired = c.getBoolean("resource-pack.required", false);

@@ -43,6 +43,8 @@ public final class GameManager {
     private final Map<UUID, PlayerData> participants = new ConcurrentHashMap<>();
     /** Impostors picked by an admin for the next match. */
     private final Set<UUID> preassigned = new LinkedHashSet<>();
+    /** Remembers who has been the impostor, so that the role goes round. */
+    private final ImpostorPicker picker = new ImpostorPicker();
 
     private volatile GameState state = GameState.IDLE;
     private String matchId = "";
@@ -103,6 +105,10 @@ public final class GameManager {
 
     public boolean testMode() {
         return testMode;
+    }
+
+    public ImpostorPicker picker() {
+        return picker;
     }
 
     public boolean impostorsKnownGone() {
@@ -167,7 +173,7 @@ public final class GameManager {
         return out;
     }
 
-    /** Deaths everyone is allowed to know about (see hud.hide-unreported-deaths). */
+    /** Deaths everyone is allowed to know about (see hud.alive-count). */
     public int publicDeadCount() {
         return (int) participants.values().stream().filter(pd -> pd.deathPublic).count();
     }
@@ -243,6 +249,7 @@ public final class GameManager {
 
         matchId = Long.toString(System.currentTimeMillis(), 36);
         plugin.disguises().reset();
+        plugin.compass().reset();
         participants.clear();
         for (Player player : candidates) {
             PlayerData pd = new PlayerData(player);
@@ -298,23 +305,17 @@ public final class GameManager {
     }
 
     private void assignRoles() {
-        List<UUID> ids = new ArrayList<>(participants.keySet());
-        Collections.shuffle(ids);
-        int wanted = Math.min(plugin.settings().impostorCount, Math.max(0, ids.size() - 1));
-        List<UUID> chosen = new ArrayList<>();
+        Map<UUID, String> players = new java.util.LinkedHashMap<>();
+        participants.forEach((id, pd) -> players.put(id, pd.name));
+        int wanted = Math.min(plugin.settings().impostorCount, Math.max(0, players.size() - 1));
+        List<UUID> forced = new ArrayList<>();
         for (UUID id : preassigned) {
-            if (participants.containsKey(id) && chosen.size() < plugin.settings().impostorCount) {
-                chosen.add(id);
+            if (participants.containsKey(id) && forced.size() < plugin.settings().impostorCount) {
+                forced.add(id);
             }
         }
-        for (UUID id : ids) {
-            if (chosen.size() >= wanted) {
-                break;
-            }
-            if (!chosen.contains(id)) {
-                chosen.add(id);
-            }
-        }
+        // A test with one or two players says nothing about whose turn it is, so it is not counted.
+        List<UUID> chosen = picker.choose(players, forced, wanted, plugin.settings().impostorRepeatWeight, !testMode);
         for (UUID id : chosen) {
             participants.get(id).role = Role.IMPOSTOR;
         }
@@ -382,6 +383,7 @@ public final class GameManager {
         broadcast(Text.prefixed("<green>The speedrun has begun! Defeat the Ender Dragon within <white><time></white>.",
                 "time", Text.time(plugin.settings().durationSeconds)));
         plugin.tablet().syncAll();
+        plugin.compass().syncAll();
     }
 
     /** Privately tells a participant their role. */
@@ -489,6 +491,7 @@ public final class GameManager {
             plugin.hud().update();
             // Hands a tablet back to anyone who lost theirs, e.g. after respawning.
             plugin.tablet().syncAll();
+            plugin.compass().syncAll();
         }
     }
 
@@ -529,7 +532,8 @@ public final class GameManager {
             return;
         }
         pd.alive = false;
-        if (cause != Cause.KILLED || !plugin.settings().hideUnreportedDeaths) {
+        // A kill is nobody's business until the body is found or a meeting shows who is missing.
+        if (cause != Cause.KILLED || plugin.settings().aliveCount.equals("instant")) {
             pd.deathPublic = true;
         }
         Player player = pd.player();
@@ -543,6 +547,15 @@ public final class GameManager {
         }
         if (cause != Cause.EJECTED && state == GameState.RUNNING) {
             checkWin();
+        }
+    }
+
+    /** A living crewmate has come across this victim's body, so the count everyone sees drops. */
+    void bodyFound(UUID victim) {
+        PlayerData pd = participants.get(victim);
+        if (pd != null && !pd.alive && !pd.deathPublic) {
+            pd.deathPublic = true;
+            plugin.hud().update();
         }
     }
 
@@ -605,9 +618,11 @@ public final class GameManager {
         plugin.checkpoints().reset();
         plugin.sabotage().clearEffects();
         plugin.disguises().reset();
+        plugin.compass().reset();
         plugin.bodies().clearAll();
         plugin.hud().detachAll();
         plugin.tablet().syncAll();
+        plugin.compass().syncAll();
         restoreTab();
 
         String headline = switch (result) {

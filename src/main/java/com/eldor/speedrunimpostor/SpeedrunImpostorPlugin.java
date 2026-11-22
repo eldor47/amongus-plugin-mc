@@ -12,6 +12,7 @@ import com.eldor.speedrunimpostor.game.KillManager;
 import com.eldor.speedrunimpostor.game.MeetingManager;
 import com.eldor.speedrunimpostor.game.SabotageManager;
 import com.eldor.speedrunimpostor.game.TaskManager;
+import com.eldor.speedrunimpostor.gui.StructureCompass;
 import com.eldor.speedrunimpostor.gui.Tablet;
 import com.eldor.speedrunimpostor.hud.HudManager;
 import com.eldor.speedrunimpostor.hud.HudPack;
@@ -39,6 +40,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private HudManager hud;
     private HudPack pack;
     private Tablet tablet;
+    private StructureCompass compass;
     private MatchWorlds worlds;
     private BarterManager barter;
     private CheckpointManager checkpoints;
@@ -63,6 +65,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         pack = new HudPack(this);
         pack.enable();
         tablet = new Tablet(this);
+        compass = new StructureCompass(this);
         worlds = new MatchWorlds(this);
         barter = new BarterManager(this);
         checkpoints = new CheckpointManager(this);
@@ -84,6 +87,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(tasks, this);
         Bukkit.getPluginManager().registerEvents(pack, this);
         Bukkit.getPluginManager().registerEvents(tablet, this);
+        Bukkit.getPluginManager().registerEvents(compass, this);
         Bukkit.getPluginManager().registerEvents(worlds, this);
         Bukkit.getPluginManager().registerEvents(barter, this);
         Bukkit.getPluginManager().registerEvents(checkpoints, this);
@@ -127,6 +131,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         settings.load();
         tasks.loadDefinitions();
         barter.load();
+        compass.load();
     }
 
     public void tag(Entity entity) {
@@ -190,6 +195,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public Tablet tablet() {
         return tablet;
+    }
+
+    public StructureCompass compass() {
+        return compass;
     }
 
     public MatchWorlds worlds() {

@@ -542,6 +542,14 @@ public final class MeetingManager {
         }
     }
 
+    /** A moment of blindness on the way back, so nobody can watch where the others go. */
+    private void blind(PlayerData pd, Player player) {
+        int seconds = plugin.settings().blindnessAfterMeeting;
+        if (seconds > 0 && (plugin.settings().blindImpostors || !pd.isImpostor())) {
+            player.addPotionEffect(new PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, seconds * 20, 0, false, false, true));
+        }
+    }
+
     private void rememberReturn(Player player) {
         Location at = player.getLocation();
         player.getPersistentDataContainer().set(returnKey, PersistentDataType.STRING, at.getWorld().getName() + ";" + at.getX() + ";"
@@ -880,6 +888,9 @@ public final class MeetingManager {
                 if (pd.alive) {
                     pd.protectedUntil = protectedUntil;
                     resumeEffects(player);
+                    if (resume) {
+                        blind(pd, player);
+                    }
                 }
             }
             pd.returnLocation = null;

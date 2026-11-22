@@ -56,20 +56,24 @@ each other directly; there is no event bus between them.
 | Class | Responsibility |
 |---|---|
 | `GameManager` | The match itself: who is in it, roles, the clock, win conditions, start, end, reset, players joining and leaving |
+| `ImpostorPicker` | Chooses the impostors and remembers who has had the role, so it goes round. Plain Java, no Bukkit |
 | `PlayerData`, `Role`, `GameState` | One participant's state; the two roles; the four match states |
 | `KillManager` | The impostor's kill: target choice, range, line of sight, cooldown |
-| `BodyManager` | The mannequin left by a kill, its outline for nearby players, and reporting it |
+| `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
 | `TaskManager` | Personal tasks, shared crew objectives, the progress meter, clues and rewards |
 | `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
 | `DisguiseManager` | Making a player look like another: the impostor's Morph and the Identity Scramble sabotage |
-| `CheckpointManager` | Where a death respawns, the respawn wait, the tablet's teleport button |
+| `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |
 | `BarterManager` | Replaces piglin trades with the table from `config.yml` |
 
 ### `gui/`
 
 `Tablet` is the item every living player carries; it decides which menu a right-click opens.
+`StructureCompass` is the optional second item: a compass given a lodestone position, which is
+what lets its needle point at a structure in any dimension. The tablet's rules against dropping
+and storing cover both items.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest
 inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them.
 `MenuLayouts` holds nothing but positions, and is used twice: by `MenuCanvas` to paint the
@@ -163,6 +167,18 @@ the quit event, before the server removes them from its lists, which go by the n
 carry), and at match end. Everything the plugin says or records uses `PlayerData.name` or
 `DisguiseManager.realName`, never `Player.getName()`, which returns the borrowed name while
 a disguise is on.
+
+**What players may know is kept apart from what is true.** `PlayerData.alive` is the truth;
+`PlayerData.deathPublic` is whether the others may know yet. A kill only becomes public when a
+living crewmate comes near the body or a meeting starts (`hud.alive-count`). Everything a
+living player can see, the HUD count and `/impostor status` included, goes by
+`GameManager.publicDeadCount()`.
+
+**Who hears whom follows from who sees whom.** Proximity voice mods play a voice to the
+players whose game has the speaker's entity. The game never sends a spectator to a
+non-spectator, which is why the living do not hear ghosts. A player waiting to respawn is a
+spectator too, so `CheckpointManager` hides waiting players and non-living players from each
+other with `hidePlayer` for the length of the wait.
 
 **Teleports go through `SafeLocations`.** Returning from a meeting, respawning at a
 checkpoint and Chaos all ask it for a spot with solid ground, room to stand and nothing

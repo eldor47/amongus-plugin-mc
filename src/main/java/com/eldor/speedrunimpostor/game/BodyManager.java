@@ -48,6 +48,8 @@ public final class BodyManager {
         private final List<UUID> entities = new ArrayList<>();
         /** The outlined copy and the label, shown only to players close by. */
         private final List<UUID> highlights = new ArrayList<>();
+        /** A living crewmate has been close enough to see it. */
+        private boolean found;
 
         private Body(UUID victim, String name, int diedAt, Location location, Location center) {
             this.victim = victim;
@@ -129,8 +131,8 @@ public final class BodyManager {
             }
         }
         bodies.put(body.victim, body);
-        if (watcher == null && !body.highlights.isEmpty()) {
-            watcher = Bukkit.getScheduler().runTaskTimer(plugin, this::showToNearbyPlayers, 1L, WATCH_PERIOD);
+        if (watcher == null) {
+            watcher = Bukkit.getScheduler().runTaskTimer(plugin, this::watch, 1L, WATCH_PERIOD);
         }
     }
 
@@ -224,12 +226,46 @@ public final class BodyManager {
 
     // ------------------------------------------------------------------ highlight
 
-    /** Shows each body's outline and label to the players near it, and hides them from everyone else. */
-    private void showToNearbyPlayers() {
+    private void watch() {
         if (bodies.isEmpty()) {
             stopWatching();
             return;
         }
+        showToNearbyPlayers();
+        if (plugin.settings().aliveCount.equals("found")) {
+            lookForFinders();
+        }
+    }
+
+    /**
+     * A body counts as found once a living crewmate is close enough to see it. The impostor does
+     * not count (the killer is standing on it), and neither does anyone waiting to respawn.
+     */
+    private void lookForFinders() {
+        GameManager game = plugin.game();
+        double range = plugin.settings().bodyFoundRange;
+        if (range <= 0 || !game.isRunning()) {
+            return;
+        }
+        for (Body body : bodies.values()) {
+            if (body.found) {
+                continue;
+            }
+            for (PlayerData pd : game.livingCrew()) {
+                Player player = pd.player();
+                if (player != null && !player.isDead() && player.getGameMode() != org.bukkit.GameMode.SPECTATOR
+                        && player.getWorld() == body.center.getWorld()
+                        && player.getLocation().distanceSquared(body.center) <= range * range) {
+                    body.found = true;
+                    game.bodyFound(body.victim);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Shows each body's outline and label to the players near it, and hides them from everyone else. */
+    private void showToNearbyPlayers() {
         double range = plugin.settings().bodyHighlightRange;
         for (Body body : bodies.values()) {
             for (UUID id : body.highlights) {
