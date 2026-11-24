@@ -167,6 +167,7 @@ public final class Settings {
     public int borderChunks;
     /** Take the border away once the first eye of ender is crafted, so the stronghold can be reached. */
     public boolean borderOpens;
+    public boolean surfacePortals;
     /** How long a match waits with nobody online before it is called off. */
     public int abandonSeconds;
 
@@ -302,6 +303,7 @@ public final class Settings {
         seedsRandomOrder = "random".equalsIgnoreCase(c.getString("world.seed-order", "cycle"));
         borderChunks = Math.max(0, c.getInt("world.border-size-chunks", 0));
         borderOpens = c.getBoolean("world.border-opens-for-stronghold", true);
+        surfacePortals = c.getBoolean("world.surface-portals", true);
         seeds.clear();
         List<?> listed = c.getList("world.seeds");
         if (listed != null) {

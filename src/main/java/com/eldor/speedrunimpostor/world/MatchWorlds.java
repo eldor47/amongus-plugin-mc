@@ -21,6 +21,7 @@ import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.io.File;
 import java.io.IOException;
@@ -483,6 +484,27 @@ public final class MatchWorlds implements Listener {
         if (to != null) {
             event.setTo(to);
         }
+        aimAtSurface(event);
+    }
+
+    /**
+     * Leaving the Nether where no portal stands yet, the game builds one at the free spot nearest
+     * to the height the player left at, and that is usually a cave. Here the spot is chosen for
+     * it: in the stronghold when that is within reach, otherwise on the surface. A portal already
+     * within reach is still the one they come out of, whatever its height.
+     */
+    private void aimAtSurface(PlayerPortalEvent event) {
+        Location to = event.getTo();
+        if (!plugin.settings().surfacePortals || !plugin.game().isActive()
+                || event.getCause() != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                || to == null || to.getWorld() == null || event.getFrom().getWorld() == null
+                || event.getFrom().getWorld().getEnvironment() != World.Environment.NETHER
+                || to.getWorld().getEnvironment() != World.Environment.NORMAL) {
+            return;
+        }
+        event.setTo(PortalSites.choose(to.getWorld(), to, PortalSites.axisOf(event.getFrom()), event.getCreationRadius()));
+        // Only in that column: with a radius, the game would take a nearer cave again.
+        event.setCreationRadius(0);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

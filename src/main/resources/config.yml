@@ -47,6 +47,11 @@ world:
   # border like that. With this on, the border goes away when the first eye of ender is crafted.
   # Turn it off only if you make the border wide enough to hold a stronghold yourself.
   border-opens-for-stronghold: true
+  # A player leaving the Nether where no portal stands yet gets a new one. The game builds it at
+  # the free spot nearest to the height they left at, which is usually a cave. true = it is
+  # built inside the stronghold when that has room for a portal within 16 blocks, and on the
+  # surface otherwise. false = the game's own rule.
+  surface-portals: true
 
 # The checkpoint is where the run has got to. It moves to the spot where each crew objective is
 # completed (the Nether portal, the fortress, the bastion, the stronghold) and to the End portal

@@ -29,6 +29,13 @@ impostors).
   crew row lists them.
 
 ### Changed
+- **A blind comes out on the surface.** A portal the game builds for a player leaving the
+  Nether was put at the free spot nearest to the height they left at, which is usually a
+  cave. During a match the plugin now picks the spot: inside the stronghold when that has
+  room for a portal within 16 blocks, otherwise on level ground on the surface, and on the
+  game's obsidian platform where there is no level ground, as over open water
+  (`world.surface-portals`, on by default). A portal that already stands nearby is used as
+  before.
 - **Task rewards are what the run is short of.** Obsidian, a flint and steel, gold, ender
   pearls, blaze rods, eyes of ender, beds and fire resistance take most of the lines that were
   torches, bread and iron armor; enchanted gear and the enchanted golden apple are still

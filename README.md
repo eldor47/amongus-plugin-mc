@@ -137,6 +137,23 @@ crafted, and everyone is told. Until then the fortress and the bastion have to b
 Nether border, which is what a seed needs to be checked for before it goes on the list.
 The border needs `fresh-each-match`; in the server's own world use `/worldborder` yourself.
 
+### Portals out of the Nether
+
+When a player leaves the Nether where no portal stands yet, as on a blind, the game builds a
+new one at the free spot nearest to the height they left at, which is usually a cave. With
+`world.surface-portals: true` (the default) the plugin picks the spot during a match:
+
+- **In the stronghold**, when the stronghold has room for a portal within 16 blocks of where
+  the blind comes out. Its corridors, cells and stairs are too low, so that means one of the
+  larger rooms: a crossing, the library, the portal room.
+- **On the surface** otherwise: the nearest level ground under open sky within 16 blocks.
+- **On the game's obsidian platform** when there is no level ground within 16 blocks, as
+  over open water. The game builds that at height 70 or above, so over the sea it floats a
+  few blocks above the water.
+
+A portal that already stands within reach is still the one the player comes out of, wherever
+it is. `false` gives the game's own rule back.
+
 ### Finding seeds
 
 `find-seeds.bat` looks for seeds that suit the game: iron from a structure near spawn, a
