@@ -1,4 +1,5 @@
 // The facts each role's page and card show. The long text is in roles/<id>.md.
+// item is the Minecraft item that stands for the role: its texture is public/items/<item>.png.
 // Numbers here are the defaults in config.yml; the setting that changes each one is named beside it.
 
 export const SIDES = {
@@ -9,7 +10,7 @@ export const SIDES = {
 
 export const ROLES = [
   {
-    id: 'janitor', name: 'Janitor', side: 'impostor', icon: 'broom',
+    id: 'janitor', name: 'Janitor', side: 'impostor', item: 'brush',
     tagline: 'Makes a body disappear, so nobody can find or report it.',
     facts: [
       ['Use', 'Sneak + right-click a body, or the tablet\'s ability button beside one'],
@@ -19,7 +20,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'sniper', name: 'Sniper', side: 'impostor', icon: 'crosshair',
+    id: 'sniper', name: 'Sniper', side: 'impostor', item: 'crossbow',
     tagline: 'A crossbow that kills a crewmate at any distance, and the one behind them.',
     facts: [
       ['Use', 'Fire the crossbow in your inventory'],
@@ -29,7 +30,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'wraith', name: 'Wraith', side: 'impostor', icon: 'ghost',
+    id: 'wraith', name: 'Wraith', side: 'impostor', item: 'phantom_membrane',
     tagline: 'Leaves their body standing and walks unseen for a few seconds.',
     facts: [
       ['Use', 'The tablet\'s ability button'],
@@ -39,7 +40,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'morphling', name: 'Morphling', side: 'impostor', icon: 'mask',
+    id: 'morphling', name: 'Morphling', side: 'impostor', item: 'name_tag',
     tagline: 'Wears another player\'s skin and name for a while.',
     facts: [
       ['Use', 'The head button on the tablet, or /morph'],
@@ -49,7 +50,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'underdog', name: 'Underdog', side: 'impostor', icon: 'bolt',
+    id: 'underdog', name: 'Underdog', side: 'impostor', item: 'clock',
     tagline: 'Kills much faster once they are the last impostor alive.',
     facts: [
       ['Use', 'Nothing to press'],
@@ -59,7 +60,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'traitor', name: 'Traitor', side: 'impostor', icon: 'heart',
+    id: 'traitor', name: 'Traitor', side: 'impostor', item: 'fermented_spider_eye',
     tagline: 'A crewmate who turns when the impostors are out too early.',
     facts: [
       ['Use', 'Nothing to press: it happens to you'],
@@ -69,7 +70,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'protector', name: 'Protector', side: 'crew', icon: 'shield',
+    id: 'protector', name: 'Protector', side: 'crew', item: 'totem_of_undying',
     tagline: 'A guardian angel: the next kill aimed at the player they pick fails. Still there after death.',
     facts: [
       ['Use', 'The tablet\'s ability button; /ability once eliminated'],
@@ -80,7 +81,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'sheriff', name: 'Sheriff', side: 'crew', icon: 'star',
+    id: 'sheriff', name: 'Sheriff', side: 'crew', item: 'nether_star',
     tagline: 'Can kill. Shoot an impostor and they die; shoot a crewmate and you do.',
     facts: [
       ['Use', 'The kill key: sneak + swap-hands (F), or /eliminate'],
@@ -90,7 +91,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'tracker', name: 'Tracker', side: 'crew', icon: 'compass',
+    id: 'tracker', name: 'Tracker', side: 'crew', item: 'compass',
     tagline: 'An arrow at the top of the screen that points to one player.',
     facts: [
       ['Use', 'The tablet\'s ability button, then a head'],
@@ -100,7 +101,7 @@ export const ROLES = [
     ],
   },
   {
-    id: 'jester', name: 'Jester', side: 'alone', icon: 'hat',
+    id: 'jester', name: 'Jester', side: 'alone', item: 'bell',
     tagline: 'Looks like a crewmate. Wins alone by getting voted out.',
     facts: [
       ['Use', 'Nothing to press: get yourself suspected'],

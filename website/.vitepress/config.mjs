@@ -65,14 +65,14 @@ export default defineConfig({
   appearance: 'force-dark',
   lastUpdated: false,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['link', { rel: 'icon', type: 'image/png', href: '/items/iron_sword.png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap' }],
     ['meta', { name: 'theme-color', content: '#1a1c1a' }],
   ],
   themeConfig: {
-    logo: '/favicon.svg',
+    logo: '/items/iron_sword.png',
     siteTitle: 'Speedrun Impostor',
     nav: [
       { text: 'Roles', link: '/roles/', activeMatch: '^/roles/' },

@@ -1,6 +1,6 @@
 <script setup>
 import { withBase } from 'vitepress';
-import PixelIcon from './PixelIcon.vue';
+import ItemIcon from './ItemIcon.vue';
 import RoleGrid from './RoleGrid.vue';
 
 /* global __PLUGIN_VERSION__, __PLUGIN_SERVER__, __PLUGIN_JAVA__, __LATEST_CHANGES__ */
@@ -10,10 +10,10 @@ const java = __PLUGIN_JAVA__;
 const latest = __LATEST_CHANGES__;
 
 const steps = [
-  { icon: 'block', title: 'A fresh world', text: 'Every match gets its own overworld, Nether and End. The crew has 40 minutes, unless the server says otherwise, to kill the Ender Dragon.' },
-  { icon: 'dagger', title: 'One of you is lying', text: 'The impostor kills at arm\'s length, sabotages the run and talks their way through the meetings.' },
-  { icon: 'book', title: 'Find a body, call a meeting', text: 'Everyone is pulled into a room to argue and vote. Vote wrong and an innocent player is out.' },
-  { icon: 'shield', title: 'Roles change the odds', text: 'A Sheriff who can shoot, a guardian angel, a Sniper, a Jester who wants to be voted out.' },
+  { item: 'ender_eye', title: 'A fresh world', text: 'Every match gets its own overworld, Nether and End. The crew has 40 minutes, unless the server says otherwise, to kill the Ender Dragon.' },
+  { item: 'iron_sword', title: 'One of you is lying', text: 'The impostor kills at arm\'s length, sabotages the run and talks their way through the meetings.' },
+  { item: 'writable_book', title: 'Find a body, call a meeting', text: 'Everyone is pulled into a room to argue and vote. Vote wrong and an innocent player is out.' },
+  { item: 'totem_of_undying', title: 'Roles change the odds', text: 'A Sheriff who can shoot, a guardian angel, a Sniper, a Jester who wants to be voted out.' },
 ];
 </script>
 
@@ -23,7 +23,7 @@ const steps = [
       <h2 class="home-heading">How a match goes</h2>
       <div class="step-grid">
         <div v-for="step in steps" :key="step.title" class="mc-panel step-card">
-          <div class="mc-slot"><PixelIcon :name="step.icon" :size="40" /></div>
+          <div class="mc-slot"><ItemIcon :item="step.item" :size="48" /></div>
           <div class="step-title">{{ step.title }}</div>
           <p>{{ step.text }}</p>
         </div>

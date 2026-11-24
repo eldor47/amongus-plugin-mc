@@ -7,6 +7,5 @@ node_modules/
 /server/
 /changelog.md
 /public/img/
-/public/favicon.svg
 /public/hero.svg
 /.vitepress/generated.json

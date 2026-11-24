@@ -7,7 +7,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rects, svg } from '../.vitepress/theme/icons.js';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repo = path.resolve(site, '..');
@@ -168,22 +167,21 @@ for (const image of images) {
   fs.copyFileSync(path.join(repo, image), path.join(site, 'public', 'img', path.basename(image)));
 }
 
-// ---- the site's own pictures, drawn from the pixel icons ----
-fs.writeFileSync(path.join(site, 'public', 'favicon.svg'), svg('dagger', '#1a1d1a'));
+// ---- the picture on the home page: a crafting grid with a role's item in every slot ----
 {
-  // The picture on the home page: a crafting grid with a role in every slot.
-  const grid = ['dagger', 'shield', 'star', 'ghost', 'crosshair', 'broom', 'mask', 'compass', 'hat'];
+  // Minecraft item ids; the textures are the game's own, in public/items.
+  const grid = ['iron_sword', 'totem_of_undying', 'nether_star', 'phantom_membrane', 'crossbow', 'brush', 'name_tag', 'compass', 'bell'];
   const rect = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   let out = rect(0, 0, 64, 64, '#000000') + rect(1, 1, 62, 62, '#c6c6c6')
     + rect(1, 1, 62, 2, '#ffffff') + rect(1, 1, 2, 62, '#ffffff') + rect(1, 61, 62, 2, '#555555') + rect(61, 1, 2, 62, '#555555');
-  grid.forEach((name, i) => {
+  grid.forEach((item, i) => {
     const x = 5 + (i % 3) * 18;
     const y = 5 + Math.floor(i / 3) * 18;
     out += rect(x, y, 18, 18, '#8b8b8b') + rect(x, y, 18, 1, '#373737') + rect(x, y, 1, 18, '#373737')
       + rect(x, y + 17, 18, 1, '#ffffff') + rect(x + 17, y, 1, 18, '#ffffff');
-    for (const r of rects(name)) {
-      out += rect(x + 3 + r.x, y + 3 + r.y, r.width, 1, r.fill);
-    }
+    // The texture goes into the file itself: a picture shown with <img> cannot load others.
+    const png = fs.readFileSync(path.join(site, 'public', 'items', item + '.png')).toString('base64');
+    out += `<image x="${x + 1}" y="${y + 1}" width="16" height="16" style="image-rendering:pixelated" href="data:image/png;base64,${png}"/>`;
   });
   fs.writeFileSync(path.join(site, 'public', 'hero.svg'),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">${out}</svg>\n`);

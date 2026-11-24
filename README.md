@@ -954,5 +954,9 @@ npm run dev        the site at http://localhost:5173, rebuilt as you edit
 npm run build      what Vercel runs; fails on a link that leads nowhere
 ```
 
-The pixel icons are drawn in `website/.vitepress/theme/icons.js`, one character a pixel. None
-of the site's art is taken from the game.
+The icons are Minecraft's own item textures, in `website/public/items/` and named by item id
+(`brush.png`, `totem_of_undying.png`). Each role names its item in `roles.js`. To add one, copy
+`assets/minecraft/textures/item/<id>.png` out of a Minecraft client jar; an item the game draws
+as a 3D model, such as the shield or a player head, has no such file, so pick another. The
+textures are Mojang's, used as fan content, which is why the footer says the site is not an
+official Minecraft product.
