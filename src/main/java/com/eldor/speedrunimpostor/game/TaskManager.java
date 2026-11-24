@@ -265,10 +265,6 @@ public final class TaskManager implements Listener {
     private double mobRange;
     private double structureRange;
     private double suspectShare;
-    /** The "unfound-bodies" clue, when there is no body yet, reports the next one that lies this long; 0 = it does not. */
-    private int bodyAlarmSeconds;
-    /** True while that report is still owed. */
-    private boolean bodyAlarm;
     private final Map<Difficulty, Integer> weights = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, List<Loot>> rewards = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, String> rewardAbout = new EnumMap<>(Difficulty.class);
@@ -296,7 +292,6 @@ public final class TaskManager implements Listener {
         mobRange = Math.max(8, file.getDouble("nearby.mob-range", 64));
         structureRange = Math.max(32, file.getDouble("nearby.structure-range", 250));
         suspectShare = Math.max(0.1, Math.min(1.0, file.getDouble("clues.suspect-share", 0.7)));
-        bodyAlarmSeconds = Math.max(0, file.getInt("clues.body-alarm-seconds", 30));
         weights.clear();
         rewards.clear();
         rewardAbout.clear();
@@ -574,7 +569,6 @@ public final class TaskManager implements Listener {
         intel.clear();
         nearbyMemory.clear();
         jammedUntil = -1;
-        bodyAlarm = false;
         if (!plugin.settings().tasksEnabled || pool.isEmpty()) {
             return;
         }
@@ -905,22 +899,10 @@ public final class TaskManager implements Listener {
      * that have to make way because their player has gone somewhere else, and empty slots.
      */
     void tick() {
-        if (!plugin.settings().tasksEnabled) {
+        if (!plugin.settings().tasksEnabled || jammed()) {
             return;
         }
         int now = plugin.game().elapsed();
-        if (bodyAlarm) {
-            for (PlayerData pd : plugin.game().participants()) {
-                if (!pd.alive && !pd.deathPublic && pd.diedAt >= 0 && now - pd.diedAt >= bodyAlarmSeconds) {
-                    bodyAlarm = false;
-                    tellCrew("<gold>Intel: <yellow>a body has been lying unfound for <white><n></white> seconds.", "n", String.valueOf(bodyAlarmSeconds));
-                    break;
-                }
-            }
-        }
-        if (jammed()) {
-            return;
-        }
         boolean checkStructures = now % 2 == 0;
         for (PlayerData pd : plugin.game().living()) {
             Player player = pd.player();
@@ -1225,12 +1207,6 @@ public final class TaskManager implements Listener {
                     if (!pd.alive && !pd.deathPublic) {
                         unfound++;
                     }
-                }
-                if (unfound == 0 && bodyAlarmSeconds > 0) {
-                    // Nothing to tell yet, which is how it usually is. The clue is paid when there is.
-                    bodyAlarm = true;
-                    return "No body is waiting to be found right now. You will be told the next time one has lain unfound for "
-                            + bodyAlarmSeconds + " seconds.";
                 }
                 return unfound == 0 ? "There is no body waiting to be found right now."
                         : unfound == 1 ? "There is 1 body that nobody has found yet."

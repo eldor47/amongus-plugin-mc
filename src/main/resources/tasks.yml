@@ -113,8 +113,6 @@ rewards:
 # but the last, and that one names more players the more are alive.
 #   unfound-bodies      "There is 1 body that nobody has found yet." It counts the kills that the
 #                       "Alive" count does not show yet, and says nothing about who or where.
-#                       With no such body at that moment, the crew is told once, later, when a
-#                       body has lain unfound for clues.body-alarm-seconds.
 #   sabotage-count      how many sabotages have been used so far
 #   impostor-dimension  "The impostor is in the Nether right now."
 #   impostor-biome      "The impostor was just tracked to a Plains biome in the Overworld."
@@ -140,9 +138,6 @@ clues:
   # The "suspects" clue names this share of the players still alive, the impostor among them,
   # and never fewer than three. 0.7 = four names with five alive, five with seven.
   suspect-share: 0.7
-  # "unfound-bodies" with no body to count: the crew is told the first time after that a body
-  # has lain unfound for this many seconds. 0 = it only says that there is none.
-  body-alarm-seconds: 30
 
 # The tasks.
 #   id          a name of your own for the task; each one once

@@ -19,10 +19,6 @@ impostors).
   something as well as the clue: 2 ender pearls, a fire resistance potion and 4 obsidian, an
   eye of ender, 2 golden apples and 2 beds (`milestone-rewards` in `tasks.yml`). The tablet's
   crew row lists them.
-- **The bodies clue reports later.** In the playtest it said "There is no body waiting to be
-  found" every time it was paid, seven times out of seven. With no body to count it now tells
-  the crew once, later, when a body has lain unfound for 30 seconds
-  (`clues.body-alarm-seconds` in `tasks.yml`).
 
 ### Changed
 - **Task rewards are what the run is short of.** Obsidian, a flint and steel, gold, ender

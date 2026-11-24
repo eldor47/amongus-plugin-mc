@@ -532,7 +532,6 @@ public final class GameManager {
             return;
         }
         pd.alive = false;
-        pd.diedAt = elapsed;
         // A kill is nobody's business until the body is found or a meeting shows who is missing.
         if (cause != Cause.KILLED || plugin.settings().aliveCount.equals("instant")) {
             pd.deathPublic = true;

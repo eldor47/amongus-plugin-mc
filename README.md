@@ -428,10 +428,6 @@ pays out a clue and an item for everyone still playing, the impostor too:
 The tablet's crew row lists both. `milestone-rewards` in `tasks.yml` says what is handed out
 at which percentage.
 
-Usually there is no unfound body at the moment the first clue is paid. It then says so, and
-the crew is told once, later, when a body has lain unfound for 30 seconds
-(`clues.body-alarm-seconds`; `0` = it only says that there is none).
-
 No clue says anything about the impostor's name. The first one counts the kills that the
 "Alive" count is still hiding, without saying who or where; with `hud.alive-count: instant`
 there are never any. `impostor-item` (what the impostor is holding) and `sabotage-count` (how
