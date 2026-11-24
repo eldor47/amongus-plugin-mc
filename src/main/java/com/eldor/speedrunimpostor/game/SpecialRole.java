@@ -10,20 +10,24 @@ import java.util.Locale;
  */
 public enum SpecialRole {
     JANITOR("Janitor", Role.IMPOSTOR,
-            "Make a body disappear: sneak and right-click it, or stand beside it and type <white>/ability</white>."),
+            "Make a body disappear: sneak and right-click it, or stand beside it and press the ability button on your tablet."),
     SNIPER("Sniper", Role.IMPOSTOR,
             "Your crossbow loads itself whenever your kill is ready. Its bolt kills a crewmate at any distance. A miss stays stuck where it landed."),
     WRAITH("Wraith", Role.IMPOSTOR,
-            "<white>/ability</white> leaves your body standing where you are while you walk unseen for a short time. Kill someone, or wait, and you are back in your body."),
+            "The ability button on your tablet leaves your body standing where you are while you walk unseen for a short time. Kill someone, or wait, and you are back in your body."),
     UNDERDOG("Underdog", Role.IMPOSTOR,
             "Once you are the last impostor alive, your kill cooldown is much shorter."),
+    MORPHLING("Morphling", Role.IMPOSTOR,
+            "Wear another player's skin and name for a while: the head button on your tablet. Nobody is told, and a meeting ends it."),
     /** Never dealt at the start: a crewmate becomes one when the impostors are out early. */
     TRAITOR("Traitor", Role.IMPOSTOR,
             "The impostors are gone and you have taken their place. You kill and sabotage as they did."),
     SHERIFF("Sheriff", Role.CREWMATE,
             "You can shoot a player beside you: sneak + swap-hands (F), or <white>/eliminate</white>. An impostor dies. Shoot a crewmate and you die instead."),
     TRACKER("Tracker", Role.CREWMATE,
-            "<white>/track</white> a player, and an arrow at the top of your screen points to them."),
+            "Pick a player with the ability button on your tablet, and an arrow at the top of your screen points to them."),
+    PROTECTOR("Protector", Role.CREWMATE,
+            "Pick a player with the ability button on your tablet: for a short while, the next kill aimed at them fails."),
     /** Plays as a crewmate and is treated as one by everything but the vote. */
     JESTER("Jester", Role.CREWMATE,
             "You win, alone, if the crew votes you out. Get yourself suspected.");

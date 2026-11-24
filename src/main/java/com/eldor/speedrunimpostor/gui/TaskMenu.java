@@ -3,6 +3,7 @@ package com.eldor.speedrunimpostor.gui;
 import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.GameManager;
 import com.eldor.speedrunimpostor.game.PlayerData;
+import com.eldor.speedrunimpostor.game.RoleManager;
 import com.eldor.speedrunimpostor.game.TaskManager;
 import com.eldor.speedrunimpostor.game.TaskManager.PlayerTask;
 import com.eldor.speedrunimpostor.game.TaskManager.TaskDef;
@@ -86,11 +87,15 @@ public final class TaskMenu implements ClickMenu {
         boolean morphed = morph && plugin.disguises().morphed(player);
         String morphRefusal = morph && !morphed ? plugin.disguises().morphRefusal(player) : null;
 
+        // The button of a special role that has something to press: a clean, a walk, a player to pick.
+        RoleManager.AbilityButton ability = plugin.roles().button(player);
+
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
                 objectivesDone, objectives.size(), "My role", rightButton, !canVote && !canSkip && canSabotage,
                 !bell ? -1 : bellRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT,
                 !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT,
-                !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT);
+                !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT,
+                ability == null ? -1 : !ability.ready() ? MenuLayouts.FAINT : fake ? MenuLayouts.RED : MenuLayouts.GREEN);
         Component title = hasPack
                 ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
                 : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
@@ -240,6 +245,16 @@ public final class TaskMenu implements ClickMenu {
             menu.actions.put(slot, () -> {
                 player.closeInventory();
                 plugin.disguises().openMenu(player);
+            });
+        }
+        if (ability != null) {
+            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.ABILITY_COL);
+            menu.inventory.setItem(slot, Icons.item(ability.icon(),
+                    Icons.line((!ability.ready() ? "<gray>" : fake ? "<red>" : "<green>") + ability.name()),
+                    Icons.lines(ability.lore().toArray(new String[0]))));
+            menu.actions.put(slot, () -> {
+                player.closeInventory();
+                plugin.roles().ability(player, new String[0]);
             });
         }
         if (canVote) {

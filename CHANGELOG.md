@@ -4,6 +4,46 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-24: version 1.2.0
+
+Version 1.1.0 is tagged and its jar kept; this one is `speedrunimpostor-1.2.0.jar`. Remove the
+older jar from `plugins` when you upload it.
+
+### Added
+- **Protector**, a crew role, in every match. The Protector picks a player, and for 15 seconds
+  the next kill aimed at that player fails: an impostor's kill, a Sniper's bolt or a Sheriff's
+  shot. The killer's cooldown is spent and the killer is told why. One cast a minute
+  (`roles.protector.cooldown-seconds`, `seconds`).
+  - Everyone is told "A guardian angel has cast a protection on someone": not who cast it and
+    not on whom (`roles.protector.announce`).
+  - **An eliminated Protector goes on protecting.** `/ability` lists the living players as
+    buttons in chat; while they are watching a player it protects that one.
+  - `roles.protector.while-alive: false` makes it a ghost's ability only.
+  - The Protector is one of the `roles.crew-roles-per-match` (2): with it, a match has the
+    Protector and either the Sheriff or the Tracker.
+- **An ability button on the tablet.** A role with something to press (Janitor, Wraith,
+  Tracker, Protector) has a button on the tablet's row of objectives, which shows whether it is
+  ready. The Tracker and the Protector pick their player from a screen of heads.
+- **Sneak + right-click with the tablet** presses that button without opening the tablet.
+
+### Website
+- **The plugin has a website**, in `website/`: a wiki with a page for every role, the rules and
+  abilities, the guide for server owners and this changelog. The pages about the rules, the
+  hosting guide and the changelog are made from `README.md`, `docs/HOSTING.md` and
+  `CHANGELOG.md` when the site is built, so they follow every push. See "Website" in the
+  README.
+
+### Changed
+- **Morph is a role now: the Morphling.** Until now every impostor could morph once
+  `morph.enabled` was on. Now only an impostor dealt the Morphling can, like the Janitor or the
+  Sniper. `roles.morphling.enabled` switches it (`/impostor roles morphling off`), and
+  `morph.enabled` is no longer read: a server that had Morph off gets the Morphling unless it
+  switches the role off. The times stay under `morph` in `config.yml`. With `roles.enabled:
+  false` nobody morphs.
+- `/track` and `/ability` with no name open the screen of heads; the list of names in chat is
+  gone.
+- The roles' descriptions point at the tablet's button. `/ability` and `/track` still work.
+
 ## 2026-11-24: version 1.1.0
 
 The first build with a new version number. Version 1.0.0 is everything below this entry; its

@@ -4,6 +4,8 @@ import com.eldor.speedrunimpostor.Settings;
 import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.BodyManager.Body;
 import com.eldor.speedrunimpostor.game.GameManager.Cause;
+import com.eldor.speedrunimpostor.gui.ClickMenu;
+import com.eldor.speedrunimpostor.gui.Icons;
 import com.eldor.speedrunimpostor.hud.Sfx;
 import com.eldor.speedrunimpostor.util.Teleports;
 import com.eldor.speedrunimpostor.util.Text;
@@ -41,29 +43,36 @@ import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.CrossbowMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 
 /**
- * The special roles and the two sizes: who gets which at the start of a match, what an admin
- * has asked for, and everything the roles can do that is not an ordinary kill. KillManager asks
- * here for the Sheriff's shot and the Underdog's cooldown; MeetingManager for the Jester.
+ * The special roles: who gets which at the start of a match, what an admin has asked for, and
+ * everything the roles can do that is not an ordinary kill. KillManager asks here for the
+ * Sheriff's shot, the Underdog's cooldown and whether a Protector stops a kill; MeetingManager
+ * for the Jester; the tablet for the button of a role that has something to press.
  */
 public final class RoleManager implements Listener {
     /** How often the Tracker's arrow and the Wraith's leash are looked at, in ticks. */
@@ -88,6 +97,37 @@ public final class RoleManager implements Listener {
         BossBar bar;
     }
 
+    /** What a Protector is keeping alive. */
+    private static final class Shield {
+        UUID target;
+        String name;
+        /** Match second at which it wears off, if no kill has used it up by then. */
+        int endsAt;
+    }
+
+    /** The screen of heads a Tracker or a Protector picks a player from. */
+    private static final class PickMenu implements ClickMenu {
+        private Inventory inventory;
+        private final Map<Integer, Runnable> actions = new HashMap<>();
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+
+        @Override
+        public Runnable actionAt(int slot) {
+            return actions.get(slot);
+        }
+    }
+
+    /**
+     * The tablet's button for a role that has something to press. The lines are MiniMessage;
+     * ready says whether a click would do something right now.
+     */
+    public record AbilityButton(Material icon, String name, List<String> lore, boolean ready) {
+    }
+
     private final SpeedrunImpostorPlugin plugin;
     private final NamespacedKey crossbowKey;
     private final NamespacedKey boltKey;
@@ -96,6 +136,8 @@ public final class RoleManager implements Listener {
     private final Map<UUID, SpecialRole> forcedRoles = new LinkedHashMap<>();
     private final Map<UUID, Walk> walks = new HashMap<>();
     private final Map<UUID, Track> tracks = new HashMap<>();
+    /** Each Protector's protection, while one is up. */
+    private final Map<UUID, Shield> shields = new HashMap<>();
     /** Crewmates each Sniper bolt has killed. */
     private final Map<UUID, Integer> boltKills = new HashMap<>();
     private boolean traitorUsed;
@@ -162,7 +204,7 @@ public final class RoleManager implements Listener {
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
         List<SpecialRole> evil = new ArrayList<>();
-        for (SpecialRole role : List.of(SpecialRole.JANITOR, SpecialRole.SNIPER, SpecialRole.WRAITH, SpecialRole.UNDERDOG)) {
+        for (SpecialRole role : List.of(SpecialRole.JANITOR, SpecialRole.SNIPER, SpecialRole.WRAITH, SpecialRole.UNDERDOG, SpecialRole.MORPHLING)) {
             // An Underdog with no partner to outlive would have a role that does nothing.
             if (enabled(role) && !(role == SpecialRole.UNDERDOG && game.impostors().size() < 2)) {
                 evil.add(role);
@@ -185,6 +227,12 @@ public final class RoleManager implements Listener {
                 crew.add(pd);
             }
         }
+        // The Protector first: every match has one, and it is one of the crew roles the match is given.
+        int others = settings.crewRolesPerMatch;
+        if (enabled(SpecialRole.PROTECTOR) && !used.contains(SpecialRole.PROTECTOR) && !crew.isEmpty()) {
+            crew.remove(0).special = SpecialRole.PROTECTOR;
+            others--;
+        }
         List<SpecialRole> good = new ArrayList<>();
         for (SpecialRole role : List.of(SpecialRole.SHERIFF, SpecialRole.TRACKER)) {
             if (enabled(role) && !used.contains(role)) {
@@ -192,7 +240,7 @@ public final class RoleManager implements Listener {
             }
         }
         Collections.shuffle(good);
-        for (int i = 0; i < Math.min(settings.crewRolesPerMatch, good.size()) && !crew.isEmpty(); i++) {
+        for (int i = 0; i < Math.min(others, good.size()) && !crew.isEmpty(); i++) {
             crew.remove(0).special = good.get(i);
         }
         if (enabled(SpecialRole.JESTER) && !used.contains(SpecialRole.JESTER) && all.size() >= settings.jesterMinPlayers && !crew.isEmpty()) {
@@ -239,6 +287,7 @@ public final class RoleManager implements Listener {
             }
         }
         tracks.clear();
+        shields.clear();
         boltKills.clear();
         traitorUsed = false;
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -259,7 +308,24 @@ public final class RoleManager implements Listener {
                 player.sendMessage(Text.mm("<gray> - Then it is <white><time></white> instead of <white><usual></white>.",
                         "time", Text.time(settings().underdogCooldown), "usual", Text.time(settings().killCooldown)));
             }
+            if (pd.special == SpecialRole.PROTECTOR) {
+                player.sendMessage(Text.mm("<gray> - It lasts <white><time></white>, and you can cast it every <white><wait></white>. Everyone is told a guardian angel has acted, never who it is or whom it protects.",
+                        "time", Text.time(settings().protectorSeconds), "wait", Text.time(settings().protectorCooldown)));
+                player.sendMessage(Text.mm(settings().protectorAlive ? "<gray> - If you are eliminated you keep it: <white>/ability</white> lists the players to protect."
+                        : "<gray> - It only works once you are out of the match: <white>/ability</white> then lists the players to protect."));
+            }
+            if (pd.special == SpecialRole.MORPHLING && plugin.game().elapsed() < settings().morphUnlock) {
+                player.sendMessage(Text.mm("<gray> - It unlocks <white><time></white> into the match.", "time", Text.time(settings().morphUnlock)));
+            }
+            if (hasButton(pd) || pd.special == SpecialRole.MORPHLING) {
+                player.sendMessage(Text.mm("<gray> - Sneak + right-click with the tablet in your hand presses the button without opening it."));
+            }
         }
+    }
+
+    private boolean hasButton(PlayerData pd) {
+        return pd.special == SpecialRole.JANITOR || pd.special == SpecialRole.WRAITH
+                || pd.special == SpecialRole.TRACKER || pd.special == SpecialRole.PROTECTOR;
     }
 
     /** "Janitor, " for the line that names the impostors when a match ends; "" without a role. */
@@ -303,6 +369,25 @@ public final class RoleManager implements Listener {
             Walk walk = walks.get(id);
             if (player != null && walk != null && game.elapsed() >= walk.endsAt) {
                 endWalk(player, "<gray>You are back in your body.");
+            }
+        }
+        for (Iterator<Map.Entry<UUID, Shield>> it = shields.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Shield> entry = it.next();
+            Shield shield = entry.getValue();
+            if (game.elapsed() >= shield.endsAt) {
+                it.remove();
+                Player protector = Bukkit.getPlayer(entry.getKey());
+                if (protector != null) {
+                    protector.sendActionBar(Text.mm("<gray>Your protection of <white><name></white> has worn off.", "name", shield.name));
+                }
+            }
+        }
+        // An eliminated Protector has no tablet to look at: they are told when they can cast again.
+        for (PlayerData pd : game.participants()) {
+            Player player = pd.player();
+            if (!pd.alive && pd.special == SpecialRole.PROTECTOR && player != null && pd.abilityReadyAt > 0 && game.elapsed() == pd.abilityReadyAt) {
+                player.sendActionBar(Text.mm("<aqua>Your protection is ready: <white>/ability"));
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.5f, 1.2f);
             }
         }
     }
@@ -371,6 +456,12 @@ public final class RoleManager implements Listener {
             strip(player);
             clearTrack(pd.id, player);
         }
+        // A protection on this player has nobody left to keep. The Protector's own stays: they go on as a ghost.
+        shields.values().removeIf(shield -> shield.target.equals(pd.id));
+        if (pd.special == SpecialRole.PROTECTOR && !pd.isImpostor() && player != null) {
+            player.sendMessage(Text.prefixed("<aqua>You are out of the match, but still the Protector. <white>/ability</white> <gray>lists the players you can protect; "
+                    + "while you are watching one of them, it protects that player."));
+        }
         if (pd.isImpostor()) {
             for (PlayerData other : plugin.game().livingImpostors()) {
                 Player last = other.player();
@@ -391,6 +482,14 @@ public final class RoleManager implements Listener {
         boolean guilty = shot.isImpostor() || shot.special == SpecialRole.JESTER;
         if (settings().killLogAttempts) {
             plugin.getLogger().info("Sheriff " + sheriff.getName() + " shot " + shot.name + ": " + (guilty ? "hit" : "a crewmate, so the Sheriff dies"));
+        }
+        // A crewmate was never going to die of this shot, so a protection on one is left alone.
+        if (guilty && blocked(sheriff, shot)) {
+            plugin.kills().answered(sheriff);
+            sheriff.sendActionBar(Text.mm("<red><name> is protected. <gray>Your shot did nothing. Next in <time>.", "name", shot.name,
+                    "time", Text.time(settings().sheriffCooldown)));
+            sheriff.sendMessage(Text.prefixed("<red>Your shot at <name> was stopped by a Protector.", "name", shot.name));
+            return;
         }
         if (guilty) {
             Location where = target.getLocation();
@@ -441,6 +540,7 @@ public final class RoleManager implements Listener {
         Player player = pd.player();
         traitorUsed = true;
         clearTrack(pd.id, player);
+        shields.remove(pd.id);
         pd.role = Role.IMPOSTOR;
         pd.special = SpecialRole.TRAITOR;
         pd.killReadyAt = game.elapsed() + settings().traitorGrace;
@@ -690,6 +790,13 @@ public final class RoleManager implements Listener {
                 || target.isDead() || target.getGameMode() == GameMode.SPECTATOR) {
             return;
         }
+        if (blocked(sniper, victim)) {
+            bolt.remove();
+            plugin.kills().answered(sniper);
+            sniper.sendActionBar(Text.mm("<red><name> is protected. <gray>Your bolt did nothing.", "name", victim.name));
+            sniper.sendMessage(Text.prefixed("<red>Your bolt at <name> was stopped by a Protector.", "name", victim.name));
+            return;
+        }
         int kills = boltKills.merge(bolt.getUniqueId(), 1, Integer::sum);
         plugin.kills().strike(sniper, pd, target, "sniped");
         if (kills >= (settings().sniperPierce ? 2 : 1)) {
@@ -770,39 +877,23 @@ public final class RoleManager implements Listener {
             player.sendMessage(Text.prefixed("<red>Only the Tracker can do that."));
             return;
         }
+        Track current = tracks.get(pd.id);
+        if (current != null && current.target != null && game.elapsed() < current.switchReadyAt) {
+            String wait = Text.time(current.switchReadyAt - game.elapsed());
+            refuse(player, "<red>You can pick someone else in <time>.", "time", wait);
+            player.sendMessage(Text.prefixed("<red>You can pick someone else in <time>.", "time", wait));
+            return;
+        }
         if (args.length == 0) {
-            Component line = Text.prefixed("<gray>Track: ");
-            for (PlayerData other : game.participants()) {
-                // Someone whose death nobody knows of yet is still on the list.
-                if (other == pd || (!other.alive && other.deathPublic)) {
-                    continue;
-                }
-                line = line.append(Component.text("[" + other.name + "] ", NamedTextColor.AQUA)
-                        .clickEvent(ClickEvent.runCommand("/track " + other.name))
-                        .hoverEvent(HoverEvent.showText(Component.text("Track " + other.name, NamedTextColor.GRAY))));
-            }
-            player.sendMessage(line);
+            pick(player, pd, "<dark_aqua>Track...", List.of("<gray>An arrow at the top of your screen", "<gray>points to this player."),
+                    target -> track(player, new String[]{target.name}));
             return;
         }
-        PlayerData target = null;
-        for (PlayerData other : game.participants()) {
-            if (other.name.equalsIgnoreCase(args[0])) {
-                target = other;
-            }
-        }
-        if (target == null || target == pd) {
-            player.sendMessage(Text.prefixed("<red>No other player named '<name>' is in this match.", "name", args[0]));
-            return;
-        }
-        if (!target.alive && target.deathPublic) {
-            player.sendMessage(Text.prefixed("<red><name> is out of the match.", "name", target.name));
+        PlayerData target = named(player, pd, args[0]);
+        if (target == null) {
             return;
         }
         Track track = tracks.computeIfAbsent(pd.id, id -> new Track());
-        if (track.target != null && game.elapsed() < track.switchReadyAt) {
-            player.sendMessage(Text.prefixed("<red>You can pick someone else in <time>.", "time", Text.time(track.switchReadyAt - game.elapsed())));
-            return;
-        }
         track.target = target.id;
         track.name = target.name;
         track.seen = null;
@@ -859,6 +950,299 @@ public final class RoleManager implements Listener {
         }
     }
 
+    // ------------------------------------------------------------------ Protector
+
+    /**
+     * /ability for the Protector, alive or eliminated. With a name, that player is protected.
+     * Without one, a living Protector gets the screen of heads; an eliminated one protects the
+     * player they are watching, or gets the names in chat, because a ghost cannot click in a menu.
+     */
+    public void protect(Player player, String[] args) {
+        GameManager game = plugin.game();
+        Settings settings = settings();
+        PlayerData pd = game.get(player);
+        if (pd == null || pd.isImpostor() || pd.special != SpecialRole.PROTECTOR || !game.isActive()) {
+            player.sendMessage(Text.prefixed("<red>Only the Protector can do that."));
+            return;
+        }
+        boolean ghost = !pd.alive;
+        String refusal = protectRefusal(pd);
+        if (refusal != null) {
+            refuse(player, refusal);
+            if (ghost) {
+                player.sendMessage(Text.prefixed(refusal));
+            }
+            return;
+        }
+        PlayerData target;
+        if (args.length > 0) {
+            target = named(player, pd, args[0]);
+            if (target == null) {
+                return;
+            }
+            // A ghost knows who is dead, so for them a name has to be a living player's.
+            if (ghost && !target.alive) {
+                player.sendMessage(Text.prefixed("<red><name> is out of the match.", "name", target.name));
+                return;
+            }
+        } else if (!ghost) {
+            pick(player, pd, "<dark_aqua>Protect...", List.of("<gray>The next kill aimed at this player fails,", "<gray>for " + Text.time(settings.protectorSeconds) + "."),
+                    chosen -> protect(player, new String[]{chosen.name}));
+            return;
+        } else {
+            PlayerData watched = player.getSpectatorTarget() instanceof Player other ? game.get(other) : null;
+            if (watched == null || !watched.alive || watched == pd) {
+                ghostList(player, pd);
+                return;
+            }
+            target = watched;
+        }
+        Shield shield = new Shield();
+        shield.target = target.id;
+        shield.name = target.name;
+        shield.endsAt = game.elapsed() + settings.protectorSeconds;
+        shields.put(pd.id, shield);
+        pd.abilityReadyAt = game.elapsed() + settings.protectorCooldown;
+        plugin.kills().answered(player);
+        player.sendActionBar(Text.mm("<aqua>You are protecting <white><name></white> for <white><time></white>.", "name", target.name,
+                "time", Text.time(settings.protectorSeconds)));
+        player.sendMessage(Text.prefixed("<aqua>You are protecting <white><name></white> for <white><time></white>. <gray>You can protect again in <wait>.",
+                "name", target.name, "time", Text.time(settings.protectorSeconds), "wait", Text.time(settings.protectorCooldown)));
+        if (settings.killLogAttempts) {
+            plugin.getLogger().info("Protector " + pd.name + (ghost ? " (eliminated)" : "") + " protects " + target.name);
+        }
+        if (settings.protectorAnnounce) {
+            // Everyone hears that it happened. Not who cast it, and not on whom.
+            String line = "<aqua>A guardian angel has cast a protection on someone.";
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (!settings.notices.equals("chat")) {
+                    plugin.hud().notice(online, Text.mm(line), 6);
+                }
+                if (!settings.notices.equals("screen")) {
+                    online.sendMessage(Text.prefixed(line));
+                }
+                online.playSound(online.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.4f, 1.6f);
+            }
+        } else {
+            player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.4f, 1.6f);
+        }
+    }
+
+    /** Why this Protector cannot cast right now (MiniMessage), or null when they can. */
+    private String protectRefusal(PlayerData pd) {
+        GameManager game = plugin.game();
+        if (pd.alive && !settings().protectorAlive) {
+            return "<yellow>Your protection works once you are out of the match.";
+        }
+        if (!game.isRunning()) {
+            return "<yellow>Not during a meeting.";
+        }
+        if (game.elapsed() < pd.abilityReadyAt) {
+            return "<yellow>You can protect again in " + Text.time(pd.abilityReadyAt - game.elapsed()) + ".";
+        }
+        return null;
+    }
+
+    /** The living players as buttons in chat, for a Protector who has been eliminated. */
+    private void ghostList(Player player, PlayerData pd) {
+        Component line = Text.prefixed("<gray>Protect: ");
+        boolean any = false;
+        for (PlayerData other : pickable(pd)) {
+            if (!other.alive) {
+                continue;
+            }
+            any = true;
+            line = line.append(Component.text("[" + other.name + "]", NamedTextColor.AQUA)
+                    .clickEvent(ClickEvent.runCommand("/ability " + other.name))
+                    .hoverEvent(HoverEvent.showText(Component.text("Protect " + other.name, NamedTextColor.GRAY))))
+                    .append(Component.space());
+        }
+        player.sendMessage(any ? line : Text.prefixed("<gray>There is nobody left to protect."));
+    }
+
+
+    /**
+     * A kill is about to land on this player. True when a Protector's protection stops it; the
+     * protection is used up, and the Protector and the player it saved are told.
+     */
+    boolean blocked(Player killer, PlayerData victim) {
+        GameManager game = plugin.game();
+        for (Iterator<Map.Entry<UUID, Shield>> it = shields.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Shield> entry = it.next();
+            if (!entry.getValue().target.equals(victim.id)) {
+                continue;
+            }
+            it.remove();
+            PlayerData protector = game.get(entry.getKey());
+            Player guard = protector == null ? null : protector.player();
+            if (guard != null) {
+                guard.sendMessage(Text.prefixed("<aqua>Your protection saved <white><name></white> from a kill.", "name", victim.name));
+                guard.playSound(guard.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1f);
+            }
+            Player saved = victim.player();
+            if (saved != null) {
+                saved.sendMessage(Text.prefixed("<aqua>Someone just tried to kill you. <gray>A guardian angel's protection stopped it, and is gone now."));
+                saved.playSound(saved.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1f);
+            }
+            killer.playSound(killer.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 0.8f);
+            if (settings().killLogAttempts) {
+                plugin.getLogger().info("Kill by " + killer.getName() + " failed: " + victim.name + " was protected"
+                        + (protector != null ? " by " + protector.name : ""));
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ picking a player
+
+    /** Everyone this player may point an ability at. Someone whose death nobody knows of yet is still among them. */
+    private List<PlayerData> pickable(PlayerData pd) {
+        List<PlayerData> out = new ArrayList<>();
+        for (PlayerData other : plugin.game().participants()) {
+            if (other != pd && (other.alive || !other.deathPublic)) {
+                out.add(other);
+            }
+        }
+        out.sort(Comparator.comparing(other -> other.name.toLowerCase(Locale.ROOT)));
+        return out;
+    }
+
+    /** The player of that name an ability may be pointed at, or null after telling why not. */
+    private PlayerData named(Player player, PlayerData pd, String name) {
+        for (PlayerData other : plugin.game().participants()) {
+            if (other != pd && other.name.equalsIgnoreCase(name)) {
+                if (!other.alive && other.deathPublic) {
+                    player.sendMessage(Text.prefixed("<red><name> is out of the match.", "name", other.name));
+                    return null;
+                }
+                return other;
+            }
+        }
+        player.sendMessage(Text.prefixed("<red>No other player named '<name>' is in this match.", "name", name));
+        return null;
+    }
+
+    /** Opens a screen with the head of everyone the ability may be pointed at; a click hands that player on. */
+    private void pick(Player player, PlayerData pd, String title, List<String> lore, Consumer<PlayerData> chosen) {
+        List<PlayerData> others = pickable(pd);
+        if (others.isEmpty()) {
+            refuse(player, "<red>There is nobody to pick.");
+            return;
+        }
+        PickMenu menu = new PickMenu();
+        int size = Math.min(54, (others.size() + 8) / 9 * 9);
+        menu.inventory = Bukkit.createInventory(menu, size, Text.mm(title));
+        for (int slot = 0; slot < others.size() && slot < size; slot++) {
+            PlayerData target = others.get(slot);
+            ItemStack head = Icons.item(Material.PLAYER_HEAD, Icons.line("<aqua><name>", "name", target.name),
+                    Icons.lines(lore.toArray(new String[0])));
+            Player online = target.player();
+            if (online != null && head.getItemMeta() instanceof SkullMeta skull) {
+                // Their own face, whatever an impostor is wearing right now.
+                skull.setPlayerProfile(plugin.disguises().realProfile(online));
+                head.setItemMeta(skull);
+            }
+            menu.inventory.setItem(slot, head);
+            menu.actions.put(slot, () -> {
+                player.closeInventory();
+                chosen.accept(target);
+            });
+        }
+        player.openInventory(menu.inventory);
+    }
+
+    // ------------------------------------------------------------------ the tablet's button
+
+    /** The button the tablet shows this player for their role, or null when the role has nothing to press. */
+    public AbilityButton button(Player player) {
+        GameManager game = plugin.game();
+        PlayerData pd = game.get(player);
+        if (pd == null || !pd.alive || !game.isActive() || pd.special == null || !hasButton(pd)) {
+            return null;
+        }
+        Settings settings = settings();
+        List<String> lore = new ArrayList<>();
+        String name;
+        Material icon;
+        // What stands in the way of a click, or null.
+        String wait = game.isRunning() ? null : "<yellow>Not during a meeting.";
+        String ready;
+        switch (pd.special) {
+            case JANITOR -> {
+                icon = Material.BRUSH;
+                name = "Clean up a body";
+                lore.add("<gray>Makes the nearest body disappear, so");
+                lore.add("<gray>nobody can find or report it.");
+                if (wait == null && game.elapsed() < pd.abilityReadyAt) {
+                    wait = "<yellow>Ready again in " + Text.time(pd.abilityReadyAt - game.elapsed()) + ".";
+                } else if (wait == null && plugin.bodies().nearest(player.getLocation(), settings.reportRange) == null) {
+                    wait = "<yellow>No body within reach.";
+                }
+                ready = "<green>Ready. Click to clean it up.";
+            }
+            case WRAITH -> {
+                icon = Material.PHANTOM_MEMBRANE;
+                boolean out = walks.containsKey(pd.id);
+                name = out ? "Return to your body" : "Leave your body";
+                if (!out) {
+                    lore.add("<gray>Your body stays standing here while you");
+                    lore.add("<gray>walk unseen for " + Text.time(settings.wraithSeconds) + ", within " + (int) settings.wraithRange + " blocks.");
+                    if (wait == null && game.elapsed() < pd.abilityReadyAt) {
+                        wait = "<yellow>Ready again in " + Text.time(pd.abilityReadyAt - game.elapsed()) + ".";
+                    }
+                }
+                ready = out ? "<green>Click to go back now." : "<green>Ready. Click to leave.";
+            }
+            case TRACKER -> {
+                icon = Material.COMPASS;
+                name = "Track a player";
+                lore.add("<gray>An arrow at the top of your screen");
+                lore.add("<gray>points to the player you pick.");
+                Track track = tracks.get(pd.id);
+                boolean tracking = track != null && track.target != null;
+                if (tracking) {
+                    lore.add("<gray>Tracking: <white>" + track.name);
+                    if (wait == null && game.elapsed() < track.switchReadyAt) {
+                        wait = "<yellow>You can pick someone else in " + Text.time(track.switchReadyAt - game.elapsed()) + ".";
+                    }
+                }
+                ready = tracking ? "<green>Click to pick someone else." : "<green>Ready. Click to pick a player.";
+            }
+            default -> {
+                icon = Material.SHIELD;
+                name = "Protect a player";
+                lore.add("<gray>The next kill aimed at the player you");
+                lore.add("<gray>pick fails, for " + Text.time(settings.protectorSeconds) + ". Everyone is told a");
+                lore.add("<gray>guardian angel has acted, not who or on whom.");
+                Shield shield = shields.get(pd.id);
+                if (shield != null) {
+                    lore.add("<gray>Protecting: <white>" + shield.name + "<gray>, " + Text.time(Math.max(0, shield.endsAt - game.elapsed())) + " left");
+                }
+                // Not during a meeting, not on cooldown, and on some servers not while alive.
+                wait = protectRefusal(pd);
+                ready = "<green>Ready. Click to pick a player.";
+            }
+        }
+        lore.add(wait != null ? wait : ready);
+        return new AbilityButton(icon, name, lore, wait == null);
+    }
+
+    /**
+     * Sneak + right-click with the tablet: the button without the tablet being opened. False
+     * when this player has no button, and the tablet opens as it does for everyone else.
+     */
+    public boolean quickUse(Player player) {
+        GameManager game = plugin.game();
+        PlayerData pd = game.get(player);
+        if (pd == null || !pd.alive || !game.isRunning() || pd.special == null
+                || !(hasButton(pd) || pd.special == SpecialRole.MORPHLING)) {
+            return false;
+        }
+        ability(player, new String[0]);
+        return true;
+    }
+
     // ------------------------------------------------------------------ sizes
 
     /**
@@ -882,6 +1266,11 @@ public final class RoleManager implements Listener {
     public void ability(Player player, String[] args) {
         GameManager game = plugin.game();
         PlayerData pd = game.get(player);
+        // The Protector's is the one ability that goes on after its owner is eliminated.
+        if (pd != null && !pd.alive && game.isActive() && pd.special == SpecialRole.PROTECTOR && !pd.isImpostor()) {
+            protect(player, args);
+            return;
+        }
         if (pd == null || !pd.alive || !game.isActive() || pd.special == null) {
             player.sendMessage(Text.prefixed("<gray>You have no ability to use."));
             return;
@@ -896,6 +1285,14 @@ public final class RoleManager implements Listener {
                 }
             }
             case TRACKER -> track(player, args);
+            case PROTECTOR -> protect(player, args);
+            case MORPHLING -> {
+                if (args.length == 0) {
+                    plugin.disguises().openMenu(player);
+                } else {
+                    plugin.disguises().morph(player, args[0]);
+                }
+            }
             case SHERIFF -> plugin.kills().attempt(player);
             case SNIPER -> player.sendMessage(Text.prefixed("<gray>Your crossbow is your ability: it loads itself when your kill is ready."));
             default -> player.sendMessage(Text.prefixed("<gray>Your role has nothing to switch on."));
@@ -935,6 +1332,11 @@ public final class RoleManager implements Listener {
         }
         endWalk(target, null);
         clearTrack(pd.id, target);
+        shields.remove(pd.id);
+        // A Morphling who stops being one looks like themselves again.
+        if (plugin.disguises().morphed(target)) {
+            plugin.disguises().restore(target);
+        }
         if (none) {
             pd.special = null;
             strip(target);
@@ -955,6 +1357,9 @@ public final class RoleManager implements Listener {
             // Ready at once: this is for trying the role out.
             pd.killReadyAt = game.elapsed();
             pd.abilityReadyAt = game.elapsed();
+            if (role == SpecialRole.MORPHLING) {
+                plugin.disguises().readyNow(target);
+            }
             strip(target);
             target.sendMessage(Text.prefixed("<yellow>An admin has changed your role."));
             game.showRole(target, pd, true);

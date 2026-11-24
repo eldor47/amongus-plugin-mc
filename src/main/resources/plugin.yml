@@ -50,7 +50,7 @@ commands:
     usage: /hud
     permission: speedrunimpostor.play
   morph:
-    description: Impostor only - look like another player for a short time
+    description: Morphling only - look like another player for a short time
     usage: /morph [player]
     permission: speedrunimpostor.play
   spectate:

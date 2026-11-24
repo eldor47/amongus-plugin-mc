@@ -189,15 +189,18 @@ sabotage:
 # Each one can be switched off here, or with /impostor roles <name> <on|off>.
 # /impostor role <player> <name> gives a role to try it: for the next match, or at once in a
 # running one. /role tells a player theirs again.
+# A role with something to press has a button on the tablet, on the row of the objectives.
+# Sneak + right-click with the tablet in the hand presses it without opening the tablet, and
+# /ability does the same.
 roles:
   enabled: true                   # false = no special roles at all
   # At the start everyone is told which roles are in this match, never who has them.
   announce: true
   impostor-role-chance: 100       # percent: how likely an impostor is to be dealt one of the impostor roles
-  crew-roles-per-match: 2         # how many crewmates get a crew role (Sheriff, Tracker). The Jester is extra
+  crew-roles-per-match: 2         # how many crewmates get a crew role: the Protector, then Sheriff or Tracker. The Jester is extra
 
   # --- impostors
-  # Janitor: makes a body disappear (sneak + right-click it, or /ability beside it). The victim
+  # Janitor: makes a body disappear (sneak + right-click it, or the button beside it). The victim
   # is only missed at the next meeting.
   janitor:
     enabled: true
@@ -208,7 +211,7 @@ roles:
     enabled: true
     cooldown-seconds: 60          # after a shot, hit or miss; the ordinary kill shares it
     two-with-one-bolt: true       # the bolt flies on through its first victim and can kill a second
-  # Wraith: /ability leaves their body standing where they are, and they walk unseen until they
+  # Wraith: the button leaves their body standing where they are, and they walk unseen until they
   # kill, the time is up, or they stray too far. Then they are back in their body.
   wraith:
     enabled: true
@@ -220,6 +223,10 @@ roles:
   underdog:
     enabled: true
     cooldown-seconds: 20
+  # Morphling: wears another player's skin and name for a while. Its times are under "morph"
+  # further down.
+  morphling:
+    enabled: true
   # Traitor: not dealt at the start. When no impostor is left before until-minute and at least
   # min-crew crewmates are alive, one of them becomes an impostor, once per match. Without it
   # the match is over there (match.crew-wins-when-impostors-gone) or goes on with no impostor.
@@ -236,11 +243,21 @@ roles:
   sheriff:
     enabled: true
     cooldown-seconds: 45
-  # Tracker: /track <player> puts an arrow to that player at the top of their screen.
+  # Tracker: picks a player, and an arrow to that player is at the top of their screen.
   tracker:
     enabled: true
     update-seconds: 5             # how often the arrow learns where the player is
     switch-cooldown-seconds: 60   # before another player can be picked
+  # Protector: picks a player, and for a while the next kill aimed at that player fails: an
+  # impostor's, a Sniper's bolt or a Sheriff's shot. Every match has one while this is enabled,
+  # and it is one of the crew-roles-per-match. An eliminated Protector goes on protecting, with
+  # /ability, because a ghost has no tablet.
+  protector:
+    enabled: true
+    seconds: 15                   # how long a protection lasts
+    cooldown-seconds: 60          # from one cast to the next
+    while-alive: true             # false = only once the Protector has been eliminated
+    announce: true                # everyone is told "A guardian angel has cast a protection", not who or on whom
 
   # --- on nobody's side
   # Jester: plays as a crewmate, and wins alone, ending the match, if voted out.
@@ -248,15 +265,15 @@ roles:
     enabled: true
     min-players: 7                # not dealt in a smaller match
 
-# Morph: the impostor picks a living player (the head on the tablet, or /morph <player>) and
-# everyone sees the impostor with that player's skin and name for a while. It is not announced.
-# A meeting ends it. It works by swapping the player's profile, like the scramble sabotage, so
-# it is off until you have tried it on your server.
+# Morph, the Morphling's ability: they pick a living player (the head on the tablet, or
+# /morph <player>) and everyone sees them with that player's skin and name for a while. It is
+# not announced. A meeting ends it. It works by swapping the player's profile, like the scramble
+# sabotage. Whether anyone is the Morphling is roles.morphling.enabled above; an impostor with
+# another role, or with none, cannot morph.
 morph:
-  enabled: false
   unlock-seconds: 300             # not available before this point in the match
   duration-seconds: 30
-  cooldown-seconds: 180           # counted from the end of a morph, for each impostor
+  cooldown-seconds: 180           # counted from the end of a morph
   ends-on-kill: false             # true = making a kill ends the disguise at once
 
 tasks:

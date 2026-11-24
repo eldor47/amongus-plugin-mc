@@ -22,14 +22,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 
 /**
  * Lets a player look like someone else: the other player's skin and name, on the name tag,
- * in chat and in the player list. Two things use it: the impostor's Morph ability and the
+ * in chat and in the player list. Two things use it: the Morphling's Morph ability and the
  * Identity Scramble sabotage.
  *
  * <p>A disguise swaps the player's profile on the server and has every client draw them
@@ -62,6 +64,8 @@ public final class DisguiseManager implements Listener {
     private final Map<UUID, Integer> morphUntil = new HashMap<>();
     /** Match second from which each impostor may morph again. */
     private final Map<UUID, Integer> morphReadyAt = new HashMap<>();
+    /** Morphlings an admin made in a running match, who do not wait for the unlock time. */
+    private final Set<UUID> unlockedEarly = new HashSet<>();
     private boolean scrambled;
 
     public DisguiseManager(SpeedrunImpostorPlugin plugin) {
@@ -72,6 +76,7 @@ public final class DisguiseManager implements Listener {
     public void reset() {
         restoreAll();
         morphReadyAt.clear();
+        unlockedEarly.clear();
     }
 
     // ------------------------------------------------------------------ real identities
@@ -180,10 +185,16 @@ public final class DisguiseManager implements Listener {
 
     // ------------------------------------------------------------------ Morph
 
-    /** True when this player has the Morph ability in this match. */
+    /** True when this player has the Morph ability in this match: a living Morphling. */
     public boolean canMorph(Player player) {
         PlayerData pd = plugin.game().get(player);
-        return plugin.settings().morphEnabled && pd != null && pd.alive && pd.isImpostor();
+        return pd != null && pd.alive && pd.isImpostor() && pd.special == SpecialRole.MORPHLING;
+    }
+
+    /** An admin has just made this player the Morphling to try it: no unlock time, no cooldown. */
+    void readyNow(Player player) {
+        morphReadyAt.remove(player.getUniqueId());
+        unlockedEarly.add(player.getUniqueId());
     }
 
     public boolean morphed(Player player) {
@@ -197,7 +208,7 @@ public final class DisguiseManager implements Listener {
         if (!game.isRunning()) {
             return "<yellow>Not during a meeting.";
         }
-        if (game.elapsed() < settings.morphUnlock) {
+        if (game.elapsed() < settings.morphUnlock && !unlockedEarly.contains(player.getUniqueId())) {
             return "<yellow>Unlocks in " + Text.time(settings.morphUnlock - game.elapsed()) + ".";
         }
         if (scrambled) {
@@ -214,8 +225,7 @@ public final class DisguiseManager implements Listener {
     /** The tablet button and /morph with no name: change back when morphed, otherwise pick someone. */
     public void openMenu(Player player) {
         if (!canMorph(player)) {
-            player.sendMessage(Text.prefixed(plugin.settings().morphEnabled
-                    ? "<red>Only the impostor can do that." : "<red>Morph is switched off on this server."));
+            player.sendMessage(Text.prefixed("<red>Only the Morphling can do that."));
             return;
         }
         if (morphed(player)) {
@@ -278,8 +288,7 @@ public final class DisguiseManager implements Listener {
     /** Turns the impostor into the named living player for the configured time. */
     public void morph(Player player, String name) {
         if (!canMorph(player)) {
-            player.sendMessage(Text.prefixed(plugin.settings().morphEnabled
-                    ? "<red>Only the impostor can do that." : "<red>Morph is switched off on this server."));
+            player.sendMessage(Text.prefixed("<red>Only the Morphling can do that."));
             return;
         }
         String refusal = morphRefusal(player);

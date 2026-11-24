@@ -38,8 +38,9 @@ import java.util.UUID;
 
 /**
  * The tablet: an item every living player carries during a match. Right-clicking it opens
- * the tasks menu, or the ballot while voting is open. It cannot be dropped, stored, crafted
- * with or lost on death, and it is taken away when the match ends.
+ * the tasks menu, or the ballot while voting is open. Sneaking while right-clicking presses
+ * the button of the player's role instead, for a role that has one. It cannot be dropped,
+ * stored, crafted with or lost on death, and it is taken away when the match ends.
  */
 public final class Tablet implements Listener {
 
@@ -153,6 +154,10 @@ public final class Tablet implements Listener {
         int now = Bukkit.getCurrentTick();
         Integer last = lastOpened.put(player.getUniqueId(), now);
         if (last == null || now - last > 3) {
+            // Sneaking, a player whose role has a button presses it without the tablet opening.
+            if (player.isSneaking() && plugin.roles().quickUse(player)) {
+                return;
+            }
             open(player);
         }
     }

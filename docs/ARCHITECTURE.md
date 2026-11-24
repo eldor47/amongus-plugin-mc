@@ -61,14 +61,14 @@ each other directly; there is no event bus between them.
 | `ImpostorPicker` | Chooses the impostors and remembers who has had the role, so it goes round. Plain Java, no Bukkit |
 | `PlayerData`, `Role`, `GameState` | One participant's state; the two roles; the four match states |
 | `KillManager` | The impostor's kill and the Sheriff's shot: target choice, range, line of sight, cooldown |
-| `RoleManager` | The special roles (`SpecialRole`): who is dealt which, what an admin asked for, the Janitor's clean, the Sniper's crossbow, the Wraith's walk, the Tracker's arrow, the Traitor's turn |
+| `RoleManager` | The special roles (`SpecialRole`): who is dealt which, what an admin asked for, the Janitor's clean, the Sniper's crossbow, the Wraith's walk, the Tracker's arrow, the Protector's protection (`blocked`, asked before every kill), the Traitor's turn, and the tablet's ability button (`button`, `quickUse`) |
 | `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
 | `TaskManager` | Personal tasks (dealing, rotation, swapping, rewards), shared crew objectives, the crew meter with its clues and items |
 | `GhostTasks` | What an eliminated crewmate can still do: tasks done by being somewhere (WATCH, TOUCH, FIND_STRUCTURE), each worth part of a task on the crew meter. Owned by `TaskManager` |
 | `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
-| `DisguiseManager` | Making a player look like another: the impostor's Morph and the Identity Scramble sabotage |
+| `DisguiseManager` | Making a player look like another: the Morphling's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |
 | `BarterManager` | Replaces piglin trades with the table from `config.yml` |
 

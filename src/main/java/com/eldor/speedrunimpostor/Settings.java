@@ -47,8 +47,7 @@ public final class Settings {
     public boolean resetAdvancements;
     /** The crew wins the moment no impostor is left in the match, without having to kill the dragon. */
     public boolean crewWinsWhenImpostorsGone;
-    /** Morph: the impostor can borrow another player's skin and name. */
-    public boolean morphEnabled;
+    /** Morph: the Morphling borrows another player's skin and name. */
     public int morphUnlock;
     public int morphDuration;
     public int morphCooldown;
@@ -189,6 +188,13 @@ public final class Settings {
     public int sheriffCooldown;
     public int trackerUpdate;
     public int trackerSwitch;
+    /** How long a protection lasts, and how long the Protector waits after casting one, in seconds. */
+    public int protectorSeconds;
+    public int protectorCooldown;
+    /** False = the Protector can only cast once they have been eliminated. */
+    public boolean protectorAlive;
+    /** Everyone is told when a protection is cast: not by whom, and not on whom. */
+    public boolean protectorAnnounce;
     /** Match second after which the impostors being gone no longer makes a Traitor. */
     public int traitorUntil;
     public int traitorMinCrew;
@@ -228,7 +234,6 @@ public final class Settings {
         hideNametags = c.getBoolean("match.hide-nametags", false);
         resetAdvancements = c.getBoolean("match.reset-advancements", true);
         crewWinsWhenImpostorsGone = c.getBoolean("match.crew-wins-when-impostors-gone", false);
-        morphEnabled = c.getBoolean("morph.enabled", false);
         morphUnlock = Math.max(0, c.getInt("morph.unlock-seconds", 300));
         morphDuration = Math.max(1, c.getInt("morph.duration-seconds", 30));
         morphCooldown = Math.max(0, c.getInt("morph.cooldown-seconds", 180));
@@ -350,6 +355,10 @@ public final class Settings {
         sheriffCooldown = Math.max(0, c.getInt("roles.sheriff.cooldown-seconds", 45));
         trackerUpdate = Math.max(1, c.getInt("roles.tracker.update-seconds", 5));
         trackerSwitch = Math.max(0, c.getInt("roles.tracker.switch-cooldown-seconds", 60));
+        protectorSeconds = Math.max(1, c.getInt("roles.protector.seconds", 15));
+        protectorCooldown = Math.max(0, c.getInt("roles.protector.cooldown-seconds", 60));
+        protectorAlive = c.getBoolean("roles.protector.while-alive", true);
+        protectorAnnounce = c.getBoolean("roles.protector.announce", true);
         traitorUntil = Math.max(0, c.getInt("roles.traitor.until-minute", 25)) * 60;
         traitorMinCrew = Math.max(2, c.getInt("roles.traitor.min-crew", 4));
         traitorGrace = Math.max(0, c.getInt("roles.traitor.grace-seconds", 30));

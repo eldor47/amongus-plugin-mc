@@ -17,6 +17,7 @@ eliminates crewmates at close range, triggers sabotages and lies through the mee
 | Look up a command or a setting | [Commands](#commands), [Settings worth knowing](#settings-worth-knowing), and the comments in [`config.yml`](src/main/resources/config.yml) |
 | Change the code | [How the code is organised](docs/ARCHITECTURE.md) |
 | See what changed and when | [Changelog](CHANGELOG.md) |
+| Change the website | [Website](#website) |
 
 Contents of this page:
 [Build and install](#build-and-install) ·
@@ -34,7 +35,8 @@ Contents of this page:
 [Meeting room and emergency button](#meeting-room-and-emergency-button) ·
 [Piglin trades](#piglin-trades) ·
 [Settings worth knowing](#settings-worth-knowing) ·
-[Things the plugin cannot enforce](#things-the-plugin-cannot-enforce)
+[Things the plugin cannot enforce](#things-the-plugin-cannot-enforce) ·
+[Website](#website)
 
 ## Build and install
 
@@ -235,7 +237,7 @@ The server runs in online mode, so each tester needs their own Minecraft account
 | Goal | Kill the Ender Dragon before time runs out | Run out the clock, or reduce the crew to one |
 | Kill | - | Sneak + swap-hands key (F), or `/eliminate`, within 3 blocks with line of sight |
 | Sabotage | - | `/sabotage` menu, eight abilities: see [Sabotages](#sabotages) |
-| Morph | - | Look like another player for a while (off by default): see [Morph](#morph) |
+| Morph | - | The Morphling only: look like another player for a while. See [Morph](#morph) |
 | Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
 | Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |
 | Skip the discussion | The `[Skip to voting]` button in chat, the tablet, or `/ready` | Same |
@@ -342,17 +344,20 @@ sabotage:
 
 ## Morph
 
-The impostor's disguise. From the head button on the tablet (left of the checkpoint compass)
-or `/morph <player>`, the impostor picks a living player and for 30 seconds everyone sees the
-impostor with that player's skin and name tag. Nothing is announced. Clicking the button
-again changes back early.
+The disguise of the **Morphling**, one of the impostor [roles](#roles). An impostor with
+another role, or with none, cannot morph. From the head button on the tablet (left of the
+checkpoint compass) or `/morph <player>`, the Morphling picks a living player and for 30
+seconds everyone sees them with that player's skin and name tag. Nothing is announced.
+Clicking the button again changes back early.
+
+`roles.morphling.enabled` says whether the role is dealt (`/impostor roles morphling off`).
+The old switch, `morph.enabled`, is no longer read. The times stay under `morph`:
 
 ```yaml
 morph:
-  enabled: true            # off by default
   unlock-seconds: 300      # not before 5:00
   duration-seconds: 30
-  cooldown-seconds: 180    # per impostor
+  cooldown-seconds: 180    # counted from the end of a morph
   ends-on-kill: false      # true = a kill ends the disguise
 ```
 
@@ -383,19 +388,30 @@ A role is something a player is on top of being a crewmate or an impostor. At th
 match everyone is told which roles are in it, never who has them (`roles.announce`), and each
 player is told their own; `/role` repeats it.
 
+**Using a role.** A role that has something to press has a button on the
+[tablet](#tablet-and-menus), on the row of the objectives: the Janitor's clean, the Wraith's
+walk, and the Tracker's and the Protector's pick, which opens a screen with the other players'
+heads to click. The button says whether it is ready, and why not when it is not. Sneak +
+right-click with the tablet in the hand presses the button without opening the tablet. Everyone
+carries a tablet, so nobody can tell from it who has a role. `/ability` does the same from
+chat. The Morphling's button is the head beside it. The Sheriff uses the kill key and the
+Sniper the crossbow, so they have no button.
+
 | Role | Side | What it does |
 |---|---|---|
-| Janitor | impostor | Makes a body disappear: sneak and right-click it, or `/ability` beside it. Nobody can find or report it; the victim is missed at the next meeting. Own cooldown, 60 seconds |
+| Janitor | impostor | Makes a body disappear: sneak and right-click it, or the button beside it. Nobody can find or report it; the victim is missed at the next meeting. Own cooldown, 60 seconds |
 | Sniper | impostor | Carries a crossbow that loads itself whenever their kill is ready. Its bolt kills a crewmate at any distance and flies on, so it can kill a second one standing behind. A bolt that misses stays stuck where it landed. A shot, hit or miss, costs 60 seconds; the ordinary kill shares that cooldown |
-| Wraith | impostor | `/ability` leaves their body standing where they are, and for 20 seconds they walk unseen, up to 40 blocks from it. A kill, the end of the time, straying too far or `/ability` again puts them back in the body. The body cannot be hurt, but it stands there for anyone to notice |
+| Wraith | impostor | The button leaves their body standing where they are, and for 20 seconds they walk unseen, up to 40 blocks from it. A kill, the end of the time, straying too far or the button again puts them back in the body. The body cannot be hurt, but it stands there for anyone to notice |
+| Morphling | impostor | Wears another player's skin and name for 30 seconds, from the head button on the tablet. Not before minute 5; 3 minutes between morphs. See [Morph](#morph) |
 | Underdog | impostor | Once they are the last impostor alive, their kill cooldown is 20 seconds instead of 45. Only dealt when the match has two or more impostors |
 | Traitor | impostor | Not dealt at the start. When no impostor is left before minute 25 and at least 4 crewmates are alive, one crewmate becomes an impostor, once per match. Everyone is told that someone has turned, not who |
 | Sheriff | crew | Has the kill key (sneak + F, or `/eliminate`) and can aim it at anyone. An impostor dies. If the Sheriff shoots a crewmate, the Sheriff dies instead |
-| Tracker | crew | `/track <player>` puts a line at the top of their screen with an arrow to that player and the distance. It knows where the player was a few seconds ago, and keeps showing the last place if they die. Another player can be picked after a minute |
+| Tracker | crew | Picks a player, and a line at the top of their screen has an arrow to that player and the distance. It knows where the player was a few seconds ago, and keeps showing the last place if they die. Another player can be picked after a minute |
+| Protector | crew | Picks a player, and for 15 seconds the next kill aimed at that player fails: an impostor's kill, a Sniper's bolt or a Sheriff's shot. The killer's cooldown is spent all the same, and the killer is told the player was protected. A kill it stops uses the protection up; the Protector and the player it saved are told. One cast a minute. Everyone is told "A guardian angel has cast a protection on someone", never who cast it or on whom. **Eliminated, the Protector keeps going:** `/ability` lists the living players as buttons in chat, and while they are watching a player (left-click them) it protects that one. It does not stop a vote or an ordinary death. The Protector cannot pick themselves, and the player they pick is not told |
 | Jester | alone | Plays as a crewmate and wins alone, ending the match, if the crew votes them out. The impostors can kill them, and a Sheriff who shoots them does not die |
 
 **Who gets one.** Every impostor is dealt one of the impostor roles (`roles.impostor-role-chance`),
-two crewmates get a crew role (`roles.crew-roles-per-match`), and one crewmate is the Jester
+two crewmates get a crew role (`roles.crew-roles-per-match`): the Protector, who is in every match, and the Sheriff or the Tracker. One crewmate is the Jester
 when at least 7 play (`roles.jester.min-players`). No role is dealt twice in a match.
 
 **Switching roles on and off.** Each role has `enabled` under `roles` in `config.yml`, and
@@ -428,14 +444,14 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
 | `/sabotage [name]` | impostor | Open the menu or trigger one directly. An eliminated impostor gets the list in chat |
-| `/morph [player]` | impostor | Look like that living player for a while; with no name, pick from a menu or change back |
+| `/morph [player]` | Morphling | Look like that living player for a while; with no name, pick from a menu or change back |
 | `/report` | players | Report a body within 4 blocks |
 | `/meeting` | players | Call an emergency meeting |
 | `/ready` (`/skipdiscussion`) | players | Say you are ready to vote; enough of them cut the discussion short |
 | `/vote [player\|skip]` | players | Vote, or reopen the menu |
 | `/tasks`, `/role` | players | Open the tasks menu / show your role again |
-| `/ability [player]` | players with a role | Use what the role can do: the Janitor's clean, the Wraith's walk, the Tracker's pick |
-| `/track [player]` | Tracker | Follow that player; with no name, a list to click |
+| `/ability [player]` | players with a role | What the tablet's ability button does: the Janitor's clean, the Wraith's walk, the Tracker's and the Protector's pick (with no name, the screen of heads) |
+| `/track [player]` | Tracker | Follow that player; with no name, the screen of heads |
 | `/intel` | players | Read what the crew has learned so far: clues, cleared players, pointers |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
@@ -587,13 +603,17 @@ Right-clicking it opens:
 
 - **Tasks** (normally): the tasks you hold with their progress (hover for difficulty and reward, click to swap one), the crew meter (click it for the intel log), the shared objectives,
   and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
-  The impostor's version is headed "Fake tasks" and, when Morph is on, has a head button for it. A compass left
-  of the objectives takes you to the [checkpoint](#checkpoints).
+  The impostor's version is headed "Fake tasks"; the Morphling's has a head button for Morph. A compass left
+  of the objectives takes you to the [checkpoint](#checkpoints). A player whose [role](#roles) has
+  something to press has its button on that row too, third slot from the left.
 - **The meeting question** (after clicking the bell): "Call the meeting" or "Cancel".
 - **The ballot** (while voting is open and you have not voted yet): one row per player with
   five or fewer candidates, two columns of name cards up to twelve, three columns of narrower
   cards (the name, without the head) up to fifteen. Click anywhere on a card to vote. With
   more than fifteen candidates the plain grid of heads is used instead.
+
+Sneaking while right-clicking presses the role's button without opening the tablet; for a
+player with no such button the tablet opens as usual.
 
 The tablet cannot be dropped, put in a container, crafted with or lost on death, it is not
 dropped when a player is eliminated, and it is removed when the match ends. Settings are
@@ -850,7 +870,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
 | `match.reset-advancements` | `true` | Every player's advancements are taken back when a match starts, so each run earns and announces them again. |
-| `morph.enabled` | `false` | The impostor's disguise. See [Morph](#morph). |
+| `roles.morphling.enabled` | `true` | Whether an impostor can be dealt the Morphling, who has the disguise. See [Morph](#morph). `morph.enabled` is no longer read. |
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |
 | `sabotage.cooldown-seconds` | `120` | The wait between any two sabotages. |
 | `sabotage.ghost-sabotage` | `true` | An eliminated impostor can go on sabotaging while another impostor is alive. |
@@ -900,3 +920,39 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
   waits with its clock stopped for up to `disconnect.abandon-after-seconds` and carries on
   when the first player is back. If a match is interrupted by a crash or restart it is
   aborted cleanly on the next start (match world deleted, ghosts restored); it is not resumed.
+
+## Website
+
+`website/` is the plugin's wiki: a page for every role, the rules and abilities, the guide for
+server owners and the changelog. It is a [VitePress](https://vitepress.dev) site, deployed by
+Vercel from this repository on every push (`vercel.json` at the top of the repository says how).
+
+Most of it is not written twice. `website/scripts/gen.mjs` runs before every build and makes:
+
+| Pages | From |
+|---|---|
+| Abilities and rules, and most of the pages for server owners | The sections of this README, one page each |
+| Hosting guide | `docs/HOSTING.md` |
+| Changelog | `CHANGELOG.md` |
+| The version and the server requirements shown on the site | `pom.xml` and the top of this README |
+
+So a change to this README or to the changelog is on the site with the next push, and nothing
+has to be remembered. Written by hand, and to be kept up to date with the plugin:
+
+- `website/roles/<role>.md`, one page per role, and `website/.vitepress/theme/roles.js`, the
+  facts in each role's box and card. A new role needs both, and it then shows up in the
+  sidebar, on the roles page and on the home page by itself.
+- `website/index.md` and `website/install.md`.
+
+A section of this README becomes a page only if it is listed in `PAGES` at the top of
+`gen.mjs`; sections about the developer's own machine are left out there.
+
+```
+cd website
+npm install
+npm run dev        the site at http://localhost:5173, rebuilt as you edit
+npm run build      what Vercel runs; fails on a link that leads nowhere
+```
+
+The pixel icons are drawn in `website/.vitepress/theme/icons.js`, one character a pixel. None
+of the site's art is taken from the game.

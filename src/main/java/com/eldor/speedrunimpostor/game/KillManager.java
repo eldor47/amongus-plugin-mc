@@ -93,6 +93,15 @@ public final class KillManager {
             return;
         }
         pd.killReadyAt = game.elapsed() + plugin.roles().killCooldown(pd);
+        PlayerData victim = game.get(target);
+        // A protected player lives, and the kill is spent all the same.
+        if (plugin.roles().blocked(player, victim)) {
+            answered(player);
+            player.sendActionBar(Text.mm("<red><name> is protected. <gray>Your kill did nothing. Next in <time>.", "name", victim.name,
+                    "time", Text.time(Math.max(0, pd.killReadyAt - game.elapsed()))));
+            player.sendMessage(Text.prefixed("<red>Your kill on <name> was stopped by a Protector.", "name", victim.name));
+            return;
+        }
         strike(player, pd, target, "eliminated");
     }
 
