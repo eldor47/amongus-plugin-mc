@@ -237,8 +237,12 @@ body {
   box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #ffffff;
 }
 
-.item-icon {
+/* An item texture is 16 pixels across. It is always shown at a whole multiple of that, with
+   its pixels kept square; the rule for pictures inside an article must not reach it. */
+.item-icon, .vp-doc img.item-icon {
   display: block;
+  border: 0;
+  image-rendering: crisp-edges;
   image-rendering: pixelated;
 }
 
@@ -386,10 +390,14 @@ body {
   color: var(--vp-c-text-2);
 }
 
+/* 64 units wide, shown at four times that so every pixel of it lands on whole pixels. */
 .VPHero .image-src {
+  image-rendering: crisp-edges;
   image-rendering: pixelated;
-  max-width: 260px;
-  max-height: 260px;
+  width: 256px;
+  height: 256px;
+  max-width: 256px;
+  max-height: 256px;
 }
 
 .VPHero .image-bg {
@@ -528,7 +536,7 @@ body {
   border: 2px solid #000000;
 }
 
-.vp-doc img {
+.vp-doc img:not(.item-icon) {
   border: 2px solid #000000;
   image-rendering: auto;
 }

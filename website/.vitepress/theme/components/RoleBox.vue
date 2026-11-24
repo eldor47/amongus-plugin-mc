@@ -11,7 +11,7 @@ const side = computed(() => SIDES[entry.value.side]);
 <template>
   <aside v-if="entry" class="mc-panel role-box">
     <div class="role-box-head">
-      <div class="mc-slot"><ItemIcon :item="entry.item" :size="52" /></div>
+      <div class="mc-slot"><ItemIcon :item="entry.item" :size="48" /></div>
       <div>
         <div class="role-box-name">{{ entry.name }}</div>
         <span class="side-tag" :class="'side-' + side.color">{{ side.label }}</span>
