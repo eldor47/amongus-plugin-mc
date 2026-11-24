@@ -1,0 +1,12 @@
+node_modules/
+.vitepress/dist/
+.vitepress/cache/
+
+# Written by scripts/gen.mjs on every build, from README.md, docs/HOSTING.md and CHANGELOG.md.
+/guide/
+/server/
+/changelog.md
+/public/img/
+/public/favicon.svg
+/public/hero.svg
+/.vitepress/generated.json

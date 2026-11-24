@@ -1,0 +1,14 @@
+{
+  "name": "speedrunimpostor-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "node scripts/gen.mjs",
+    "dev": "node scripts/gen.mjs && vitepress dev",
+    "build": "node scripts/gen.mjs && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

@@ -1,0 +1,545 @@
+/*
+ * The look: a dark cave wall, a strip of grass along the top, and panels drawn like the
+ * game's inventory screens. Everything is square. The colours of the sides (red, aqua, gold,
+ * green) are the ones the plugin itself uses on its tablet menus.
+ */
+
+:root {
+  --mc-red: #ff5c5c;
+  --mc-aqua: #5cd6ff;
+  --mc-gold: #ffd75e;
+  --mc-green: #66e07a;
+  --mc-grass: #66c94a;
+  --mc-grass-dark: #4ea336;
+  --mc-dirt: #8b5e3c;
+  --mc-dirt-dark: #6f4a2e;
+  --mc-stone: #1a1d1a;
+  --mc-stone-deep: #121412;
+  --mc-stone-soft: #232723;
+  --mc-stone-line: #343a33;
+  --mc-panel: #c6c6c6;
+  --mc-panel-light: #ffffff;
+  --mc-panel-dark: #555555;
+  --mc-slot: #8b8b8b;
+  --mc-ink: #262626;
+  --mc-pixel-font: 'Pixelify Sans', 'Segoe UI', system-ui, sans-serif;
+
+  --vp-font-family-base: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* The site is always dark: these are the dark theme's own variables, set once. */
+.dark {
+  --vp-c-bg: var(--mc-stone);
+  --vp-c-bg-alt: var(--mc-stone-deep);
+  --vp-c-bg-elv: var(--mc-stone-soft);
+  --vp-c-bg-soft: var(--mc-stone-soft);
+  --vp-c-divider: var(--mc-stone-line);
+  --vp-c-gutter: var(--mc-stone-deep);
+  --vp-c-border: #4a5248;
+  --vp-c-text-1: #e9ece6;
+  --vp-c-text-2: #b3b9ae;
+  --vp-c-text-3: #7f867a;
+
+  --vp-c-brand-1: var(--mc-green);
+  --vp-c-brand-2: #8bef9a;
+  --vp-c-brand-3: #3fae55;
+  --vp-c-brand-soft: rgba(102, 224, 122, 0.14);
+
+  --vp-c-tip-1: var(--mc-green);
+  --vp-c-warning-1: var(--mc-gold);
+  --vp-c-danger-1: var(--mc-red);
+
+  --vp-nav-bg-color: var(--mc-stone-deep);
+  --vp-sidebar-bg-color: var(--mc-stone-deep);
+  --vp-code-bg: #2b302a;
+  --vp-code-color: #ffe08a;
+  --vp-code-block-bg: #101210;
+
+  --vp-home-hero-name-color: var(--mc-green);
+  --vp-button-brand-bg: #3f8f37;
+  --vp-button-brand-hover-bg: #4ea845;
+  --vp-button-brand-active-bg: #37802f;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-border: #000000;
+  --vp-button-alt-bg: #6f6f6f;
+  --vp-button-alt-hover-bg: #848484;
+  --vp-button-alt-text: #ffffff;
+  --vp-button-alt-border: #000000;
+}
+
+/* ------------------------------------------------------------------ the wall behind everything */
+
+body {
+  background-color: var(--mc-stone);
+  /* A faint grid of blocks, 32 pixels each. */
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.022) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 2px, transparent 2px);
+  background-size: 32px 32px;
+}
+
+/* ------------------------------------------------------------------ square, everywhere */
+
+.VPButton, .VPFeature, .custom-block, .vp-doc :not(pre) > code, .vp-doc div[class*='language-'], .VPBadge,
+.DocSearch-Button, .VPLocalSearchBox .shell, .VPLocalSearchBox .result, .vp-doc table, .VPSidebarItem .item,
+.pager-link, .VPMenu, .VPImage, .vp-doc img, .VPNavBarSearchButton, .VPLocalSearchBox .search-bar {
+  border-radius: 0 !important;
+}
+
+/* ------------------------------------------------------------------ lettering */
+
+.vp-doc h1, .vp-doc h2, .vp-doc h3, .vp-doc h4, .VPNavBarTitle .title, .VPNavBarMenuLink, .VPNavBarMenuGroup .text,
+.VPSidebarItem.level-0 > .item .text, .VPHero .name, .VPHero .text, .VPHero .tagline, .VPButton, .outline-title,
+.home-heading, .VPFeature .title, .VPNavScreenMenuLink, .pager-link .title {
+  font-family: var(--mc-pixel-font);
+  letter-spacing: 0.01em;
+}
+
+.vp-doc h1 {
+  font-size: 2.4rem;
+  line-height: 1.15;
+  color: #ffffff;
+  text-shadow: 3px 3px 0 #000000;
+}
+
+.vp-doc h2 {
+  border-top: 0;
+  border-bottom: 4px solid var(--mc-stone-line);
+  padding: 0 0 6px;
+  margin-top: 44px;
+  font-size: 1.6rem;
+  color: var(--mc-gold);
+  text-shadow: 2px 2px 0 #000000;
+}
+
+.vp-doc h3 {
+  font-size: 1.25rem;
+  color: #ffffff;
+}
+
+.vp-doc a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  font-weight: 600;
+}
+
+.vp-doc p, .vp-doc li {
+  line-height: 1.7;
+}
+
+/* ------------------------------------------------------------------ the bar across the top: grass on dirt */
+
+.VPNav {
+  border-bottom: 0;
+}
+
+.VPNavBar, .VPNavBar.has-sidebar .content-body, .VPNavBar .content-body {
+  background-color: var(--mc-stone-deep) !important;
+}
+
+.VPNavBar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 8px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--mc-grass) 0 4px, var(--mc-grass-dark) 4px 6px, var(--mc-dirt-dark) 6px 8px);
+}
+
+.VPNavBar .divider {
+  display: none;
+}
+
+.VPNavBarTitle .title {
+  font-size: 1.25rem;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #000000;
+}
+
+.VPNavBarTitle .logo {
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+.VPNavBarMenuLink {
+  font-size: 1.05rem;
+}
+
+.VPNavBarMenuLink.active {
+  color: var(--mc-gold) !important;
+}
+
+/* ------------------------------------------------------------------ the list down the side */
+
+.VPSidebar {
+  border-right: 4px solid var(--mc-stone-line);
+}
+
+.VPSidebarItem.level-0 > .item .text {
+  font-size: 1.05rem;
+  color: var(--mc-gold);
+}
+
+.VPSidebarItem.is-active > .item .link > .text {
+  color: var(--mc-green) !important;
+}
+
+/* ------------------------------------------------------------------ buttons, drawn like the game's */
+
+.VPButton, .mc-button {
+  display: inline-block;
+  padding: 0 22px !important;
+  line-height: 40px !important;
+  font-family: var(--mc-pixel-font);
+  font-size: 1.1rem !important;
+  font-weight: 600;
+  color: #ffffff !important;
+  text-decoration: none !important;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.7);
+  border: 2px solid #000000 !important;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.35), inset -2px -4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.mc-button {
+  background-color: #6f6f6f;
+}
+
+.mc-button:hover {
+  background-color: #848484;
+  color: #ffffa0 !important;
+}
+
+.VPButton.brand:hover, .VPButton.alt:hover {
+  color: #ffffa0 !important;
+}
+
+/* ------------------------------------------------------------------ panels and slots, as in an inventory screen */
+
+.mc-panel {
+  background-color: var(--mc-panel);
+  color: var(--mc-ink);
+  border: 2px solid #000000;
+  box-shadow: inset 3px 3px 0 var(--mc-panel-light), inset -3px -3px 0 var(--mc-panel-dark);
+  padding: 16px;
+}
+
+.mc-slot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  background-color: var(--mc-slot);
+  box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #ffffff;
+}
+
+.pixel-icon {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.side-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  font-family: var(--mc-pixel-font);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffffff;
+  border: 2px solid #000000;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.side-red { background-color: #c0392f; }
+.side-aqua { background-color: #1f8fb3; }
+.side-gold { background-color: #b9861a; }
+
+.text-red { color: var(--mc-red); }
+.text-aqua { color: var(--mc-aqua); }
+.text-gold { color: var(--mc-gold); }
+
+/* ---- a role's own box, at the top of its page ---- */
+
+.role-box {
+  margin: 20px 0 28px;
+  max-width: 560px;
+}
+
+.role-box-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.role-box-name {
+  font-family: var(--mc-pixel-font);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--mc-ink);
+}
+
+.role-box-tagline {
+  margin: 12px 0 !important;
+  font-weight: 600;
+  color: var(--mc-ink);
+}
+
+.role-box-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 2px solid #9a9a9a;
+}
+
+.role-box-facts dt {
+  font-family: var(--mc-pixel-font);
+  font-weight: 600;
+  color: #4a4a4a;
+}
+
+.role-box-facts dd {
+  margin: 0;
+  color: var(--mc-ink);
+}
+
+.mc-panel code {
+  background-color: #a9a9a9 !important;
+  color: #1c1c1c !important;
+  padding: 1px 5px;
+}
+
+.mc-panel a {
+  color: #14506b;
+}
+
+/* ---- role cards ---- */
+
+.role-group-title {
+  font-family: var(--mc-pixel-font);
+  font-size: 1.3rem;
+  margin: 26px 0 10px !important;
+  text-shadow: 2px 2px 0 #000000;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.role-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  color: var(--mc-ink) !important;
+  text-decoration: none !important;
+  font-weight: 400 !important;
+}
+
+.role-card:hover {
+  background-color: #dcdcdc;
+  outline: 3px solid var(--mc-gold);
+}
+
+.role-card .mc-slot {
+  width: 54px;
+  height: 54px;
+}
+
+.role-card-name {
+  font-family: var(--mc-pixel-font);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.role-card-tagline {
+  font-size: 0.86rem;
+  line-height: 1.35;
+  color: #3d3d3d;
+}
+
+/* ------------------------------------------------------------------ the home page */
+
+.VPHome {
+  padding-bottom: 48px;
+}
+
+.VPHero .name {
+  text-shadow: 4px 4px 0 #000000;
+}
+
+.VPHero .text {
+  color: #ffffff;
+  text-shadow: 3px 3px 0 #000000;
+}
+
+.VPHero .tagline {
+  font-family: var(--vp-font-family-base);
+  color: var(--vp-c-text-2);
+}
+
+.VPHero .image-src {
+  image-rendering: pixelated;
+  max-width: 260px;
+  max-height: 260px;
+}
+
+.VPHero .image-bg {
+  background-image: radial-gradient(circle, rgba(102, 224, 122, 0.28), transparent 65%);
+  filter: none;
+}
+
+.home-extras {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+@media (min-width: 640px) {
+  .home-extras { padding: 0 48px; }
+}
+
+@media (min-width: 960px) {
+  .home-extras { padding: 0 64px; }
+}
+
+.home-section {
+  margin-top: 56px;
+}
+
+.home-heading {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--mc-gold);
+  text-shadow: 3px 3px 0 #000000;
+  padding-bottom: 8px;
+  border-bottom: 4px solid var(--mc-stone-line);
+  margin-bottom: 18px;
+}
+
+.home-lead {
+  color: var(--vp-c-text-2);
+  max-width: 720px;
+  line-height: 1.7;
+}
+
+.step-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.step-card p {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #333333;
+}
+
+.step-title {
+  margin-top: 10px;
+  font-family: var(--mc-pixel-font);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.home-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.info-panel h3 {
+  font-family: var(--mc-pixel-font);
+  font-size: 1.35rem;
+  margin: 0 0 8px;
+  color: var(--mc-ink);
+}
+
+.mc-panel, .mc-panel p, .mc-panel li, .mc-panel strong {
+  color: var(--mc-ink);
+}
+
+.info-panel ul {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  list-style: square;
+  line-height: 1.8;
+}
+
+.info-panel li a {
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ tables, notes and code */
+
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border: 2px solid #000000;
+  border-collapse: collapse;
+}
+
+.vp-doc tr, .vp-doc tr:nth-child(2n) {
+  background-color: var(--mc-stone-soft);
+  border-top: 2px solid var(--mc-stone-line);
+}
+
+.vp-doc th {
+  background-color: #2f352e;
+  font-family: var(--mc-pixel-font);
+  font-size: 1rem;
+  color: var(--mc-gold);
+  text-align: left;
+}
+
+.vp-doc th, .vp-doc td {
+  border: 2px solid var(--mc-stone-line);
+}
+
+/* A wide table scrolls inside its own strip on a narrow screen instead of pushing the page out. */
+@media (max-width: 767px) {
+  .vp-doc table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.custom-block {
+  border: 2px solid #000000 !important;
+  border-left-width: 8px !important;
+}
+
+.custom-block.tip { border-left-color: var(--mc-green) !important; }
+.custom-block.warning { border-left-color: var(--mc-gold) !important; }
+.custom-block.danger { border-left-color: var(--mc-red) !important; }
+.custom-block.info { border-left-color: var(--mc-aqua) !important; }
+
+.vp-doc div[class*='language-'] {
+  border: 2px solid #000000;
+}
+
+.vp-doc img {
+  border: 2px solid #000000;
+  image-rendering: auto;
+}
+
+/* ------------------------------------------------------------------ the foot of the page */
+
+.VPFooter {
+  border-top: 8px solid var(--mc-dirt-dark) !important;
+  background-color: var(--mc-stone-deep) !important;
+}
+
+.VPFooter .message, .VPFooter .copyright {
+  color: var(--vp-c-text-3);
+}

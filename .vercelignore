@@ -1,0 +1,11 @@
+# The site is built from website/ and the documents beside it. Nothing else has to be uploaded.
+target
+test-server
+releases
+tools
+src/main/java
+*.bat
+found-seeds.txt
+website/node_modules
+website/.vitepress/dist
+website/.vitepress/cache
