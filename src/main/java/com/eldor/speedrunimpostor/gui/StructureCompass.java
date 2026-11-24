@@ -269,8 +269,9 @@ public final class StructureCompass implements Listener {
                 repoint(player, kind, found);
             }
         }
-        // A morph counts down in the same line of the screen, and that matters more.
-        if (holding(player) && !plugin.disguises().morphed(player)) {
+        // A morph counts down in the same line of the screen, and that matters more. So does the
+        // answer to a kill.
+        if (holding(player) && !plugin.disguises().morphed(player) && !plugin.kills().justAnswered(player)) {
             player.sendActionBar(status(kind, mine.target, here));
         }
     }

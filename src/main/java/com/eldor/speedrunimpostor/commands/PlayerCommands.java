@@ -10,6 +10,7 @@ import com.eldor.speedrunimpostor.game.SabotageManager.SabotageType;
 import com.eldor.speedrunimpostor.gui.IntelBook;
 import com.eldor.speedrunimpostor.gui.TaskMenu;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -127,7 +128,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
         for (Player target : living) {
             if (plugin.disguises().realName(target).equalsIgnoreCase(args[0])) {
                 player.setSpectatorTarget(null);
-                player.teleport(target.getLocation());
+                Teleports.go(plugin, player, target.getLocation());
                 player.sendMessage(Text.prefixed("<gray>You are with <white><name></white>.", "name", plugin.disguises().realName(target)));
                 return;
             }

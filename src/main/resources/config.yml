@@ -79,6 +79,9 @@ kill:
   post-meeting-cooldown-seconds: 30
   require-line-of-sight: true
   sneak-swap-hotkey: true         # impostor: sneak + swap-hands key (F) triggers the kill
+  # Writes every kill, and every try that did not work with the reason, to the server console.
+  # That names the impostor to whoever reads the console during a match; false turns it off.
+  log-attempts: true
   drop-victim-inventory: true     # eliminated players drop their items so progression is never lost
   report-range: 4.0               # /report works within this many blocks of a body
   body-pose: SLEEPING             # SLEEPING (lying on back), SWIMMING (prone), STANDING, SNEAKING

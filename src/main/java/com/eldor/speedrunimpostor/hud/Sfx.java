@@ -24,6 +24,8 @@ public enum Sfx {
     KILL("kill", "the impostor eliminates someone (killer and victim only)", Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.3f, 0.7f),
     /** Heard by the victim only. */
     KILLED("kill", null, Sound.ENTITY_PLAYER_HURT, 1f, 0.6f),
+    /** Once a second while the discussion runs out, to everyone in the meeting. */
+    COUNTDOWN("countdown", "each of the last 5 seconds of the discussion", Sound.BLOCK_NOTE_BLOCK_BIT, 0.9f, 1.5f),
     VOTING("voting", "voting opens", Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f),
     /** Heard by the voter only; silent unless the owner supplies a sound. */
     VOTE("vote", "you cast a vote (voter only; silent without a file)", null, 0f, 0f),

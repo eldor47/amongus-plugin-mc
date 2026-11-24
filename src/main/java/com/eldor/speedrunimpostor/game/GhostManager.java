@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.hud.Sfx;
 import com.eldor.speedrunimpostor.game.GameManager.Cause;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import net.kyori.adventure.title.Title;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -92,7 +93,7 @@ public final class GhostManager {
         clearFlag(player);
         if (player.getGameMode() == GameMode.SPECTATOR) {
             player.setSpectatorTarget(null);
-            player.teleport(plugin.worlds().spawnPoint(plugin.worlds().lobby()));
+            Teleports.go(plugin, player, plugin.worlds().spawnPoint(plugin.worlds().lobby()));
             player.setGameMode(GameMode.SURVIVAL);
             player.setFallDistance(0f);
             player.sendMessage(Text.prefixed("<green>You are back in survival mode."));

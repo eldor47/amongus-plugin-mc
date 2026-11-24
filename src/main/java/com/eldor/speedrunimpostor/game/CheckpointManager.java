@@ -6,6 +6,7 @@ import com.eldor.speedrunimpostor.Settings;
 import com.eldor.speedrunimpostor.game.TaskManager.TaskDef;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -107,7 +108,14 @@ public final class CheckpointManager implements Listener {
             case "stronghold" -> "the stronghold";
             default -> "\"" + def.name + "\"";
         };
-        set(at.getLocation(), name);
+        Location here = at.getLocation();
+        Location safe = SafeLocations.resolveReturn(here);
+        // The checkpoint of a structure is in the structure: where the finder stands, if the
+        // safe spot for it turned out to be outside, in a cave beside or under it.
+        if (safe != null && def.type == TaskManager.TaskType.FIND_STRUCTURE && !plugin.tasks().insideStructure(safe, def)) {
+            safe = here;
+        }
+        set(safe != null ? safe : here, name);
     }
 
     private void set(Location where, String name) {
@@ -207,7 +215,7 @@ public final class CheckpointManager implements Listener {
         player.closeInventory();
         player.leaveVehicle();
         player.setFallDistance(0f);
-        player.teleport(destination());
+        Teleports.go(plugin, player, destination());
         player.setFallDistance(0f);
         player.setFireTicks(0);
         game.get(player).protectedUntil = System.currentTimeMillis() + settings.returnProtection * 1000L;
@@ -296,7 +304,7 @@ public final class CheckpointManager implements Listener {
             return;
         }
         player.setSpectatorTarget(null);
-        player.teleport(wait.target);
+        Teleports.go(plugin, player, wait.target);
         player.setGameMode(GameMode.SURVIVAL);
         player.setFallDistance(0f);
         player.setFireTicks(0);

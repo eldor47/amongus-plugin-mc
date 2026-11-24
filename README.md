@@ -238,6 +238,10 @@ The server runs in online mode, so each tester needs their own Minecraft account
 | Skip the discussion | The `[Skip to voting]` button in chat, the tablet, or `/ready` | Same |
 | Voting | Menu opens automatically; the tablet reopens it; or `/vote <player\|skip>` | Same |
 
+- **The kill key** is sneak and the swap-hands key together, in either order: holding sneak
+  and tapping F, or pressing both at once. When it does not kill, the impostor hears a low
+  note and reads the reason above the hotbar: the cooldown that is left, that a crewmate is
+  within reach but not in sight, or how far away the nearest one is.
 - **Bodies** are mannequins wearing the victim's skin. Reporting one starts a meeting and
   tells everyone who died and roughly when, never who did it.
 - **The "Alive" count does not give a kill away.** It only drops once the body has been found:
@@ -614,6 +618,7 @@ and players who have the pack hear it instead of the Minecraft sound.
 | `victory.ogg` / `defeat.ogg` | The match ends | Each player hears whether their own side won |
 | `meeting.ogg` | The emergency button is pressed | Everyone |
 | `report.ogg` | A body is reported | Everyone |
+| `countdown.ogg` | Each of the last 5 seconds of the discussion (a beep without a file) | Everyone |
 | `voting.ogg` | Voting opens | Living players |
 | `vote.ogg` | A vote is cast (silent without a file) | The voter only |
 | `eject.ogg` | Someone is voted out | Everyone |
@@ -832,6 +837,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `checkpoints.teleport-cooldown-seconds` | `120` | How often a player may use the tablet's checkpoint button. |
 | `resource-pack.sounds` | `true` | Sound files in `plugins/SpeedrunImpostor/sounds` replace the Minecraft sounds for players with the pack. |
 | `kill.cooldown-seconds` | `45` | Raise it if the impostor wins too often. |
+| `kill.log-attempts` | `true` | Writes every kill, and every try that did not work with its reason, to the server console. It names the impostor to whoever reads the console during a match. |
 | `kill.body-pose` | `SLEEPING` | How the body lies: `SLEEPING`, `SWIMMING`, `STANDING`, `SNEAKING`. |
 | `kill.body-highlight-range` | `8.0` | Players this close to a body see it outlined, through blocks too, with a "Right-click to report" label. `0` turns it off. |
 

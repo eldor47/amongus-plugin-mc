@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.Settings;
 import com.eldor.speedrunimpostor.hud.Sfx;
 import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -365,7 +366,7 @@ public final class GameManager {
         }
         player.setFallDistance(0f);
         if (plugin.settings().teleportToSpawn || wasGhost || player.getWorld() != spawn.getWorld()) {
-            player.teleport(spawn);
+            Teleports.go(plugin, player, spawn);
         }
     }
 
@@ -745,7 +746,7 @@ public final class GameManager {
                 plugin.ghosts().makeObserver(player);
                 // The match is in its own world; someone arriving in the lobby would see nothing.
                 if (plugin.worlds().hasWorlds() && !plugin.worlds().isMatchWorld(player.getWorld())) {
-                    player.teleport(plugin.worlds().spawnPoint());
+                    Teleports.go(plugin, player, plugin.worlds().spawnPoint());
                 }
                 plugin.meetings().bringSpectator(player);
             }

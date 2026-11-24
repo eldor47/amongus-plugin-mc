@@ -1,5 +1,9 @@
 package com.eldor.speedrunimpostor.listeners;
 
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.ItemStack;
+import java.util.Map;
+import java.util.HashMap;
 import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.gui.ClickMenu;
 import com.eldor.speedrunimpostor.gui.ConfirmMenu;
@@ -41,6 +45,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -85,17 +90,51 @@ public final class GameListener implements Listener {
         plugin.game().handleQuit(event.getPlayer());
         plugin.meetings().spectatorQuit(event.getPlayer());
         plugin.hud().forget(event.getPlayer());
+        plugin.kills().forget(event.getPlayer());
+        swapped.remove(event.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------ impostor kill hotkey
 
+    /**
+     * Pressed in the same moment, the two keys reach the server swap first and sneak second: the
+     * client sends a key press at once but the sneak only with its next movement update. So a
+     * swap by an impostor who is not sneaking is remembered for this many ticks.
+     */
+    private static final int CHORD_TICKS = 4;
+    /** Impostors who pressed the swap key without sneaking: the tick, and the hotbar slot they held. */
+    private final Map<UUID, int[]> swapped = new HashMap<>();
+
     @EventHandler(ignoreCancelled = true)
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
-        if (plugin.settings().killHotkey && player.isSneaking() && plugin.kills().isKiller(player)) {
+        if (!plugin.settings().killHotkey || !plugin.kills().isKiller(player)) {
+            return;
+        }
+        if (player.isSneaking()) {
             event.setCancelled(true);
             plugin.kills().attempt(player);
+        } else {
+            swapped.put(player.getUniqueId(), new int[] {Bukkit.getCurrentTick(), player.getInventory().getHeldItemSlot()});
         }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSneak(PlayerToggleSneakEvent event) {
+        Player player = event.getPlayer();
+        int[] swap = swapped.remove(player.getUniqueId());
+        if (swap == null || !event.isSneaking() || Bukkit.getCurrentTick() - swap[0] > CHORD_TICKS
+                || !plugin.settings().killHotkey || !plugin.kills().isKiller(player)) {
+            return;
+        }
+        // The swap went through a moment ago; it was meant as the kill key, so it is put back.
+        PlayerInventory inventory = player.getInventory();
+        if (inventory.getHeldItemSlot() == swap[1]) {
+            ItemStack main = inventory.getItemInMainHand();
+            inventory.setItemInMainHand(inventory.getItemInOffHand());
+            inventory.setItemInOffHand(main);
+        }
+        plugin.kills().attempt(player);
     }
 
     // ------------------------------------------------------------------ bodies and the emergency button

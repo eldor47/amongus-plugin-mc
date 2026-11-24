@@ -7,6 +7,7 @@ import com.eldor.speedrunimpostor.gui.Icons;
 import com.eldor.speedrunimpostor.gui.MenuLayouts;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -457,7 +458,7 @@ public final class SabotageManager {
             }
             target.leaveVehicle();
             target.setFallDistance(0f);
-            target.teleport(destination);
+            Teleports.go(plugin, target, destination);
             target.setFallDistance(0f);
             target.playSound(destination, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1f);
         }

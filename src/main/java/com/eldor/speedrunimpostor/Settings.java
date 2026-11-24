@@ -62,6 +62,7 @@ public final class Settings {
     public int postMeetingKillCooldown;
     public boolean killLineOfSight;
     public boolean killHotkey;
+    public boolean killLogAttempts;
     public boolean dropInventory;
     public double reportRange;
     public Pose bodyPose;
@@ -215,6 +216,7 @@ public final class Settings {
         postMeetingKillCooldown = Math.max(0, c.getInt("kill.post-meeting-cooldown-seconds", 30));
         killLineOfSight = c.getBoolean("kill.require-line-of-sight", true);
         killHotkey = c.getBoolean("kill.sneak-swap-hotkey", true);
+        killLogAttempts = c.getBoolean("kill.log-attempts", true);
         dropInventory = c.getBoolean("kill.drop-victim-inventory", true);
         reportRange = Math.max(1.0, c.getDouble("kill.report-range", 4.0));
         bodyPose = parsePose(c.getString("kill.body-pose", "SLEEPING"));

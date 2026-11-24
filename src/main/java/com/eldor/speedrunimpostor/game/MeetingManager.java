@@ -9,6 +9,7 @@ import com.eldor.speedrunimpostor.game.BodyManager.Body;
 import com.eldor.speedrunimpostor.game.GameManager.Cause;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -391,7 +392,7 @@ public final class MeetingManager {
             rememberReturn(player);
             calm(player);
             pauseEffects(player);
-            player.teleport(seat(i, seated.size()));
+            Teleports.go(plugin, player, seat(i, seated.size()));
         }
         for (Player online : Bukkit.getOnlinePlayers()) {
             bringSpectator(online);
@@ -478,7 +479,7 @@ public final class MeetingManager {
         rememberReturn(player);
         calm(player);
         pauseEffects(player);
-        player.teleport(roomCenter.clone());
+        Teleports.go(plugin, player, roomCenter.clone());
         if (phase == Phase.VOTING) {
             openVoteMenu(player);
         }
@@ -488,7 +489,7 @@ public final class MeetingManager {
     void handleQuit(PlayerData pd, Player player) {
         resumeEffects(player);
         if (pd.returnLocation != null) {
-            player.teleport(resolve(pd.returnLocation));
+            Teleports.go(plugin, player, resolve(pd.returnLocation));
             player.getPersistentDataContainer().remove(returnKey);
             pd.returnLocation = null;
         }
@@ -510,7 +511,7 @@ public final class MeetingManager {
         player.setSpectatorTarget(null);
         Location above = roomCenter.clone().add(0, 2.5, 0);
         above.setPitch(35f);
-        player.teleport(above);
+        Teleports.go(plugin, player, above);
         player.sendMessage(Text.prefixed("<gray>You were brought to the meeting. You go back to where you were when it ends."));
     }
 
@@ -518,7 +519,7 @@ public final class MeetingManager {
     public void spectatorQuit(Player player) {
         Location back = spectatorReturns.remove(player.getUniqueId());
         if (back != null && back.getWorld() != null) {
-            player.teleport(back);
+            Teleports.go(plugin, player, back);
         }
     }
 
@@ -529,7 +530,7 @@ public final class MeetingManager {
             if (player != null && player.getGameMode() == GameMode.SPECTATOR && back.getWorld() != null
                     && Bukkit.getWorld(back.getWorld().getUID()) != null) {
                 player.setSpectatorTarget(null);
-                player.teleport(back);
+                Teleports.go(plugin, player, back);
             }
         }
         spectatorReturns.clear();
@@ -590,7 +591,7 @@ public final class MeetingManager {
             }
         }
         player.setFallDistance(0f);
-        player.teleport(resolve(original));
+        Teleports.go(plugin, player, resolve(original));
     }
 
     public void showBar(Player player) {
@@ -600,6 +601,9 @@ public final class MeetingManager {
     }
 
     // ------------------------------------------------------------------ phases
+
+    /** The discussion beeps once a second for this long before voting opens. */
+    private static final int COUNTDOWN_SECONDS = 5;
 
     private void setPhase(Phase next, int seconds) {
         phase = next;
@@ -640,6 +644,14 @@ public final class MeetingManager {
             if (phase == Phase.VOTING && secondsLeft <= 5) {
                 for (Player player : plugin.game().onlineLiving()) {
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                }
+            } else if (phase == Phase.DISCUSSION && secondsLeft <= COUNTDOWN_SECONDS) {
+                // The talking is nearly over: the ghosts listening in hear it too.
+                for (PlayerData pd : plugin.game().participants()) {
+                    Player player = pd.player();
+                    if (player != null) {
+                        Sfx.COUNTDOWN.play(plugin, player);
+                    }
                 }
             }
             return;
@@ -992,7 +1004,7 @@ public final class MeetingManager {
             Player player = pd.player();
             if (player != null) {
                 player.setFallDistance(0f);
-                player.teleport(resolve(pd.returnLocation));
+                Teleports.go(plugin, player, resolve(pd.returnLocation));
                 player.getPersistentDataContainer().remove(returnKey);
                 player.setFallDistance(0f);
                 if (pd.alive) {

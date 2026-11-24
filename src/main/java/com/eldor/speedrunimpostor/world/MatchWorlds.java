@@ -3,6 +3,7 @@ package com.eldor.speedrunimpostor.world;
 import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Teleports;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -378,7 +379,7 @@ public final class MatchWorlds implements Listener {
                     player.spigot().respawn();
                 }
                 player.setFallDistance(0f);
-                player.teleport(spawnPoint(target));
+                Teleports.go(plugin, player, spawnPoint(target));
                 player.setFallDistance(0f);
             }
             Path folder = world.getWorldPath().toAbsolutePath();

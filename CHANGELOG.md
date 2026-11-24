@@ -4,6 +4,38 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-24
+
+After the second evening of matches, from its logs and what the players reported.
+
+### Changed
+- **The discussion beeps before voting opens.** Everyone in the meeting hears a beep on each
+  of the last 5 seconds of the discussion, so the vote does not open mid-sentence. A
+  `countdown.ogg` in the sounds folder replaces the beep.
+- **A kill that does not happen says why.** The impostor hears a low note and reads the
+  reason above the hotbar: the cooldown left, a crewmate within reach but not in sight, or
+  the distance to the nearest one. The compass no longer writes over that line. Every kill
+  and every failed try is also written to the server console (`kill.log-attempts`).
+
+### Fixed
+- **The stronghold checkpoint could land in a cave or an ancient city under it.** When the
+  finder stood on stairs, a slab or another low block, the safe spot for the checkpoint was
+  looked for straight down through the floor, up to 48 blocks. The search now ends at the
+  ground, a player on such a block is put on top of it, and a structure's checkpoint is
+  always inside the structure. The same search put players back after a meeting, so that is
+  fixed too.
+- **An impostor could kill from the death screen.** `/eliminate` worked while the impostor
+  was dead and had not respawned yet, or was waiting at a checkpoint as a spectator. It is
+  refused now until they are back on their feet.
+- **Sneak and F pressed at the same moment did not kill.** Pressed together, the two keys
+  reach the server with the swap first and the sneak a moment later, so the plugin saw a
+  plain hand swap: nothing happened and the item in hand went to the off hand. Only holding
+  sneak first and then tapping F worked. Both orders work now, and the item stays in hand.
+- **A player asleep in a bed was left in the lobby when the match started.** The server
+  wakes a sleeping player instead of moving them. Every teleport the plugin makes (match
+  start, meetings, checkpoints, sabotages) now wakes the player first, and tries once more
+  if the server still refuses.
+
 ## 2026-11-23
 
 After the first evening of matches with a full lobby (ten to twelve players, two or three

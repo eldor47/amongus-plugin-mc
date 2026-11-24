@@ -109,7 +109,10 @@ public final class SafeLocations {
         return null;
     }
 
-    /** First standable spot straight below the location, or null. */
+    /**
+     * First standable spot straight below the location, or null. Only open space is looked
+     * through: the search ends at the ground, so it never comes out in a cave under the floor.
+     */
     public static Location findBelow(Location location, int maxDrop) {
         Block block = location.getBlock();
         for (int i = 0; i <= maxDrop; i++) {
@@ -120,7 +123,7 @@ public final class SafeLocations {
             if (canStand(feet)) {
                 return centered(feet, location);
             }
-            if (feet.isLiquid()) {
+            if (feet.isLiquid() || !feet.isPassable()) {
                 break;
             }
         }
@@ -128,8 +131,24 @@ public final class SafeLocations {
     }
 
     /**
-     * Best place to return a player to: the exact spot if it is still safe, otherwise the ground
-     * below it, otherwise somewhere close by. Null means the caller must use a fallback.
+     * A player on stairs, a slab, a path, soul sand, a carpet or a chest stands inside the
+     * block's own space. The place to put them back is on top of that block.
+     */
+    private static Location onTop(Location original) {
+        Block feet = original.getBlock();
+        Block above = feet.getRelative(BlockFace.UP);
+        if (feet.isPassable() || feet.isLiquid() || !canStand(above)) {
+            return null;
+        }
+        Location out = original.clone();
+        out.setY(above.getY());
+        return out;
+    }
+
+    /**
+     * Best place to return a player to: the exact spot if it is still safe, otherwise the top of
+     * the low block they stood on, otherwise the ground below them, otherwise somewhere close by.
+     * Null means the caller must use a fallback.
      */
     public static Location resolveReturn(Location original) {
         if (original == null || original.getWorld() == null) {
@@ -137,6 +156,10 @@ public final class SafeLocations {
         }
         if (isSafe(original)) {
             return original;
+        }
+        Location top = onTop(original);
+        if (top != null) {
+            return top;
         }
         Location below = findBelow(original, 48);
         if (below != null) {
