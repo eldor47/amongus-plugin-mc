@@ -18,7 +18,7 @@ commands:
     permission: speedrunimpostor.play
   sabotage:
     description: Impostor only - open the sabotage menu or trigger a sabotage
-    usage: /sabotage [blackout|rust|names|earthquake|lockdown|chaos|scramble|crisis]
+    usage: /sabotage [name]
     permission: speedrunimpostor.play
   report:
     description: Report a nearby body

@@ -133,56 +133,87 @@ meeting:
 
 sabotage:
   cooldown-seconds: 120           # shared cooldown between any two sabotages
-  # An eliminated impostor can go on sabotaging for the impostors who are still alive, with
-  # /sabotage, on a cooldown of their own that the living ones do not share. It only applies
-  # while an impostor is alive, so never in a match with one impostor.
+  # An eliminated impostor can go on sabotaging, on a cooldown of their own that the living ones
+  # do not share. A left click in the air, or /sabotage, opens their menu, and a line at the top
+  # of their screen says when the next one is ready.
   ghost-sabotage: true
   ghost-cooldown-seconds: 75
+  ghost-needs-living-impostor: false   # true = only while another impostor is still alive
+  # In the order they unlock. Several of them kill: that is always an ordinary death, the kind a
+  # player respawns from, never an elimination. affect-impostor is true for those where a player
+  # it skipped would be an obvious giveaway; keep it that way.
   abilities:
     blackout:
       enabled: true
-      unlock-seconds: 300
+      unlock-seconds: 120
       duration-seconds: 15
       affect-impostor: false
+    hidden-names:                 # nobody can see anybody's name tag while it lasts
+      enabled: true
+      unlock-seconds: 150
+      duration-seconds: 45
+    halloween:                    # a carved pumpkin with Curse of Binding on every head; helmets come back afterwards
+      enabled: true
+      unlock-seconds: 180
+      duration-seconds: 60
+      affect-impostor: true
     rust:                         # takes iron out of everyone's inventory, once
       enabled: true
-      unlock-seconds: 420
+      unlock-seconds: 210
       items: [IRON_INGOT, RAW_IRON, IRON_NUGGET, IRON_BLOCK, RAW_IRON_BLOCK]   # tools, armour and buckets are safe
       affect-impostor: true       # keep true: an impostor who still has iron afterwards gives themselves away
     earthquake:                   # Mining Fatigue, Slowness and Weakness
       enabled: true
-      unlock-seconds: 600
+      unlock-seconds: 240
       duration-seconds: 20
       fatigue-level: 3
       slowness-level: 2           # 0 = no Slowness
       weakness-level: 1           # 0 = no Weakness
       affect-impostor: false
+    tag:                          # one player is it; a hit passes it on; whoever is it at the end dies
+      enabled: true
+      unlock-seconds: 300
+      duration-seconds: 30
+      no-tag-back-seconds: 2      # whoever just passed it on cannot be tagged straight back
+      affect-impostor: true       # the impostor can be it too
     spawner-lockdown:             # spawners produce nothing while it lasts
       enabled: true
-      unlock-seconds: 720
+      unlock-seconds: 330
       duration-seconds: 300
       mobs: [BLAZE]               # which spawners; [] = every spawner
+    hot-potato:                   # a potato in everyone's hand: drop it (Q) in time, or it blows up
+      enabled: true
+      unlock-seconds: 360
+      duration-seconds: 5         # how long they have to drop it
+      affect-impostor: true
+    sniper:                       # "Sniper! Get down!": anyone not crouching when the time is up is sniped
+      enabled: true
+      unlock-seconds: 420
+      duration-seconds: 2         # how long they have to crouch
+      affect-impostor: true
     chaos:
       enabled: true
-      unlock-seconds: 900
+      unlock-seconds: 480
       min-distance: 6
       max-distance: 16
       affect-impostor: true       # keep true: an unmoved player would be an obvious giveaway
-    hidden-names:                 # nobody can see anybody's name tag while it lasts
+    need-for-speed:               # anyone who stands still explodes
       enabled: true
-      unlock-seconds: 480
-      duration-seconds: 45
+      unlock-seconds: 540
+      duration-seconds: 60
+      stand-still-seconds: 3      # how long a player may stay within a block and a half of one spot
+      affect-impostor: true
     # Every living player takes the skin and name of another one, on name tags, in chat and in
     # the player list. A meeting ends it. It works by swapping player profiles, which the other
     # abilities do not do, so it is off until you have tried it on your server.
     scramble:
       enabled: false
-      unlock-seconds: 1080
+      unlock-seconds: 600
       duration-seconds: 30
       affect-impostor: true       # keep true: the one player left unchanged would be the impostor
     resource-crisis:
       enabled: true
-      unlock-seconds: 1200
+      unlock-seconds: 600
       duration-seconds: 60        # task progress is jammed for this long
 
 # Special roles. A role is something a player is on top of being a crewmate or an impostor.

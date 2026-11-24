@@ -8,12 +8,15 @@ import com.eldor.speedrunimpostor.gui.MenuLayouts;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
 import com.eldor.speedrunimpostor.util.Teleports;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -35,27 +38,38 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /** Impostor sabotage abilities: temporary, reversible, one at a time. */
 public final class SabotageManager {
 
     public enum SabotageType {
         // In the order they unlock, which is also the order of the menu.
-        BLACKOUT("blackout", "blackout", "Blackout", "Blackout", Material.SCULK, 300, 15, false, false, true,
+        BLACKOUT("blackout", "blackout", "Blackout", "Blackout", Material.SCULK, 120, 15, false, false, true,
                 "Plunges the crew into darkness."),
-        RUST("rust", "rust", "Rust", "Rust", Material.RAW_IRON, 420, 0, true, true, true,
-                "Everyone's iron crumbles away."),
-        HIDDEN_NAMES("hidden-names", "names", "Hidden Names", "No names", Material.NAME_TAG, 480, 45, false, true, true,
+        HIDDEN_NAMES("hidden-names", "names", "Hidden Names", "No names", Material.NAME_TAG, 150, 45, false, true, true,
                 "Nobody's name tag can be seen."),
-        EARTHQUAKE("earthquake", "earthquake", "Earthquake", "Quake", Material.COBBLED_DEEPSLATE, 600, 20, false, false, true,
+        PUMPKINS("halloween", "halloween", "Halloween", "Pumpkins", Material.CARVED_PUMPKIN, 180, 60, false, true, true,
+                "A cursed pumpkin is stuck on everyone's head."),
+        RUST("rust", "rust", "Rust", "Rust", Material.RAW_IRON, 210, 0, true, true, true,
+                "Everyone's iron crumbles away."),
+        EARTHQUAKE("earthquake", "earthquake", "Earthquake", "Quake", Material.COBBLED_DEEPSLATE, 240, 20, false, false, true,
                 "Digging, walking and hitting all get weaker."),
-        SPAWNER_LOCKDOWN("spawner-lockdown", "lockdown", "Spawner Lockdown", "Lockdown", Material.SPAWNER, 720, 300, false, false, true,
+        TAG("tag", "tag", "Tag", "Tag", Material.LEAD, 300, 30, false, true, true,
+                "One player is it and passes it on with a hit. Whoever is it at the end dies."),
+        SPAWNER_LOCKDOWN("spawner-lockdown", "lockdown", "Spawner Lockdown", "Lockdown", Material.SPAWNER, 330, 300, false, false, true,
                 "Blaze spawners stop working."),
-        CHAOS("chaos", "chaos", "Chaos", "Chaos", Material.ENDER_PEARL, 900, 0, true, true, true,
+        HOT_POTATO("hot-potato", "potato", "Hot Potato", "Potato", Material.BAKED_POTATO, 360, 5, false, true, true,
+                "Everyone has to drop the potato in their hand before it blows up."),
+        SNIPER("sniper", "sniper", "Sniper! Get Down!", "Sniper", Material.SPYGLASS, 420, 2, false, true, true,
+                "Crouch before the shot, or be sniped."),
+        CHAOS("chaos", "chaos", "Chaos", "Chaos", Material.ENDER_PEARL, 480, 0, true, true, true,
                 "Scatters every living player a short distance."),
-        SCRAMBLE("scramble", "scramble", "Identity Scramble", "Scramble", Material.ARMOR_STAND, 1080, 30, false, true, false,
+        SPEED("need-for-speed", "speed", "Need for Speed", "Speed", Material.SUGAR, 540, 60, false, true, true,
+                "Anyone who stands still explodes."),
+        SCRAMBLE("scramble", "scramble", "Identity Scramble", "Scramble", Material.ARMOR_STAND, 600, 30, false, true, false,
                 "Everyone swaps skins and name tags."),
-        RESOURCE_CRISIS("resource-crisis", "crisis", "Resource Crisis", "Crisis", Material.CHEST, 1200, 60, false, false, true,
+        RESOURCE_CRISIS("resource-crisis", "crisis", "Resource Crisis", "Crisis", Material.CHEST, 600, 60, false, false, true,
                 "Jams all task progress.");
 
         public final String configKey;
@@ -94,7 +108,8 @@ public final class SabotageManager {
             String key = input.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
             for (SabotageType type : values()) {
                 if (type.configKey.replace("-", "").equals(key) || type.command.equals(key)
-                        || (type == RUST && key.equals("iron")) || (type == SPAWNER_LOCKDOWN && key.equals("spawners"))) {
+                        || (type == RUST && key.equals("iron")) || (type == SPAWNER_LOCKDOWN && key.equals("spawners"))
+                        || (type == PUMPKINS && (key.equals("pumpkins") || key.equals("pumpkin"))) || (type == SPEED && key.equals("needforspeed"))) {
                     return type;
                 }
             }
@@ -127,6 +142,8 @@ public final class SabotageManager {
     }
 
     private final SpeedrunImpostorPlugin plugin;
+    /** The sabotages that are small games: Halloween, Hot Potato, Sniper, Need for Speed, Tag. */
+    private final SabotageGames games;
     private final Set<SabotageType> announced = EnumSet.noneOf(SabotageType.class);
     private SabotageType active;
     private int activeUntil;
@@ -134,27 +151,50 @@ public final class SabotageManager {
     /** The cooldown of the eliminated impostors, which is their own and shorter. */
     private int ghostReadyAt;
     private int count;
+    /** The line at the top of an eliminated impostor's screen that says when they can sabotage. */
+    private final Map<UUID, BossBar> ghostBars = new HashMap<>();
+    /** Whether the eliminated impostors could sabotage a second ago, so they are told once when they can. */
+    private boolean ghostWasReady;
+    /** Server tick of each ghost's last click that opened the menu, and of their last click on a player. */
+    private final Map<UUID, Integer> ghostMenuTick = new HashMap<>();
+    private final Map<UUID, Integer> ghostWatchTick = new HashMap<>();
 
     public SabotageManager(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
+        this.games = new SabotageGames(plugin);
+    }
+
+    public SabotageGames games() {
+        return games;
     }
 
     public void reset() {
+        games.reset();
         announced.clear();
         active = null;
         activeUntil = 0;
         readyAt = 0;
         ghostReadyAt = 0;
         count = 0;
+        ghostWasReady = false;
+        for (Map.Entry<UUID, BossBar> entry : ghostBars.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null) {
+                player.hideBossBar(entry.getValue());
+            }
+        }
+        ghostBars.clear();
+        ghostMenuTick.clear();
+        ghostWatchTick.clear();
     }
 
     /**
-     * True for an eliminated impostor who may still sabotage: only while an impostor is alive to
-     * sabotage for, so never in a match with a single impostor.
+     * True for an eliminated impostor who may still sabotage. sabotage.ghost-needs-living-impostor
+     * limits that to matches in which an impostor is still alive to sabotage for.
      */
     public boolean ghostMay(PlayerData pd) {
-        return pd != null && pd.isImpostor() && !pd.alive && plugin.settings().ghostSabotage
-                && plugin.game().isActive() && !plugin.game().livingImpostors().isEmpty();
+        return pd != null && pd.isImpostor() && !pd.alive && plugin.settings().ghostSabotage && plugin.game().isActive()
+                && (!plugin.settings().ghostNeedsImpostor || !plugin.game().livingImpostors().isEmpty());
     }
 
     public int ghostCooldownLeft() {
@@ -167,11 +207,130 @@ public final class SabotageManager {
             return;
         }
         ghostReadyAt = Math.max(ghostReadyAt, plugin.game().elapsed() + plugin.settings().ghostSabotageCooldown);
+        ghostWasReady = false;
         Player player = pd.player();
         if (player != null) {
-            player.sendMessage(Text.prefixed("<red>You can still sabotage for the impostors who are left: <white>/sabotage</white>. "
-                    + "<gray>Your first one is ready in <white><time></white>.", "time", Text.time(plugin.settings().ghostSabotageCooldown)));
+            player.sendMessage(Text.prefixed("<red><bold>You can still sabotage.</bold> <white>Left-click the air</white> <gray>(or <white>/sabotage</white>) "
+                    + "opens the menu. The line at the top of your screen says when: the first one in <white><time></white>.",
+                    "time", Text.time(plugin.settings().ghostSabotageCooldown)));
+            showGhostBar(player);
         }
+    }
+
+    // ------------------------------------------------------------------ eliminated impostors
+
+    /** Puts the line at the top of an eliminated impostor's screen, or brings it up to date. */
+    private void showGhostBar(Player player) {
+        BossBar bar = ghostBars.computeIfAbsent(player.getUniqueId(),
+                id -> BossBar.bossBar(Component.empty(), 1f, BossBar.Color.RED, BossBar.Overlay.PROGRESS));
+        int wait = ghostCooldownLeft();
+        int cooldown = Math.max(1, plugin.settings().ghostSabotageCooldown);
+        if (!plugin.game().isRunning()) {
+            bar.name(Text.mm("<gray>Sabotage: not during a meeting"));
+            bar.progress(0f);
+        } else if (active != null) {
+            bar.name(Text.mm("<yellow>Sabotage: <white><name></white> is running", "name", active.display));
+            bar.progress(0f);
+        } else if (wait > 0) {
+            bar.name(Text.mm("<yellow>Sabotage ready in <white><time>", "time", Text.time(wait)));
+            bar.progress(Math.max(0f, Math.min(1f, 1f - wait / (float) cooldown)));
+        } else if (unlockedCount() == 0) {
+            int next = nextUnlockIn();
+            bar.name(Text.mm(next >= 0 ? "<yellow>First sabotage unlocks in <white>" + Text.time(next) : "<gray>No sabotage to use"));
+            bar.progress(0f);
+        } else {
+            bar.name(Text.mm("<red><bold>SABOTAGE READY</bold> <white>left-click the air, or /sabotage"));
+            bar.progress(1f);
+        }
+        player.showBossBar(bar);
+    }
+
+    /** Once a second: every eliminated impostor's line, and a note the moment they can sabotage again. */
+    private void tickGhosts() {
+        boolean ready = plugin.game().isRunning() && active == null && ghostCooldownLeft() <= 0 && unlockedCount() > 0;
+        for (PlayerData pd : plugin.game().impostors()) {
+            Player player = pd.player();
+            if (player == null) {
+                continue;
+            }
+            if (!ghostMay(pd)) {
+                BossBar bar = ghostBars.remove(pd.id);
+                if (bar != null) {
+                    player.hideBossBar(bar);
+                }
+                continue;
+            }
+            showGhostBar(player);
+            if (ready && !ghostWasReady) {
+                player.sendMessage(Text.prefixed("<red>A sabotage is ready. ").append(Component.text("[Open the menu]", NamedTextColor.GOLD)
+                        .clickEvent(ClickEvent.runCommand("/sabotage"))
+                        .hoverEvent(HoverEvent.showText(Component.text("Pick a sabotage", NamedTextColor.GRAY)))));
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 0.8f);
+            }
+        }
+        ghostWasReady = ready;
+    }
+
+    /** A spectator clicked a player to watch them: that click is not one for the menu. */
+    void ghostWatched(Player player) {
+        ghostWatchTick.put(player.getUniqueId(), Bukkit.getCurrentTick());
+    }
+
+    /**
+     * An eliminated impostor swung their arm, which is what a left click in the air is. A ghost
+     * has no item to hold and cannot click in a chest menu, so this is their button.
+     */
+    void ghostClicked(Player player) {
+        PlayerData pd = plugin.game().get(player);
+        if (!ghostMay(pd) || player.getGameMode() != GameMode.SPECTATOR || !plugin.game().isRunning()) {
+            return;
+        }
+        int now = Bukkit.getCurrentTick();
+        UUID id = player.getUniqueId();
+        if (now - ghostWatchTick.getOrDefault(id, -100) < 5 || now - ghostMenuTick.getOrDefault(id, -100) < 20) {
+            return;
+        }
+        ghostMenuTick.put(id, now);
+        ghostBook(player);
+    }
+
+    /**
+     * The eliminated impostors' menu: a book, because its lines can be clicked by a spectator.
+     * Each sabotage that can be used right now is a button.
+     */
+    private void ghostBook(Player player) {
+        int wait = ghostCooldownLeft();
+        boolean ready = wait <= 0 && active == null && plugin.game().isRunning();
+        int elapsed = plugin.game().elapsed();
+        Component head = Component.text("SABOTAGE\n", NamedTextColor.DARK_RED, TextDecoration.BOLD)
+                .append(Component.text(!plugin.game().isRunning() ? "Not during a meeting.\n" : active != null ? active.display + " is running.\n"
+                        : wait > 0 ? "Ready in " + Text.time(wait) + ".\n" : "Click one.\n", NamedTextColor.DARK_GRAY).decoration(TextDecoration.BOLD, false));
+        List<Component> lines = new ArrayList<>();
+        for (SabotageType type : SabotageType.values()) {
+            Settings.Ability ability = plugin.settings().ability(type);
+            if (!ability.enabled) {
+                continue;
+            }
+            if (elapsed < ability.unlockSeconds) {
+                lines.add(Component.text(type.card + " " + Text.time(ability.unlockSeconds - elapsed) + "\n", NamedTextColor.GRAY));
+            } else if (ready) {
+                lines.add(Component.text("> " + type.display + "\n", NamedTextColor.DARK_RED)
+                        .clickEvent(ClickEvent.runCommand("/sabotage " + type.command))
+                        .hoverEvent(HoverEvent.showText(Component.text(type.description))));
+            } else {
+                lines.add(Component.text(type.display + "\n", NamedTextColor.DARK_GRAY));
+            }
+        }
+        // A page of a book holds about fourteen lines; the heading takes two of them.
+        List<Component> pages = new ArrayList<>();
+        for (int i = 0; i < lines.size() || pages.isEmpty(); i += 10) {
+            Component page = head;
+            for (int j = i; j < Math.min(lines.size(), i + 10); j++) {
+                page = page.append(lines.get(j).decoration(TextDecoration.BOLD, false));
+            }
+            pages.add(page);
+        }
+        player.openBook(Book.book(Component.text("Sabotage"), Component.text(plugin.settings().tabletName), pages));
     }
 
     /** How many sabotages have been triggered this match. */
@@ -234,9 +393,14 @@ public final class SabotageManager {
         int now = plugin.game().elapsed();
         plugin.disguises().tick();
         if (active != null && now >= activeUntil) {
-            undo(active);
+            SabotageType over = active;
             active = null;
+            finish(over, true);
         }
+        if (active == SabotageType.TAG) {
+            games.tick(activeLeft());
+        }
+        boolean first = announced.isEmpty();
         boolean unlockedSomething = false;
         for (SabotageType type : SabotageType.values()) {
             Settings.Ability ability = plugin.settings().ability(type);
@@ -251,8 +415,18 @@ public final class SabotageManager {
                 }
             }
         }
-        if (unlockedSomething) {
-            plugin.game().broadcast(Text.prefixed("<dark_red>The impostor has gained a new sabotage ability. Stay alert."));
+        // Everyone is told when sabotages begin. The later unlocks are the impostors' business.
+        if (unlockedSomething && first) {
+            plugin.game().broadcast(Text.prefixed("<dark_red>The impostor can sabotage from now on. Stay alert."));
+        }
+        tickGhosts();
+    }
+
+    /** One of the small games has ended by itself, before its second ran out here. */
+    void finished(SabotageType type) {
+        if (active == type) {
+            active = null;
+            plugin.hud().update();
         }
     }
 
@@ -322,35 +496,6 @@ public final class SabotageManager {
     }
 
     /**
-     * A ghost cannot click in a menu, so an eliminated impostor gets the list in chat, each
-     * sabotage that is ready as a button.
-     */
-    private void ghostList(Player player) {
-        int wait = ghostCooldownLeft();
-        Component line = Text.prefixed(wait > 0 ? "<gray>Sabotage is ready in <white><time></white>: " : active != null
-                ? "<gray>Waiting for <white><name></white> to end: " : "<gray>Click a sabotage: ",
-                "time", Text.time(wait), "name", active != null ? active.display : "");
-        boolean ready = wait <= 0 && active == null && plugin.game().isRunning();
-        int elapsed = plugin.game().elapsed();
-        for (SabotageType type : SabotageType.values()) {
-            Settings.Ability ability = plugin.settings().ability(type);
-            if (!ability.enabled) {
-                continue;
-            }
-            if (elapsed < ability.unlockSeconds) {
-                line = line.append(Component.text(type.display + " (" + Text.time(ability.unlockSeconds - elapsed) + ") ", NamedTextColor.DARK_GRAY));
-            } else if (ready) {
-                line = line.append(Component.text("[" + type.display + "]", NamedTextColor.RED)
-                        .clickEvent(ClickEvent.runCommand("/sabotage " + type.command))
-                        .hoverEvent(HoverEvent.showText(Component.text(type.description)))).append(Component.space());
-            } else {
-                line = line.append(Component.text(type.display + " ", NamedTextColor.GRAY));
-            }
-        }
-        player.sendMessage(line);
-    }
-
-    /**
      * Admin test: runs a sabotage right now, whatever its unlock time or cooldown. It hits every
      * living player (the impostor too, so an admin playing the impostor sees it) and leaves the
      * impostor's cooldown and the sabotage count alone.
@@ -401,17 +546,31 @@ public final class SabotageManager {
             case SPAWNER_LOCKDOWN -> {
                 // Nothing to do now: spawners are refused while this is the active sabotage.
             }
+            case PUMPKINS, HOT_POTATO, SNIPER, SPEED, TAG -> games.start(type, targets(type, everyone), Math.max(1, ability.durationSeconds));
         }
         boolean lasting = !type.instant && ability.durationSeconds > 0;
         if (lasting) {
             active = type;
-            activeUntil = game.elapsed() + ability.durationSeconds;
+            // The potato and the shot go off to the tick, on their own clock; this one only has to outlast them.
+            boolean ownClock = type == SabotageType.HOT_POTATO || type == SabotageType.SNIPER;
+            activeUntil = game.elapsed() + ability.durationSeconds + (ownClock ? 1 : 0);
         }
 
         // Everyone hears about the sabotage, but never who caused it.
         String duration = !lasting ? "" : ability.durationSeconds >= 120
                 ? " (" + Text.time(ability.durationSeconds) + ")" : " (" + ability.durationSeconds + "s)";
-        game.broadcastTitle(Text.mm("<dark_red><bold>SABOTAGE"), Text.mm("<red><name><gray><duration>", "name", type.display, "duration", duration), 3);
+        String tagged = type == SabotageType.TAG ? games.tagName() : null;
+        switch (type) {
+            case HOT_POTATO -> game.broadcastTitle(Text.mm("<red><bold>HOT POTATO!"),
+                    Text.mm("<yellow>Drop it, or it blows up! <gray>(" + ability.durationSeconds + "s)"), 3);
+            case SNIPER -> game.broadcastTitle(Text.mm("<red><bold>SNIPER! GET DOWN!"), Text.mm("<yellow>Crouch, now!"), 2);
+            case SPEED -> game.broadcastTitle(Text.mm("<red><bold>NEED FOR SPEED"),
+                    Text.mm("<yellow>Stand still and you explode <gray>" + duration.trim()), 3);
+            case TAG -> game.broadcastTitle(Text.mm("<red><bold>TAG!"), Text.mm(tagged == null ? "<yellow>Nobody is it"
+                    : "<white><name></white> <yellow>is it <gray>" + duration.trim(), "name", tagged == null ? "" : tagged), 3);
+            default -> game.broadcastTitle(Text.mm("<dark_red><bold>SABOTAGE"),
+                    Text.mm("<red><name><gray><duration>", "name", type.display, "duration", duration), 3);
+        }
         game.broadcast(Text.prefixed("<dark_red>Sabotage! <red><name></red><gray>: <desc><duration>", "name", type.display,
                 "desc", type.description, "duration", duration));
         Sfx sound = type == SabotageType.EARTHQUAKE ? Sfx.EARTHQUAKE : Sfx.SABOTAGE;
@@ -473,16 +632,21 @@ public final class SabotageManager {
             case BLACKOUT -> remove(PotionEffectType.DARKNESS, PotionEffectType.BLINDNESS);
             case EARTHQUAKE -> remove(PotionEffectType.MINING_FATIGUE, PotionEffectType.SLOWNESS, PotionEffectType.WEAKNESS);
             case RESOURCE_CRISIS -> plugin.tasks().jam(-1);
-            default -> undo(active);
+            default -> finish(active, false);
         }
         active = null;
     }
 
-    /** Puts back what a sabotage changed that does not wear off by itself. */
-    private void undo(SabotageType type) {
+    /**
+     * Puts back what a sabotage changed that does not wear off by itself. ranOut is true when its
+     * time is up, and false when a meeting or the end of the match cuts it short: only then does
+     * a potato not go off, the shot not come, and whoever is it live.
+     */
+    private void finish(SabotageType type, boolean ranOut) {
         switch (type) {
             case HIDDEN_NAMES -> plugin.hud().hideNametags(false);
             case SCRAMBLE -> plugin.disguises().endScramble();
+            case PUMPKINS, HOT_POTATO, SNIPER, SPEED, TAG -> games.finish(type, ranOut);
             default -> {
             }
         }
@@ -505,7 +669,7 @@ public final class SabotageManager {
         PlayerData pd = plugin.game().get(player);
         if (pd != null && pd.isImpostor() && !pd.alive && plugin.game().isActive()) {
             if (ghostMay(pd)) {
-                ghostList(player);
+                ghostBook(player);
             } else {
                 player.sendMessage(Text.prefixed(ghostRefusal()));
             }
@@ -517,7 +681,7 @@ public final class SabotageManager {
         }
         Menu menu = new Menu();
         if (plugin.pack().has(player)) {
-            // Drawn menu: a card per ability in two columns, the whole card clickable, and one status line.
+            // Drawn menu: a card per ability, three to a row, the whole card clickable, and one status line.
             List<MenuLayouts.AbilityCard> cards = new ArrayList<>();
             for (SabotageType type : SabotageType.values()) {
                 cards.add(card(type));
@@ -530,19 +694,20 @@ public final class SabotageManager {
                 if (card >= MenuLayouts.SABOTAGE_CARDS) {
                     break;
                 }
+                // A card this narrow has room for the name only, so its slots hold the tooltip and nothing to see.
                 ItemStack item = abilityItem(type);
                 ItemStack filler = Icons.filler(true, item.getItemMeta().customName(), item.getItemMeta().lore());
-                int first = MenuLayouts.slot(MenuLayouts.voteRow(card), MenuLayouts.voteCol(card));
-                for (int i = 0; i < MenuLayouts.BUTTON_WIDTH; i++) {
-                    menu.inventory.setItem(first + i, i == 0 ? item : filler);
+                int first = MenuLayouts.slot(MenuLayouts.thirdRow(card), MenuLayouts.thirdCol(card));
+                for (int i = 0; i < MenuLayouts.VOTE_THIRD_WIDTH; i++) {
+                    menu.inventory.setItem(first + i, filler);
                     menu.slots.put(first + i, type);
                 }
                 card++;
             }
         } else {
-            menu.inventory = Bukkit.createInventory(menu, 9, Text.mm("<dark_red>Sabotage"));
-            // Side by side in the middle of the row.
-            int slot = Math.max(0, (9 - SabotageType.values().length) / 2);
+            // One after the other, over as many rows as it takes.
+            menu.inventory = Bukkit.createInventory(menu, (SabotageType.values().length + 8) / 9 * 9, Text.mm("<dark_red>Sabotage"));
+            int slot = 0;
             for (SabotageType type : SabotageType.values()) {
                 menu.inventory.setItem(slot, abilityItem(type));
                 menu.slots.put(slot, type);

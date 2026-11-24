@@ -4,6 +4,35 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-24: version 1.3.0
+
+Version 1.2.0 is tagged and its jar kept; this one is `speedrunimpostor-1.3.0.jar`. Remove the
+older jar from `plugins` when you upload it.
+
+### Added
+- **Five new sabotages.** Those that kill, kill the ordinary way: the player respawns, nobody
+  is eliminated. All five hit the impostors too.
+  - **Halloween**: a carved pumpkin with Curse of Binding on every head for a minute. Helmets
+    are put back afterwards.
+  - **Hot Potato**: a potato in everyone's hand. Drop it (Q) within 5 seconds or it blows up.
+  - **Sniper! Get Down!**: anyone not crouching 2 seconds after the title is sniped.
+  - **Need for Speed**: for a minute, anyone who stands still for 3 seconds explodes.
+  - **Tag**: one player is it, and a hit passes it on. Whoever is it after 30 seconds dies.
+- **A menu for eliminated impostors.** A left click in the air, or `/sabotage`, opens a book
+  with every sabotage in it, each usable one a line to click. A line at the top of their
+  screen counts down to the next one and says when it is ready, and a note with a button
+  appears in chat each time one becomes ready.
+
+### Changed
+- **Sabotages unlock much earlier**: the first after 2:00 instead of 5:00, the last after
+  10:00 instead of 20:00. A server that already has a `config.yml` keeps the times in it: change
+  the `unlock-seconds` lines, or delete the `sabotage:` section to get the new defaults.
+- **An eliminated impostor can sabotage even when no impostor is left alive.**
+  `sabotage.ghost-needs-living-impostor: true` brings the old rule back.
+- The sabotage menu on the tablet has three narrower cards to a row, to hold thirteen.
+- Everyone is told once when sabotages become possible, not at every unlock. The impostors
+  are still told about each one.
+
 ## 2026-11-24: version 1.2.0
 
 Version 1.1.0 is tagged and its jar kept; this one is `speedrunimpostor-1.2.0.jar`. Remove the

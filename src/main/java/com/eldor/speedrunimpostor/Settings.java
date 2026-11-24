@@ -116,6 +116,12 @@ public final class Settings {
     /** Eliminated impostors can go on sabotaging for the ones still alive, on a cooldown of their own. */
     public boolean ghostSabotage;
     public int ghostSabotageCooldown;
+    /** True = an eliminated impostor can only sabotage while another impostor is alive. */
+    public boolean ghostNeedsImpostor;
+    /** Need for Speed: how long a player may stand still before they explode. */
+    public int speedStandStill;
+    /** Tag: how long whoever just passed it on cannot be tagged back. */
+    public int tagBackSeconds;
     public final Map<SabotageType, Ability> abilities = new EnumMap<>(SabotageType.class);
     public int fatigueLevel;
     /** Earthquake also slows and weakens; 0 leaves that effect out. */
@@ -292,6 +298,9 @@ public final class Settings {
         sabotageCooldown = Math.max(0, c.getInt("sabotage.cooldown-seconds", 120));
         ghostSabotage = c.getBoolean("sabotage.ghost-sabotage", true);
         ghostSabotageCooldown = Math.max(0, c.getInt("sabotage.ghost-cooldown-seconds", 75));
+        ghostNeedsImpostor = c.getBoolean("sabotage.ghost-needs-living-impostor", false);
+        speedStandStill = Math.max(1, c.getInt("sabotage.abilities.need-for-speed.stand-still-seconds", 3));
+        tagBackSeconds = Math.max(0, c.getInt("sabotage.abilities.tag.no-tag-back-seconds", 2));
         abilities.clear();
         for (SabotageType type : SabotageType.values()) {
             String path = "sabotage.abilities." + type.configKey + ".";

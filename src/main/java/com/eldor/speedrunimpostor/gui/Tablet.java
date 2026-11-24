@@ -81,8 +81,8 @@ public final class Tablet implements Listener {
                 && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 
-    /** The tablet, or the structure compass, which is kept in a player's hands the same way. */
-    private boolean locked(ItemStack item) {
+    /** The tablet, the structure compass or a role's own item: things a player is not to lose or put away. */
+    public boolean locked(ItemStack item) {
         return isTablet(item) || plugin.compass().isCompass(item) || plugin.roles().isRoleItem(item);
     }
 

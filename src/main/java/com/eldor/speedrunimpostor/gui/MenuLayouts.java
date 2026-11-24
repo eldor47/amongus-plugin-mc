@@ -42,8 +42,8 @@ public final class MenuLayouts {
     /** A single slot left of that: the button of a special role that has something to press. */
     public static final int ABILITY_COL = 2;
 
-    // ---- sabotage menu: cards in two columns over the first five rows, a status line on the last ----
-    public static final int SABOTAGE_CARDS = 10;
+    // ---- sabotage menu: narrow cards, three to a row over the first five rows, a status line on the last ----
+    public static final int SABOTAGE_CARDS = 15;
     public static final int SABOTAGE_STATUS_ROW = 5;
 
     // ---- confirmation screen: 4 rows ----
@@ -219,7 +219,7 @@ public final class MenuLayouts {
         return canvas.finish("Who is the impostor?", RED);
     }
 
-    /** One ability in the sabotage menu. Cards are placed like vote cards: card i on row i / 2. */
+    /** One ability in the sabotage menu. Cards are placed like the narrow vote cards: card i on row i / 3. */
     public record AbilityCard(String label, int color, boolean usable) {
     }
 
@@ -227,11 +227,11 @@ public final class MenuLayouts {
         MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_6);
         for (int card = 0; card < cards.size() && card < SABOTAGE_CARDS; card++) {
             AbilityCard ability = cards.get(card);
-            int row = voteRow(card);
-            int col = voteCol(card);
-            canvas.plate(row, col, HudFont.PLATE_CARD, ability.usable() ? RED : WHITE);
-            canvas.text(row, MenuCanvas.GRID_LEFT + (col + 1) * MenuCanvas.SLOT + 3,
-                    HudFont.fit(ability.label(), (BUTTON_WIDTH - 1) * MenuCanvas.SLOT - 5), ability.color());
+            int row = thirdRow(card);
+            int col = thirdCol(card);
+            canvas.plate(row, col, HudFont.PLATE_THIRD, ability.usable() ? RED : WHITE);
+            canvas.text(row, MenuCanvas.GRID_LEFT + col * MenuCanvas.SLOT + 4,
+                    HudFont.fit(ability.label(), VOTE_THIRD_WIDTH * MenuCanvas.SLOT - 7), ability.color());
         }
         canvas.text(SABOTAGE_STATUS_ROW, MenuCanvas.GRID_LEFT + 4,
                 HudFont.fit(status, MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4), statusColor);

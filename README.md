@@ -236,7 +236,7 @@ The server runs in online mode, so each tester needs their own Minecraft account
 |---|---|---|
 | Goal | Kill the Ender Dragon before time runs out | Run out the clock, or reduce the crew to one |
 | Kill | - | Sneak + swap-hands key (F), or `/eliminate`, within 3 blocks with line of sight |
-| Sabotage | - | `/sabotage` menu, eight abilities: see [Sabotages](#sabotages) |
+| Sabotage | - | `/sabotage` menu, thirteen abilities: see [Sabotages](#sabotages) |
 | Morph | - | The Morphling only: look like another player for a while. See [Morph](#morph) |
 | Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
 | Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |
@@ -272,7 +272,7 @@ The server runs in online mode, so each tester needs their own Minecraft account
   every meeting to listen and put back afterwards, and `/spectate` (or the spectator menu on
   the number keys) jumps them to any living player. They still have something to do: an
   eliminated crewmate gets [ghost tasks](#ghost-tasks), and an eliminated impostor can go on
-  [sabotaging](#sabotages) while another impostor is alive.
+  [sabotaging](#eliminated-impostors-keep-sabotaging) from a menu of their own.
 - **Tasks**: every player holds three at a time, dealt from a list of about 80 to fit where
   they are (shear 2 sheep, collect 10 obsidian, kill a piglin brute, ride a strider...).
   Finishing one pays an item, better the harder the task was, and brings a new task, so
@@ -295,35 +295,83 @@ The server runs in online mode, so each tester needs their own Minecraft account
 ## Sabotages
 
 One at a time, with a shared cooldown (`sabotage.cooldown-seconds`, 2 minutes). Each unlocks
-at its own point in the match; everyone is told when one is used, never by whom. A meeting
-ends whichever one is running.
-
-**Eliminated impostors keep sabotaging.** In a match with two or three impostors, one who has
-been killed or voted out can still trigger sabotages for the ones who are left. A ghost cannot
-click in a menu, so `/sabotage` gives them the list in chat with a button for each one that
-is ready, and `/sabotage blackout` works as always. The eliminated impostors wait on a
-cooldown of their own, shorter than the living ones' (`sabotage.ghost-cooldown-seconds`, 75
-seconds) and not shared with them; the first one is a full cooldown after the elimination.
-It stops when no impostor is left alive, so it never applies to a match with one impostor.
-`sabotage.ghost-sabotage: false` turns it off.
+at its own point in the match, the first after 2 minutes and the last after 10. Everyone is
+told when one is used, never by whom. A meeting ends whichever one is running.
 
 | Sabotage | Unlocks | What it does |
 |---|---|---|
-| Blackout | 5:00 | Darkness and Blindness for 15 seconds |
-| Rust | 7:00 | Removes iron ingots, raw iron, nuggets and iron blocks from every inventory, the impostor's too. Tools, armour and buckets are safe |
-| Hidden Names | 8:00 | Nobody can see anybody's name tag for 45 seconds |
-| Earthquake | 10:00 | Mining Fatigue III, Slowness II and Weakness for 20 seconds |
-| Spawner Lockdown | 12:00 | Blaze spawners produce nothing for 5 minutes |
-| Chaos | 15:00 | Teleports every living player 6-16 blocks in a random direction |
-| Identity Scramble | 18:00 | Every living player wears another one's skin and name for 30 seconds. **Off by default** |
-| Resource Crisis | 20:00 | No task progress is recorded for 60 seconds |
+| Blackout | 2:00 | Darkness and Blindness for 15 seconds |
+| Hidden Names | 2:30 | Nobody can see anybody's name tag for 45 seconds |
+| Halloween | 3:00 | A carved pumpkin with Curse of Binding is stuck on every head for a minute |
+| Rust | 3:30 | Removes iron ingots, raw iron, nuggets and iron blocks from every inventory, the impostor's too. Tools, armour and buckets are safe |
+| Earthquake | 4:00 | Mining Fatigue III, Slowness II and Weakness for 20 seconds |
+| Tag | 5:00 | One player is it and passes it on with a hit. Whoever is it after 30 seconds dies |
+| Spawner Lockdown | 5:30 | Blaze spawners produce nothing for 5 minutes |
+| Hot Potato | 6:00 | A potato in everyone's hand. Drop it within 5 seconds, or it blows up |
+| Sniper! Get Down! | 7:00 | Anyone not crouching 2 seconds later is sniped |
+| Chaos | 8:00 | Teleports every living player 6-16 blocks in a random direction |
+| Need for Speed | 9:00 | For a minute, anyone who stands still for 3 seconds explodes |
+| Identity Scramble | 10:00 | Every living player wears another one's skin and name for 30 seconds. **Off by default** |
+| Resource Crisis | 10:00 | No task progress is recorded for 60 seconds |
 
 Times, lengths, effect levels, the Rust item list and the mobs Spawner Lockdown stops are all
 under `sabotage.abilities` in `config.yml`; `enabled: false` removes an ability.
 
-In the tablet's sabotage menu each ability is a card: red when it can be used now, dim while
-it is locked. The line under the cards shows what they share: the cooldown, or which one is
-running. The tooltip of a card has its description and its own unlock time.
+**A server that already has a `config.yml` keeps its old unlock times**, because a value in
+the file always wins over a new default. To get the earlier ones, change the `unlock-seconds`
+lines, or delete the whole `sabotage:` section from the file and the defaults above apply.
+
+In the tablet's sabotage menu each ability is a card, three to a row: red when it can be used
+now, dim while it is locked. The line under the cards shows what they share: the cooldown, or
+which one is running. The tooltip of a card has its full name, its description and its own
+unlock time.
+
+### The ones that kill
+
+Tag, Hot Potato, Sniper and Need for Speed kill. That is always **an ordinary death**: the
+player respawns as after a fall or lava, at the checkpoint, after the usual wait. Nobody is
+eliminated by a sabotage, so they cost the crew time and nothing else. The death is announced
+in chat like any other ("Alex held the hot potato too long.").
+
+All five of the newer ones hit **the impostors too**. A player without a pumpkin or a potato
+would be the impostor, and the impostor can be it in Tag. `affect-impostor: false` on an
+ability changes that.
+
+- **Halloween.** The pumpkin covers most of the screen and cannot be taken off. A helmet that
+  was being worn is kept safe and put back when it ends.
+- **Hot Potato.** The potato is put **in the player's hand**, so the drop key (Q) is all it
+  takes. Whatever was in that hand comes back the moment the potato is dropped, or when it
+  goes off. It cannot be eaten, moved or put in a chest. A player whose hand holds the tablet
+  or the compass gets it in another slot, and that slot is selected for them.
+- **Sniper! Get Down!** A title fills the screen. Anyone who is crouching when the time is up
+  is safe; the shot comes exactly 2 seconds after the title (`duration-seconds`).
+- **Need for Speed.** Standing still means staying within a block and a half of one spot, so
+  jumping on the spot or turning round does not count as moving. A warning counts down above
+  the hotbar before it happens. A player who has just respawned gets the full time again.
+- **Tag.** Everyone sees who is it in a line at the top of the screen, and that player glows.
+  A hit passes it on and hurts nobody. Whoever just passed it on cannot be tagged straight
+  back for 2 seconds. If the player who is it leaves or is eliminated, someone else is it.
+
+### Eliminated impostors keep sabotaging
+
+An impostor who has been killed or voted out can go on triggering sabotages, on a cooldown of
+their own, shorter than the living ones' (`sabotage.ghost-cooldown-seconds`, 75 seconds) and
+not shared with them. The first one is a full cooldown after the elimination.
+
+A spectator cannot hold an item or click in a chest menu, so the game gives them this instead:
+
+- **A line at the top of the screen**, always there, counting down to the next sabotage and
+  saying "SABOTAGE READY" when it is.
+- **A left click in the air opens the menu**: a book with every sabotage in it, each one that
+  can be used right now as a line to click. `/sabotage` opens the same book.
+- A note with an "Open the menu" button in chat, once, each time a sabotage becomes ready.
+
+A left click on a player still does what it always does for a spectator, which is to watch
+that player.
+
+It works whether or not another impostor is still alive;
+`sabotage.ghost-needs-living-impostor: true` limits it to matches where one is, and
+`sabotage.ghost-sabotage: false` turns it off.
 
 ### Identity Scramble
 
@@ -873,7 +921,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `roles.morphling.enabled` | `true` | Whether an impostor can be dealt the Morphling, who has the disguise. See [Morph](#morph). `morph.enabled` is no longer read. |
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |
 | `sabotage.cooldown-seconds` | `120` | The wait between any two sabotages. |
-| `sabotage.ghost-sabotage` | `true` | An eliminated impostor can go on sabotaging while another impostor is alive. |
+| `sabotage.ghost-sabotage` | `true` | An eliminated impostor can go on sabotaging. |
+| `sabotage.ghost-needs-living-impostor` | `false` | `true` = only while another impostor is still alive. |
 | `sabotage.ghost-cooldown-seconds` | `75` | The eliminated impostors' own wait between two of their sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |

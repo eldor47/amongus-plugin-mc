@@ -60,6 +60,7 @@ each other directly; there is no event bus between them.
 | `GameManager` | The match itself: who is in it, roles, the clock, win conditions, start, end, reset, players joining and leaving |
 | `ImpostorPicker` | Chooses the impostors and remembers who has had the role, so it goes round. Plain Java, no Bukkit |
 | `PlayerData`, `Role`, `GameState` | One participant's state; the two roles; the four match states |
+| `SabotageGames` | The sabotages that are small games: Halloween, Hot Potato, Sniper, Need for Speed and Tag. `SabotageManager` starts and ends them; a death here is an ordinary one |
 | `KillManager` | The impostor's kill and the Sheriff's shot: target choice, range, line of sight, cooldown |
 | `RoleManager` | The special roles (`SpecialRole`): who is dealt which, what an admin asked for, the Janitor's clean, the Sniper's crossbow, the Wraith's walk, the Tracker's arrow, the Protector's protection (`blocked`, asked before every kill), the Traitor's turn, and the tablet's ability button (`button`, `quickUse`) |
 | `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |

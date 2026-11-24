@@ -562,6 +562,8 @@ public final class GameManager {
         if (player != null) {
             // A ghost is always themselves, whatever they looked like when they went.
             plugin.disguises().restore(player);
+            // What a sabotage is holding for them (a helmet, the item a potato pushed aside) drops with the rest.
+            plugin.sabotage().games().release(player);
             plugin.ghosts().makeGhost(player, dropAt != null ? dropAt : player.getLocation(), cause);
             listEveryoneFor(player);
         } else {
@@ -802,6 +804,7 @@ public final class GameManager {
         if (!pd.alive) {
             if (pd.pendingGhost) {
                 pd.pendingGhost = false;
+                plugin.sabotage().games().release(player);
                 plugin.ghosts().makeGhost(player, player.getLocation(), Cause.DISCONNECTED);
             } else if (player.getGameMode() != GameMode.SPECTATOR) {
                 player.setGameMode(GameMode.SPECTATOR);

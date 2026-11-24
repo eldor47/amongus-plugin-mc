@@ -108,6 +108,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(checkpoints, this);
         Bukkit.getPluginManager().registerEvents(disguises, this);
         Bukkit.getPluginManager().registerEvents(roles, this);
+        Bukkit.getPluginManager().registerEvents(sabotage.games(), this);
         // Players who are already online (a plugin reload) get the pack too.
         Bukkit.getOnlinePlayers().forEach(pack::send);
 
