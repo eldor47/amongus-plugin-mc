@@ -44,6 +44,8 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
         GameManager game = plugin.game();
         switch (command.getName().toLowerCase(Locale.ROOT)) {
             case "eliminate" -> plugin.kills().attempt(player);
+            case "ability" -> plugin.roles().ability(player, args);
+            case "track" -> plugin.roles().track(player, args);
             case "morph" -> {
                 if (args.length == 0) {
                     plugin.disguises().openMenu(player);
@@ -175,6 +177,9 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
                 if (sender instanceof Player morpher && plugin.disguises().canMorph(morpher)) {
                     options.addAll(plugin.disguises().targetNames(morpher));
                 }
+            } else if (name.equals("track") || name.equals("ability")) {
+                // Offered to everyone: the names are no secret, and so it does not show who the Tracker is.
+                plugin.game().participants().stream().filter(pd -> pd.alive || !pd.deathPublic).forEach(pd -> options.add(pd.name));
             } else if (name.equals("sabotage")) {
                 // Offered to everyone, so tab completion cannot be used to tell who the impostor is.
                 options.addAll(SabotageType.commands());

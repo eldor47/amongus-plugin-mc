@@ -370,6 +370,7 @@ public final class MeetingManager {
         Settings settings = plugin.settings();
         // Anyone counting down to a respawn comes back now, so they can be seated like everyone else.
         plugin.checkpoints().releaseAll();
+        plugin.roles().beforeMeeting();
         game.setState(GameState.MEETING);
         active = true;
         votes.clear();
@@ -955,6 +956,13 @@ public final class MeetingManager {
 
         if (ejected != null) {
             boolean wasImpostor = ejected.isImpostor();
+            if (plugin.roles().isJester(ejected)) {
+                // The one player who wanted this. The match is theirs, whatever else was going on.
+                game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name), Text.mm("<light_purple>They were the Jester!"), 5);
+                game.broadcast(Text.prefixed("<red><name> was ejected. <light_purple>They were the Jester, and that is what they wanted.", "name", ejected.name));
+                game.end(GameManager.Result.JESTER_WIN, ejected.name + " was the Jester, and was voted out.");
+                return;
+            }
             game.eliminate(ejected, Cause.EJECTED, ejected.returnLocation);
             String verdict = !settings.revealRole ? "Their role remains a mystery."
                     : wasImpostor ? "They were the Impostor." : "They were not the Impostor.";

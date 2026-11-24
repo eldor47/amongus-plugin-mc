@@ -271,7 +271,7 @@ public final class StructureCompass implements Listener {
         }
         // A morph counts down in the same line of the screen, and that matters more. So does the
         // answer to a kill.
-        if (holding(player) && !plugin.disguises().morphed(player) && !plugin.kills().justAnswered(player)) {
+        if (holding(player) && !plugin.disguises().morphed(player) && !plugin.kills().justAnswered(player) && !plugin.roles().busy(player)) {
             player.sendActionBar(status(kind, mine.target, here));
         }
     }

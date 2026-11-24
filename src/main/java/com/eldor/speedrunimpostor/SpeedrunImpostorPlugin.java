@@ -58,6 +58,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private BarterManager barter;
     private CheckpointManager checkpoints;
     private DisguiseManager disguises;
+    private com.eldor.speedrunimpostor.game.RoleManager roles;
     /** Marks every entity the plugin spawns with the id of the match that created it. */
     private NamespacedKey matchKey;
 
@@ -83,6 +84,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         barter = new BarterManager(this);
         checkpoints = new CheckpointManager(this);
         disguises = new DisguiseManager(this);
+        roles = new com.eldor.speedrunimpostor.game.RoleManager(this);
         // Match worlds from before a restart are never loaded again; remove their folders.
         worlds.cleanup();
 
@@ -105,13 +107,14 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(barter, this);
         Bukkit.getPluginManager().registerEvents(checkpoints, this);
         Bukkit.getPluginManager().registerEvents(disguises, this);
+        Bukkit.getPluginManager().registerEvents(roles, this);
         // Players who are already online (a plugin reload) get the pack too.
         Bukkit.getOnlinePlayers().forEach(pack::send);
 
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "role", "hud", "spectate", "morph"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "role", "hud", "spectate", "morph", "ability", "track"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -286,5 +289,9 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public DisguiseManager disguises() {
         return disguises;
+    }
+
+    public com.eldor.speedrunimpostor.game.RoleManager roles() {
+        return roles;
     }
 }

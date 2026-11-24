@@ -12,11 +12,13 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The impostor's proximity kill. Every check runs on the server. */
+/** The impostor's proximity kill, and the Sheriff's shot. Every check runs on the server. */
 public final class KillManager {
     /** How long the line above the hotbar is left to an answer about a kill, in ticks. */
     private static final int ANSWER_TICKS = 60;
@@ -30,16 +32,21 @@ public final class KillManager {
         this.plugin = plugin;
     }
 
-    /** True if this player is a living impostor in the current match. */
+    /** True if this player has the kill key in the current match: a living impostor, or the Sheriff. */
     public boolean isKiller(Player player) {
         PlayerData pd = plugin.game().get(player);
-        return pd != null && pd.alive && pd.isImpostor() && plugin.game().isActive();
+        return pd != null && pd.alive && (pd.isImpostor() || pd.special == SpecialRole.SHERIFF) && plugin.game().isActive();
     }
 
     /** True while the line above the hotbar should be left to what the player was just told. */
     public boolean justAnswered(Player player) {
         Integer at = answeredAt.get(player.getUniqueId());
         return at != null && Bukkit.getCurrentTick() - at < ANSWER_TICKS;
+    }
+
+    /** The player has just been told something above the hotbar that should stay there a moment. */
+    void answered(Player player) {
+        answeredAt.put(player.getUniqueId(), Bukkit.getCurrentTick());
     }
 
     public void forget(Player player) {
@@ -51,7 +58,8 @@ public final class KillManager {
         GameManager game = plugin.game();
         Settings settings = plugin.settings();
         PlayerData pd = game.get(player);
-        if (pd == null || !pd.isImpostor() || !pd.alive || !game.isActive()) {
+        boolean sheriff = pd != null && !pd.isImpostor() && pd.special == SpecialRole.SHERIFF;
+        if (pd == null || !(pd.isImpostor() || sheriff) || !pd.alive || !game.isActive()) {
             player.sendMessage(Text.prefixed("<red>Only the impostor can do that."));
             return;
         }
@@ -66,45 +74,62 @@ public final class KillManager {
             return;
         }
         if (game.elapsed() < pd.killReadyAt) {
-            String why = game.elapsed() < settings.killGrace ? "Kills unlock in " : "Kill on cooldown: ";
+            String why = game.elapsed() < settings.killGrace ? (sheriff ? "You can shoot in " : "Kills unlock in ")
+                    : (sheriff ? "Shot on cooldown: " : "Kill on cooldown: ");
             String time = Text.time(pd.killReadyAt - game.elapsed());
             refuse(player, "<red>" + why + time, "on cooldown for " + time);
             return;
         }
-        Player target = findTarget(player);
+        // The Sheriff can aim at anyone. That is the risk.
+        List<PlayerData> candidates = new ArrayList<>(sheriff ? game.living() : game.livingCrew());
+        candidates.remove(pd);
+        Player target = findTarget(player, candidates);
         if (target == null) {
-            explain(player);
+            explain(player, candidates, sheriff ? "player" : "crewmate");
             return;
         }
+        if (sheriff) {
+            plugin.roles().sheriffShot(player, pd, target);
+            return;
+        }
+        pd.killReadyAt = game.elapsed() + plugin.roles().killCooldown(pd);
+        strike(player, pd, target, "eliminated");
+    }
+
+    /**
+     * A kill that has been decided: the body, the count, what the killer is told, and the victim's
+     * elimination. The killer's cooldown has been set by whoever decided it.
+     */
+    void strike(Player killer, PlayerData pd, Player target, String how) {
+        GameManager game = plugin.game();
         PlayerData victim = game.get(target);
         Location where = target.getLocation();
-
         pd.kills++;
-        pd.killReadyAt = game.elapsed() + settings.killCooldown;
         plugin.bodies().spawn(target, where);
-        answeredAt.put(player.getUniqueId(), Bukkit.getCurrentTick());
-        player.sendActionBar(Text.mm("<red>You eliminated <name>. <gray>Next kill in <time>.", "name", victim.name,
-                "time", Text.time(settings.killCooldown)));
-        player.sendMessage(Text.prefixed("<red>You eliminated <name>.", "name", victim.name));
-        Sfx.KILL.play(plugin, player);
-        if (settings.killLogAttempts) {
-            plugin.getLogger().info("Kill by " + player.getName() + ": " + victim.name);
+        answered(killer);
+        killer.sendActionBar(Text.mm("<red>You " + how + " <name>. <gray>Next kill in <time>.", "name", victim.name,
+                "time", Text.time(Math.max(0, pd.killReadyAt - game.elapsed()))));
+        killer.sendMessage(Text.prefixed("<red>You " + how + " <name>.", "name", victim.name));
+        Sfx.KILL.play(plugin, killer);
+        if (plugin.settings().killLogAttempts) {
+            plugin.getLogger().info("Kill by " + killer.getName() + ": " + victim.name + (how.equals("eliminated") ? "" : " (" + how + ")"));
         }
         game.eliminate(victim, Cause.KILLED, where);
-        plugin.disguises().killed(player);
+        plugin.disguises().killed(killer);
+        plugin.roles().afterKill(killer);
     }
 
     /** No target: says whether nobody is near enough, or somebody is but cannot be seen. */
-    private void explain(Player impostor) {
+    private void explain(Player killer, List<PlayerData> candidates, String noun) {
         Settings settings = plugin.settings();
         Player nearest = null;
         double distance = Double.MAX_VALUE;
-        for (PlayerData other : plugin.game().livingCrew()) {
+        for (PlayerData other : candidates) {
             Player target = other.player();
-            if (!targetable(impostor, target)) {
+            if (!targetable(killer, target)) {
                 continue;
             }
-            double away = impostor.getLocation().distance(target.getLocation());
+            double away = killer.getLocation().distance(target.getLocation());
             if (away < distance) {
                 distance = away;
                 nearest = target;
@@ -113,17 +138,17 @@ public final class KillManager {
         String range = settings.killRange == Math.floor(settings.killRange)
                 ? String.valueOf((int) settings.killRange) : String.valueOf(settings.killRange);
         if (nearest == null) {
-            refuse(impostor, "<red>No crewmate anywhere near.", "no crewmate in this dimension");
+            refuse(killer, "<red>No " + noun + " anywhere near.", "no " + noun + " in this dimension");
         } else if (distance <= settings.killRange) {
-            refuse(impostor, "<red>A crewmate is within reach, but not in sight.",
+            refuse(killer, "<red>A " + noun + " is within reach, but not in sight.",
                     nearest.getName() + " is " + String.format("%.1f", distance) + " blocks away but not in sight");
         } else {
-            refuse(impostor, "<red>No crewmate within " + range + " blocks. <gray>The nearest is " + Math.round(distance) + " blocks away.",
-                    "the nearest crewmate, " + nearest.getName() + ", is " + String.format("%.1f", distance) + " blocks away (range " + range + ")");
+            refuse(killer, "<red>No " + noun + " within " + range + " blocks. <gray>The nearest is " + Math.round(distance) + " blocks away.",
+                    "the nearest " + noun + ", " + nearest.getName() + ", is " + String.format("%.1f", distance) + " blocks away (range " + range + ")");
         }
     }
 
-    /** Tells the impostor, and only them, that the key was taken and why nothing happened. */
+    /** Tells the killer, and only them, that the key was taken and why nothing happened. */
     private void refuse(Player player, String message, String forConsole) {
         int now = Bukkit.getCurrentTick();
         answeredAt.put(player.getUniqueId(), now);
@@ -137,27 +162,27 @@ public final class KillManager {
         }
     }
 
-    private boolean targetable(Player impostor, Player target) {
-        return target != null && !target.isDead() && target.getWorld() == impostor.getWorld()
+    private boolean targetable(Player killer, Player target) {
+        return target != null && !target.isDead() && target.getWorld() == killer.getWorld()
                 && target.getGameMode() != GameMode.SPECTATOR;
     }
 
-    /** The valid target closest to where the impostor is looking, or null. */
-    private Player findTarget(Player impostor) {
+    /** The valid target closest to where the killer is looking, or null. */
+    private Player findTarget(Player killer, List<PlayerData> candidates) {
         Settings settings = plugin.settings();
-        Location eye = impostor.getEyeLocation();
+        Location eye = killer.getEyeLocation();
         Vector direction = eye.getDirection();
         Player best = null;
         double bestDot = -2.0;
-        for (PlayerData other : plugin.game().livingCrew()) {
+        for (PlayerData other : candidates) {
             Player target = other.player();
-            if (!targetable(impostor, target)) {
+            if (!targetable(killer, target)) {
                 continue;
             }
-            if (impostor.getLocation().distance(target.getLocation()) > settings.killRange) {
+            if (killer.getLocation().distance(target.getLocation()) > settings.killRange) {
                 continue;
             }
-            if (settings.killLineOfSight && !impostor.hasLineOfSight(target)) {
+            if (settings.killLineOfSight && !killer.hasLineOfSight(target)) {
                 continue;
             }
             Vector to = target.getLocation().add(0, 1, 0).toVector().subtract(eye.toVector());

@@ -14,7 +14,9 @@ title SpeedrunImpostor test server
 
 set "ROOT=%~dp0"
 set "SERVER_DIR=%ROOT%test-server"
+rem The jar carries its version in its name; the test server always gets it as speedrunimpostor.jar.
 set "BUILT_JAR=%ROOT%target\speedrunimpostor.jar"
+for %%F in ("%ROOT%target\speedrunimpostor-*.jar") do set "BUILT_JAR=%%F"
 set "MEMORY=3G"
 
 set "PAPER_URL=https://fill-data.papermc.io/v1/objects/f9df8e19f4bdee97dbded48095391ea69c64342a4e19624db4f5e0d0136dfe0b/paper-26.3-253.jar"

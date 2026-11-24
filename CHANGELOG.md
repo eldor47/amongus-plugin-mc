@@ -4,9 +4,41 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-24: version 1.1.0
+
+The first build with a new version number. Version 1.0.0 is everything below this entry; its
+jar is kept, and the new one is called `speedrunimpostor-1.1.0.jar`, so remove the old jar
+from `plugins` when you upload it.
+
+### Added
+- **Special roles.** Players can be something on top of crewmate or impostor. Everyone is told
+  at the start which roles are in the match, never who has them; `/role` repeats your own.
+  - **Janitor** (impostor) makes a body disappear, so it is never found or reported.
+  - **Sniper** (impostor) carries a crossbow that loads itself when their kill is ready. Its
+    bolt kills a crewmate at any distance and can go on to kill a second one behind.
+  - **Wraith** (impostor) leaves their body standing and walks unseen for 20 seconds, within
+    40 blocks. A kill or the end of the time puts them back in the body.
+  - **Underdog** (impostor) has a 20 second kill cooldown once they are the last impostor.
+  - **Traitor**: when the impostors are out before minute 25 with at least 4 crewmates
+    alive, one crewmate becomes an impostor, once per match.
+  - **Sheriff** (crew) can kill. An impostor dies; shooting a crewmate kills the Sheriff.
+  - **Tracker** (crew) follows one player with an arrow and a distance at the top of the
+    screen (`/track`).
+  - **Jester** plays as a crewmate and wins alone if voted out.
+  - **Mini** and **Giant** change a player's size for the match.
+- **Roles can be switched on and off**, each one or all of them: `roles` in `config.yml`, or
+  `/impostor roles <name|all> <on|off>`.
+- **An admin can give a role to try it**: `/impostor role <player> <name>`, for the next
+  match or at once in a running one, with every cooldown cleared.
+- `/ability` uses what a role can do; `/impostor reveal` shows the roles as well as the sides.
+
+### Changed
+- The jar is named after its version (`target/speedrunimpostor-1.1.0.jar`).
+
 ## 2026-11-24
 
-After the second evening of matches, from its logs and what the players reported.
+After the second evening of matches, from its logs and what the players reported. These are
+the last changes of version 1.0.0.
 
 ### Changed
 - **The discussion beeps before voting opens.** Everyone in the meeting hears a beep on each

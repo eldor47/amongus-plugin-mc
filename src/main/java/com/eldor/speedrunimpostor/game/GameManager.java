@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 /** Owns the match lifecycle: start, timer, eliminations, win conditions and teardown. */
 public final class GameManager {
 
-    public enum Result { CREW_WIN, IMPOSTOR_WIN, DRAW, ABORTED }
+    public enum Result { CREW_WIN, IMPOSTOR_WIN, JESTER_WIN, DRAW, ABORTED }
 
     public enum Cause { KILLED, EJECTED, DISCONNECTED }
 
@@ -262,7 +262,9 @@ public final class GameManager {
         elapsed = 0;
         emptySeconds = 0;
         emergencyLeft = settings.emergencyMeetings;
+        plugin.roles().reset();
         assignRoles();
+        plugin.roles().assign();
 
         World main = plugin.worlds().overworld();
         if (settings.resetTime) {
@@ -275,6 +277,7 @@ public final class GameManager {
         for (Player player : candidates) {
             preparePlayer(player, spawn);
         }
+        plugin.roles().applyTraits();
 
         plugin.bodies().reset();
         plugin.checkpoints().reset();
@@ -309,6 +312,12 @@ public final class GameManager {
         Map<UUID, String> players = new java.util.LinkedHashMap<>();
         participants.forEach((id, pd) -> players.put(id, pd.name));
         int wanted = Math.min(plugin.settings().impostorCount, Math.max(0, players.size() - 1));
+        // Someone an admin gave a crew role for this match is kept out of the pick, while that leaves enough players.
+        for (UUID id : plugin.roles().forcedCrew()) {
+            if (players.size() > wanted && !preassigned.contains(id)) {
+                players.remove(id);
+            }
+        }
         List<UUID> forced = new ArrayList<>();
         for (UUID id : preassigned) {
             if (participants.containsKey(id) && forced.size() < plugin.settings().impostorCount) {
@@ -383,6 +392,7 @@ public final class GameManager {
         }
         broadcast(Text.prefixed("<green>The speedrun has begun! Defeat the Ender Dragon within <white><time></white>.",
                 "time", Text.time(plugin.settings().durationSeconds)));
+        plugin.roles().matchBegan();
         plugin.tablet().syncAll();
         plugin.compass().syncAll();
     }
@@ -392,7 +402,7 @@ public final class GameManager {
         Settings settings = plugin.settings();
         if (pd.isImpostor()) {
             if (withTitle) {
-                player.showTitle(Title.title(Text.mm("<red><bold>IMPOSTOR"), Text.mm("<gray>Stop the speedrun. Don't get caught."),
+                player.showTitle(Title.title(Text.mm("<red><bold>IMPOSTOR"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>Stop the speedrun. Don't get caught."),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
                 Sfx.ROLE_IMPOSTOR.play(plugin, player);
             }
@@ -406,9 +416,17 @@ public final class GameManager {
             if (!partners.isEmpty()) {
                 player.sendMessage(Text.mm("<gray> - Fellow impostors: <red><names>", "names", String.join(", ", partners)));
             }
+        } else if (pd.special == SpecialRole.JESTER) {
+            if (withTitle) {
+                player.showTitle(Title.title(Text.mm("<light_purple><bold>JESTER"), Text.mm("<gray>Get yourself voted out."),
+                        Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
+                Sfx.ROLE_CREW.play(plugin, player);
+            }
+            player.sendMessage(Text.mm("<light_purple><bold>You are the JESTER.</bold></light_purple> <gray>Only you can see this. You are on nobody's side."));
+            player.sendMessage(Text.mm("<gray> - To everyone else you are a crewmate, with a crewmate's tasks. The impostors can kill you."));
         } else {
             if (withTitle) {
-                player.showTitle(Title.title(Text.mm("<aqua><bold>CREWMATE"), Text.mm("<gray>Beat the dragon. Find the impostor."),
+                player.showTitle(Title.title(Text.mm("<aqua><bold>CREWMATE"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>Beat the dragon. Find the impostor."),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
                 Sfx.ROLE_CREW.play(plugin, player);
             }
@@ -416,6 +434,7 @@ public final class GameManager {
             player.sendMessage(Text.mm("<gray> - Kill the Ender Dragon before the timer runs out. Right-click your tablet (or use <white>/tasks</white>) to see your tasks."));
             player.sendMessage(Text.mm("<gray> - Found a body? Right-click it or use <white>/report</white>."));
         }
+        plugin.roles().describe(player, pd);
         if (settings.meetingsPerPlayer > 0) {
             player.sendMessage(Text.mm("<gray> - Emergency meeting: the <white>bell</white> on your tablet or <white>/meeting</white>, from anywhere. You can call <white><n></white> this match.",
                     "n", String.valueOf(settings.meetingsPerPlayer)));
@@ -471,6 +490,7 @@ public final class GameManager {
                 elapsed++;
                 plugin.sabotage().tick();
                 plugin.tasks().tick();
+                plugin.roles().tick();
                 checkDisconnects();
                 if (state == GameState.RUNNING && elapsed >= plugin.settings().durationSeconds) {
                     timeUp();
@@ -533,6 +553,8 @@ public final class GameManager {
             return;
         }
         pd.alive = false;
+        // Before they are made a ghost: what their role gave them is not theirs any more.
+        plugin.roles().onEliminated(pd);
         // A kill is nobody's business until the body is found or a meeting shows who is missing.
         if (cause != Cause.KILLED || plugin.settings().aliveCount.equals("instant")) {
             pd.deathPublic = true;
@@ -572,6 +594,11 @@ public final class GameManager {
         }
     }
 
+    /** A crewmate has taken the impostors' place: the impostor is no longer known to be gone. */
+    void traitorTurned() {
+        impostorsKnownGone = false;
+    }
+
     void markImpostorsKnownGone() {
         if (livingImpostors().isEmpty()) {
             impostorsKnownGone = true;
@@ -586,6 +613,9 @@ public final class GameManager {
         int imps = livingImpostors().size();
         if (crew == 0 && imps == 0) {
             end(Result.DRAW, "Nobody is left alive.");
+        } else if (imps == 0 && plugin.roles().turnTraitor()) {
+            // One of the crew has turned, and the match goes on.
+            return;
         } else if (imps == 0 && plugin.settings().crewWinsWhenImpostorsGone && !impostors().isEmpty()) {
             // Voted out, or gone for good after a disconnect. A match that never had an impostor goes on.
             end(Result.CREW_WIN, impostors().size() == 1 ? "The impostor is out of the match." : "Every impostor is out of the match.");
@@ -626,6 +656,8 @@ public final class GameManager {
         plugin.disguises().reset();
         plugin.compass().reset();
         plugin.bodies().clearAll();
+        List<String> roleLines = plugin.roles().summary();
+        plugin.roles().reset();
         plugin.hud().detachAll();
         plugin.tablet().syncAll();
         plugin.compass().syncAll();
@@ -634,6 +666,7 @@ public final class GameManager {
         String headline = switch (result) {
             case CREW_WIN -> "<green><bold>CREW WINS";
             case IMPOSTOR_WIN -> "<red><bold>IMPOSTOR WINS";
+            case JESTER_WIN -> "<light_purple><bold>JESTER WINS";
             case DRAW -> "<yellow><bold>NOBODY WINS";
             case ABORTED -> "<gray><bold>MATCH STOPPED";
         };
@@ -645,9 +678,13 @@ public final class GameManager {
             broadcast(Text.mm("<gray>There was no impostor this match."));
         } else {
             for (PlayerData imp : imps) {
-                broadcast(Text.mm("<gray>The impostor was <red><name></red> (<kills><status>).", "name", imp.name,
+                broadcast(Text.mm("<gray>The impostor was <red><name></red> (<role><kills><status>).", "name", imp.name,
+                        "role", plugin.roles().label(imp),
                         "kills", imp.kills + (imp.kills == 1 ? " kill" : " kills"), "status", imp.alive ? "" : ", eliminated"));
             }
+        }
+        for (String line : roleLines) {
+            broadcast(Text.mm(line));
         }
         int[] meter = plugin.tasks().meter();
         broadcast(Text.mm("<gray>Match time: <white><time></white>  Crew tasks: <white><done>/<total></white>  Sabotages: <white><sab></white>",
@@ -658,7 +695,8 @@ public final class GameManager {
         for (Player player : Bukkit.getOnlinePlayers()) {
             // Each player hears whether their own side won; onlookers hear the crew's result.
             PlayerData mine = get(player);
-            boolean won = mine != null && mine.isImpostor() ? result == Result.IMPOSTOR_WIN : result == Result.CREW_WIN;
+            boolean won = mine != null && mine.special == SpecialRole.JESTER ? result == Result.JESTER_WIN
+                    : mine != null && mine.isImpostor() ? result == Result.IMPOSTOR_WIN : result == Result.CREW_WIN;
             (won ? Sfx.VICTORY : Sfx.DEFEAT).play(plugin, player);
             anyGhost |= plugin.ghosts().isFlagged(player);
         }

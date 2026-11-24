@@ -16,8 +16,8 @@ No other plugin is required. A proximity voice chat mod is a good fit but is sep
 
 ## First install
 
-1. Build the jar with `mvn clean package`, or take `target/speedrunimpostor.jar` from someone
-   who has.
+1. Build the jar with `mvn clean package`, or take `target/speedrunimpostor-<version>.jar`
+   from someone who has.
 2. Upload it to the server's `plugins` folder and restart the server.
 3. On that first start the plugin creates `plugins/SpeedrunImpostor/` with:
 
@@ -86,7 +86,10 @@ sound comes from a game or another creator, keep it to private matches.
 
 ## Updating the plugin
 
-1. Replace `plugins/speedrunimpostor.jar` with the new one and restart.
+1. Delete the old jar from `plugins` (`speedrunimpostor.jar`, or `speedrunimpostor-<older
+   version>.jar`), upload the new one and restart. With two of them in the folder the server
+   finds the plugin twice and loads neither properly. Keep the old jar somewhere else if you
+   want to be able to go back.
 2. Your `config.yml` is kept exactly as it is. Settings that are new in the update are not
    written into your file; they use their default values until you add them. To see what is
    new, compare your file with the current

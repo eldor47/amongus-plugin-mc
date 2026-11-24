@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "picks", "reveal", "skip", "sabotage", "seed", "trades", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "trades", "reload", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -58,6 +58,26 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(Text.prefixed("<red>Role must be impostor or crewmate."));
                 } else {
                     game.assign(sender, target, role);
+                }
+            }
+            case "role" -> {
+                Player target = args.length < 3 ? null : Bukkit.getPlayerExact(args[1]);
+                if (args.length < 3) {
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " role <player> <" + String.join("|", com.eldor.speedrunimpostor.game.SpecialRole.ids())
+                            + "|" + String.join("|", com.eldor.speedrunimpostor.game.Trait.ids()) + "|none>"));
+                } else if (target == null) {
+                    sender.sendMessage(Text.prefixed("<red>That player is not online."));
+                } else {
+                    plugin.roles().force(sender, target, args[2]);
+                }
+            }
+            case "roles" -> {
+                if (args.length >= 3 && (args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) {
+                    plugin.roles().toggle(sender, args[1], args[2].equalsIgnoreCase("on"));
+                } else if (args.length == 1) {
+                    plugin.roles().list(sender);
+                } else {
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " roles [<name|all> <on|off>]"));
                 }
             }
             case "picks" -> picks(sender, args, label);
@@ -217,7 +237,9 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Text.prefixed("<yellow>Roles (only you can see this):"));
         for (PlayerData pd : game.participants()) {
             sender.sendMessage(Text.mm("<gray> - <white><name></white>: " + (pd.isImpostor() ? "<red>" : "<aqua>") + "<role> <dark_gray><state>",
-                    "name", pd.name, "role", pd.role.display(), "state", pd.alive ? (pd.online() ? "" : "(offline)") : "(eliminated)"));
+                    "name", pd.name, "role", pd.role.display() + (pd.special != null ? " (" + pd.special.display() + ")" : "")
+                            + (pd.trait != null ? " [" + pd.trait.display() + "]" : ""),
+                    "state", pd.alive ? (pd.online() ? "" : "(offline)") : "(eliminated)"));
         }
     }
 
@@ -276,6 +298,8 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"reset", "stop any match, return everyone to the lobby in survival and delete the match world"},
                 {"status", "match state without revealing roles"},
                 {"assign <player> <role>", "pick the impostor for the next match, or change a role mid-match"},
+                {"role <player> <role|none>", "give a special role or a size: for the next match, or at once during one"},
+                {"roles [<name|all> <on|off>]", "which special roles are switched on, and switch one"},
                 {"picks [reset]", "how often each player has been the impostor, which the next pick goes by"},
                 {"reveal", "privately list every role (not available to living players)"},
                 {"skip", "skip the current meeting phase"},
@@ -303,13 +327,25 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 case "seed" -> options.addAll(List.of("list", "add", "remove", "next"));
                 case "trades" -> options.addAll(List.of("reset", "10000"));
                 case "picks" -> options.add("reset");
-                case "assign" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+                case "assign", "role" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+                case "roles" -> {
+                    options.add("all");
+                    options.addAll(com.eldor.speedrunimpostor.game.SpecialRole.ids());
+                    options.addAll(com.eldor.speedrunimpostor.game.Trait.ids());
+                }
                 default -> {
                 }
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("assign")) {
             options.add("impostor");
             options.add("crewmate");
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("role")) {
+            options.addAll(com.eldor.speedrunimpostor.game.SpecialRole.ids());
+            options.addAll(com.eldor.speedrunimpostor.game.Trait.ids());
+            options.add("none");
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("roles")) {
+            options.add("on");
+            options.add("off");
         }
         String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
         options.removeIf(option -> !option.toLowerCase(Locale.ROOT).startsWith(prefix));

@@ -6,7 +6,7 @@
 
     <groupId>com.eldor</groupId>
     <artifactId>speedrunimpostor</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
 
     <name>SpeedrunImpostor</name>
@@ -40,7 +40,7 @@
                 <version>3.4.2</version>
                 <configuration>
                     <outputDirectory>${project.build.directory}</outputDirectory>
-                    <finalName>${project.artifactId}</finalName>
+                    <finalName>${project.artifactId}-${project.version}</finalName>
                 </configuration>
             </plugin>
         </plugins>

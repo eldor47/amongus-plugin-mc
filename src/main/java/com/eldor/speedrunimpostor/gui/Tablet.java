@@ -82,7 +82,7 @@ public final class Tablet implements Listener {
 
     /** The tablet, or the structure compass, which is kept in a player's hands the same way. */
     private boolean locked(ItemStack item) {
-        return isTablet(item) || plugin.compass().isCompass(item);
+        return isTablet(item) || plugin.compass().isCompass(item) || plugin.roles().isRoleItem(item);
     }
 
     /** True when this player should be carrying a tablet right now. */

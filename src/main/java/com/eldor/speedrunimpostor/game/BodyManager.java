@@ -327,6 +327,51 @@ public final class BodyManager {
         return best;
     }
 
+    /** Removes one body, as the Janitor does. Its victim is missed at the next meeting, not before. */
+    public void remove(Body body) {
+        if (bodies.remove(body.victim) == null) {
+            return;
+        }
+        body.location.getChunk();
+        for (UUID id : body.entities) {
+            Entity entity = Bukkit.getEntity(id);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        if (bodies.isEmpty()) {
+            stopWatching();
+        }
+    }
+
+    /**
+     * A standing copy of a living player, for the moment they are somewhere else (the Wraith).
+     * It looks the way the others see the player right now, cannot be hurt and is nobody's body.
+     */
+    public Mannequin spawnDecoy(Player player, Location location) {
+        return location.getWorld().spawn(location, Mannequin.class, entity -> {
+            entity.setProfile(ResolvableProfile.resolvableProfile(player.getPlayerProfile()));
+            entity.setImmovable(true);
+            entity.setInvulnerable(true);
+            entity.setSilent(true);
+            entity.setCollidable(false);
+            entity.setPersistent(true);
+            String name = player.getPlayerProfile().getName();
+            entity.customName(Component.text(name != null ? name : player.getName()));
+            entity.setCustomNameVisible(true);
+            entity.setDescription(Component.empty());
+            entity.setMainHand(player.getMainHand());
+            entity.setRotation(location.getYaw(), location.getPitch());
+            entity.setBodyYaw(location.getYaw());
+            if (entity.getEquipment() != null) {
+                entity.getEquipment().setArmorContents(player.getInventory().getArmorContents());
+                entity.getEquipment().setItemInMainHand(player.getInventory().getItemInMainHand().clone());
+                entity.getEquipment().setItemInOffHand(player.getInventory().getItemInOffHand().clone());
+            }
+            plugin.tag(entity);
+        });
+    }
+
     /** Removes every body. Chunks are loaded briefly if the bodies were left behind in unloaded areas. */
     public void clearAll() {
         for (Body body : bodies.values()) {

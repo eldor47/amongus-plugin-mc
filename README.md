@@ -42,7 +42,10 @@ Contents of this page:
 mvn clean package
 ```
 
-Copy `target/speedrunimpostor.jar` into the server's `plugins/` folder and start the server.
+Copy `target/speedrunimpostor-<version>.jar` into the server's `plugins/` folder and start
+the server. The jar carries its version in its name, so an older one stays what it was:
+remove the old jar from `plugins/` when you put a new one in, or the server finds the plugin
+twice. `releases/` on the build machine keeps the jars of earlier versions.
 `plugins/SpeedrunImpostor/config.yml` is created on first start; every number in the game
 design (timers, cooldowns, ranges, counts) lives there.
 
@@ -374,6 +377,39 @@ What server owners should know about Morph and Identity Scramble:
   Nothing else is affected.
 - Skins come from the players' Mojang profiles, so they need a server in online mode.
 
+## Roles
+
+A role is something a player is on top of being a crewmate or an impostor. At the start of a
+match everyone is told which roles are in it, never who has them (`roles.announce`), and each
+player is told their own; `/role` repeats it.
+
+| Role | Side | What it does |
+|---|---|---|
+| Janitor | impostor | Makes a body disappear: sneak and right-click it, or `/ability` beside it. Nobody can find or report it; the victim is missed at the next meeting. Own cooldown, 60 seconds |
+| Sniper | impostor | Carries a crossbow that loads itself whenever their kill is ready. Its bolt kills a crewmate at any distance and flies on, so it can kill a second one standing behind. A bolt that misses stays stuck where it landed. A shot, hit or miss, costs 60 seconds; the ordinary kill shares that cooldown |
+| Wraith | impostor | `/ability` leaves their body standing where they are, and for 20 seconds they walk unseen, up to 40 blocks from it. A kill, the end of the time, straying too far or `/ability` again puts them back in the body. The body cannot be hurt, but it stands there for anyone to notice |
+| Underdog | impostor | Once they are the last impostor alive, their kill cooldown is 20 seconds instead of 45. Only dealt when the match has two or more impostors |
+| Traitor | impostor | Not dealt at the start. When no impostor is left before minute 25 and at least 4 crewmates are alive, one crewmate becomes an impostor, once per match. Everyone is told that someone has turned, not who |
+| Sheriff | crew | Has the kill key (sneak + F, or `/eliminate`) and can aim it at anyone. An impostor dies. If the Sheriff shoots a crewmate, the Sheriff dies instead |
+| Tracker | crew | `/track <player>` puts a line at the top of their screen with an arrow to that player and the distance. It knows where the player was a few seconds ago, and keeps showing the last place if they die. Another player can be picked after a minute |
+| Jester | alone | Plays as a crewmate and wins alone, ending the match, if the crew votes them out. The impostors can kill them, and a Sheriff who shoots them does not die |
+| Mini / Giant | anyone | A size for the match: Mini fits through a gap one block high, Giant has to sneak through one two blocks high |
+
+**Who gets one.** Every impostor is dealt one of the impostor roles (`roles.impostor-role-chance`),
+two crewmates get a crew role (`roles.crew-roles-per-match`), one crewmate is the Jester when
+at least 7 play (`roles.jester.min-players`), and two players get a size
+(`roles.sizes-per-match`). No role is dealt twice in a match.
+
+**Switching roles on and off.** Each role has `enabled` under `roles` in `config.yml`, and
+`roles.enabled: false` turns all of them off. `/impostor roles` lists them, and
+`/impostor roles <name|all> <on|off>` switches one and writes it to `config.yml`.
+
+**Trying a role.** `/impostor role <player> <name>` gives a player a role: before a match it
+is for the next match (an impostor role makes them an impostor), during a match it takes
+effect at once with every cooldown cleared, changing their side if it has to. It works for a
+role that is switched off too. `none` takes a role away; `mini` and `giant` are names like the
+others. `/impostor reveal` shows who has what.
+
 ## Commands
 
 | Command | Who | What |
@@ -390,6 +426,8 @@ What server owners should know about Morph and Identity Scramble:
 | `/impostor skip` | admin | Skip the current meeting phase |
 | `/impostor sabotage <name>` | admin | Test a sabotage now, ignoring unlock times and cooldowns |
 | `/impostor set\|unset <room\|button\|fallback>` | admin | Save your position as a meeting location |
+| `/impostor role <player> <name\|none>` | admin | Give a special role or a size: for the next match, or at once in a running one |
+| `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
 | `/sabotage [name]` | impostor | Open the menu or trigger one directly. An eliminated impostor gets the list in chat |
@@ -399,6 +437,8 @@ What server owners should know about Morph and Identity Scramble:
 | `/ready` (`/skipdiscussion`) | players | Say you are ready to vote; enough of them cut the discussion short |
 | `/vote [player\|skip]` | players | Vote, or reopen the menu |
 | `/tasks`, `/role` | players | Open the tasks menu / show your role again |
+| `/ability [player]` | players with a role | Use what the role can do: the Janitor's clean, the Wraith's walk, the Tracker's pick |
+| `/track [player]` | Tracker | Follow that player; with no name, a list to click |
 | `/intel` | players | Read what the crew has learned so far: clues, cleared players, pointers |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |

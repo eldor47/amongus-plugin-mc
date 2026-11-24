@@ -152,7 +152,9 @@ public final class GameListener implements Listener {
         Player player = event.getPlayer();
         Body body = plugin.bodies().fromEntity(clicked);
         if (body != null) {
-            if (plugin.game().isLiving(player.getUniqueId()) && plugin.game().isRunning()) {
+            if (plugin.roles().cleans(player)) {
+                plugin.roles().clean(player, body);
+            } else if (plugin.game().isLiving(player.getUniqueId()) && plugin.game().isRunning()) {
                 plugin.meetings().report(player, body);
             }
         } else if (plugin.meetings().isStation(clicked)) {

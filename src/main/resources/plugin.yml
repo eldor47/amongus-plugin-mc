@@ -62,6 +62,14 @@ commands:
     description: Privately show your role again
     usage: /role
     permission: speedrunimpostor.play
+  ability:
+    description: Use what your special role can do
+    usage: /ability [player]
+    permission: speedrunimpostor.play
+  track:
+    description: Tracker - follow a player with an arrow
+    usage: /track [player]
+    permission: speedrunimpostor.play
 
 permissions:
   speedrunimpostor.admin:

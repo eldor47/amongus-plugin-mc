@@ -1,5 +1,6 @@
-# Build output (the plugin's and the seed finder's)
+# Build output (the plugin's and the seed finder's), and the jars kept of earlier versions
 target/
+releases/
 
 # Local servers: the test server and the seed finder's own server
 test-server/
