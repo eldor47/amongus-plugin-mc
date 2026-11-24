@@ -63,8 +63,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             case "role" -> {
                 Player target = args.length < 3 ? null : Bukkit.getPlayerExact(args[1]);
                 if (args.length < 3) {
-                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " role <player> <" + String.join("|", com.eldor.speedrunimpostor.game.SpecialRole.ids())
-                            + "|" + String.join("|", com.eldor.speedrunimpostor.game.Trait.ids()) + "|none>"));
+                    sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " role <player> <" + String.join("|", com.eldor.speedrunimpostor.game.SpecialRole.ids()) + "|none>"));
                 } else if (target == null) {
                     sender.sendMessage(Text.prefixed("<red>That player is not online."));
                 } else {
@@ -237,8 +236,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Text.prefixed("<yellow>Roles (only you can see this):"));
         for (PlayerData pd : game.participants()) {
             sender.sendMessage(Text.mm("<gray> - <white><name></white>: " + (pd.isImpostor() ? "<red>" : "<aqua>") + "<role> <dark_gray><state>",
-                    "name", pd.name, "role", pd.role.display() + (pd.special != null ? " (" + pd.special.display() + ")" : "")
-                            + (pd.trait != null ? " [" + pd.trait.display() + "]" : ""),
+                    "name", pd.name, "role", pd.role.display() + (pd.special != null ? " (" + pd.special.display() + ")" : ""),
                     "state", pd.alive ? (pd.online() ? "" : "(offline)") : "(eliminated)"));
         }
     }
@@ -298,7 +296,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"reset", "stop any match, return everyone to the lobby in survival and delete the match world"},
                 {"status", "match state without revealing roles"},
                 {"assign <player> <role>", "pick the impostor for the next match, or change a role mid-match"},
-                {"role <player> <role|none>", "give a special role or a size: for the next match, or at once during one"},
+                {"role <player> <role|none>", "give a special role: for the next match, or at once during one"},
                 {"roles [<name|all> <on|off>]", "which special roles are switched on, and switch one"},
                 {"picks [reset]", "how often each player has been the impostor, which the next pick goes by"},
                 {"reveal", "privately list every role (not available to living players)"},
@@ -331,7 +329,6 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 case "roles" -> {
                     options.add("all");
                     options.addAll(com.eldor.speedrunimpostor.game.SpecialRole.ids());
-                    options.addAll(com.eldor.speedrunimpostor.game.Trait.ids());
                 }
                 default -> {
                 }
@@ -341,7 +338,6 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             options.add("crewmate");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("role")) {
             options.addAll(com.eldor.speedrunimpostor.game.SpecialRole.ids());
-            options.addAll(com.eldor.speedrunimpostor.game.Trait.ids());
             options.add("none");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("roles")) {
             options.add("on");

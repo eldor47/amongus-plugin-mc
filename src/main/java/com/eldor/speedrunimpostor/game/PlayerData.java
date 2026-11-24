@@ -20,8 +20,6 @@ public final class PlayerData {
     public volatile Role role = Role.CREWMATE;
     /** The special role on top of the side, or null. */
     public volatile SpecialRole special;
-    /** Mini or Giant for this match, or null. */
-    public volatile Trait trait;
     /** Match second from which the role's own ability (a clean, a walk out of the body) is ready again. */
     public int abilityReadyAt;
     public volatile boolean alive = true;

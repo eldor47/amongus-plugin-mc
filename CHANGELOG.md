@@ -25,7 +25,6 @@ from `plugins` when you upload it.
   - **Tracker** (crew) follows one player with an arrow and a distance at the top of the
     screen (`/track`).
   - **Jester** plays as a crewmate and wins alone if voted out.
-  - **Mini** and **Giant** change a player's size for the match.
 - **Roles can be switched on and off**, each one or all of them: `roles` in `config.yml`, or
   `/impostor roles <name|all> <on|off>`.
 - **An admin can give a role to try it**: `/impostor role <player> <name>`, for the next

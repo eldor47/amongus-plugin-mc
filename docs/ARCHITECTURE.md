@@ -61,7 +61,7 @@ each other directly; there is no event bus between them.
 | `ImpostorPicker` | Chooses the impostors and remembers who has had the role, so it goes round. Plain Java, no Bukkit |
 | `PlayerData`, `Role`, `GameState` | One participant's state; the two roles; the four match states |
 | `KillManager` | The impostor's kill and the Sheriff's shot: target choice, range, line of sight, cooldown |
-| `RoleManager` | The special roles (`SpecialRole`) and sizes (`Trait`): who is dealt which, what an admin asked for, the Janitor's clean, the Sniper's crossbow, the Wraith's walk, the Tracker's arrow, the Traitor's turn |
+| `RoleManager` | The special roles (`SpecialRole`): who is dealt which, what an admin asked for, the Janitor's clean, the Sniper's crossbow, the Wraith's walk, the Tracker's arrow, the Traitor's turn |
 | `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |

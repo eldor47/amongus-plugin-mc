@@ -190,12 +190,11 @@ sabotage:
 # /impostor role <player> <name> gives a role to try it: for the next match, or at once in a
 # running one. /role tells a player theirs again.
 roles:
-  enabled: true                   # false = no special roles and no sizes at all
+  enabled: true                   # false = no special roles at all
   # At the start everyone is told which roles are in this match, never who has them.
   announce: true
   impostor-role-chance: 100       # percent: how likely an impostor is to be dealt one of the impostor roles
   crew-roles-per-match: 2         # how many crewmates get a crew role (Sheriff, Tracker). The Jester is extra
-  sizes-per-match: 2              # how many players are made Mini or Giant
 
   # --- impostors
   # Janitor: makes a body disappear (sneak + right-click it, or /ability beside it). The victim
@@ -248,14 +247,6 @@ roles:
   jester:
     enabled: true
     min-players: 7                # not dealt in a smaller match
-
-  # --- sizes, for anyone
-  mini:
-    enabled: true
-    size: 0.55                    # fits through a gap one block high
-  giant:
-    enabled: true
-    size: 1.3                     # has to sneak through a gap two blocks high
 
 # Morph: the impostor picks a living player (the head on the tablet, or /morph <player>) and
 # everyone sees the impostor with that player's skin and name for a while. It is not announced.

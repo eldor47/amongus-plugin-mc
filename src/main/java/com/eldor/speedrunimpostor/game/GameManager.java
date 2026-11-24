@@ -277,7 +277,6 @@ public final class GameManager {
         for (Player player : candidates) {
             preparePlayer(player, spawn);
         }
-        plugin.roles().applyTraits();
 
         plugin.bodies().reset();
         plugin.checkpoints().reset();

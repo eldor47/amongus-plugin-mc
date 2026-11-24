@@ -41,7 +41,6 @@ import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.CrossbowMeta;
@@ -95,7 +94,6 @@ public final class RoleManager implements Listener {
     private final NamespacedKey sizeKey;
     /** Asked for by an admin, for the next match. */
     private final Map<UUID, SpecialRole> forcedRoles = new LinkedHashMap<>();
-    private final Map<UUID, Trait> forcedTraits = new LinkedHashMap<>();
     private final Map<UUID, Walk> walks = new HashMap<>();
     private final Map<UUID, Track> tracks = new HashMap<>();
     /** Crewmates each Sniper bolt has killed. */
@@ -116,10 +114,6 @@ public final class RoleManager implements Listener {
 
     public boolean enabled(SpecialRole role) {
         return settings().rolesEnabled && settings().roleOn.getOrDefault(role, true);
-    }
-
-    public boolean enabled(Trait trait) {
-        return settings().rolesEnabled && settings().traitOn.getOrDefault(trait, true);
     }
 
     public boolean isJester(PlayerData pd) {
@@ -151,25 +145,17 @@ public final class RoleManager implements Listener {
         List<PlayerData> all = new ArrayList<>(game.participants());
         Collections.shuffle(all);
         Set<SpecialRole> used = EnumSet.noneOf(SpecialRole.class);
-        Set<Trait> usedTraits = EnumSet.noneOf(Trait.class);
         // What an admin asked for comes first, and does not care what is switched off.
         for (PlayerData pd : all) {
             pd.special = null;
-            pd.trait = null;
             pd.abilityReadyAt = 0;
             SpecialRole forced = forcedRoles.get(pd.id);
             if (forced != null && forced != SpecialRole.TRAITOR && forced.side() == pd.role) {
                 pd.special = forced;
                 used.add(forced);
             }
-            Trait trait = forcedTraits.get(pd.id);
-            if (trait != null) {
-                pd.trait = trait;
-                usedTraits.add(trait);
-            }
         }
         forcedRoles.clear();
-        forcedTraits.clear();
         if (!settings.rolesEnabled) {
             return;
         }
@@ -212,35 +198,6 @@ public final class RoleManager implements Listener {
         if (enabled(SpecialRole.JESTER) && !used.contains(SpecialRole.JESTER) && all.size() >= settings.jesterMinPlayers && !crew.isEmpty()) {
             crew.remove(0).special = SpecialRole.JESTER;
         }
-
-        List<Trait> sizes = new ArrayList<>();
-        for (Trait trait : Trait.values()) {
-            if (enabled(trait) && !usedTraits.contains(trait)) {
-                sizes.add(trait);
-            }
-        }
-        Collections.shuffle(sizes);
-        Collections.shuffle(all);
-        int wanted = Math.max(0, settings.traitsPerMatch - usedTraits.size());
-        for (PlayerData pd : all) {
-            if (wanted <= 0 || sizes.isEmpty()) {
-                break;
-            }
-            if (pd.trait == null) {
-                pd.trait = sizes.remove(0);
-                wanted--;
-            }
-        }
-    }
-
-    /** Once the players stand in the match world: the sizes are put on. */
-    void applyTraits() {
-        for (PlayerData pd : plugin.game().participants()) {
-            Player player = pd.player();
-            if (player != null) {
-                size(player, pd.trait);
-            }
-        }
     }
 
     /** The countdown is over. Everyone hears which roles are about, never who has them. */
@@ -256,14 +213,6 @@ public final class RoleManager implements Listener {
             for (PlayerData pd : plugin.game().participants()) {
                 if (pd.special == role) {
                     names.add(role.display());
-                    break;
-                }
-            }
-        }
-        for (Trait trait : Trait.values()) {
-            for (PlayerData pd : plugin.game().participants()) {
-                if (pd.trait == trait) {
-                    names.add(trait.display());
                     break;
                 }
             }
@@ -294,7 +243,7 @@ public final class RoleManager implements Listener {
         traitorUsed = false;
         for (Player player : Bukkit.getOnlinePlayers()) {
             strip(player);
-            size(player, null);
+            unsize(player);
         }
         if (fast != null) {
             fast.cancel();
@@ -310,9 +259,6 @@ public final class RoleManager implements Listener {
                 player.sendMessage(Text.mm("<gray> - Then it is <white><time></white> instead of <white><usual></white>.",
                         "time", Text.time(settings().underdogCooldown), "usual", Text.time(settings().killCooldown)));
             }
-        }
-        if (pd.trait != null) {
-            player.sendMessage(Text.mm("<gold><bold>" + pd.trait.display() + ".</bold></gold> <gray>" + pd.trait.description()));
         }
     }
 
@@ -423,7 +369,6 @@ public final class RoleManager implements Listener {
         if (player != null) {
             endWalk(player, null);
             strip(player);
-            size(player, null);
             clearTrack(pd.id, player);
         }
         if (pd.isImpostor()) {
@@ -800,25 +745,10 @@ public final class RoleManager implements Listener {
         endWalk(event.getPlayer(), null);
     }
 
-    /** A respawn after an ordinary death gives the player a fresh body: their size is put back on it. */
-    @EventHandler
-    public void onRespawn(PlayerRespawnEvent event) {
-        Player player = event.getPlayer();
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            PlayerData pd = plugin.game().isActive() ? plugin.game().get(player) : null;
-            if (player.isOnline() && pd != null && pd.alive && pd.trait != null) {
-                size(player, pd.trait);
-            }
-        });
-    }
-
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        GameManager game = plugin.game();
-        PlayerData pd = game.isActive() ? game.get(player) : null;
-        // A size left over from a match that ended while they were away, or their size in this one.
-        size(player, pd != null && pd.alive ? pd.trait : null);
+        unsize(player);
         for (UUID id : walks.keySet()) {
             Player unseen = Bukkit.getPlayer(id);
             if (unseen != null && unseen != player) {
@@ -931,22 +861,19 @@ public final class RoleManager implements Listener {
 
     // ------------------------------------------------------------------ sizes
 
-    /** Gives the player this size, or their own back with null. Only sizes this plugin gave are taken back. */
-    private void size(Player player, Trait trait) {
+    /**
+     * An early build of 1.1.0 made players Mini or Giant. Nothing does any more; this gives
+     * their own size back to anyone that build left small or large.
+     */
+    private void unsize(Player player) {
+        if (!player.getPersistentDataContainer().has(sizeKey, PersistentDataType.BYTE)) {
+            return;
+        }
         AttributeInstance scale = player.getAttribute(Attribute.SCALE);
-        if (scale == null) {
-            return;
+        if (scale != null) {
+            scale.setBaseValue(1.0);
         }
-        boolean ours = player.getPersistentDataContainer().has(sizeKey, PersistentDataType.BYTE);
-        if (trait == null) {
-            if (ours) {
-                scale.setBaseValue(1.0);
-                player.getPersistentDataContainer().remove(sizeKey);
-            }
-            return;
-        }
-        scale.setBaseValue(trait == Trait.MINI ? settings().miniScale : settings().giantScale);
-        player.getPersistentDataContainer().set(sizeKey, PersistentDataType.BYTE, (byte) 1);
+        player.getPersistentDataContainer().remove(sizeKey);
     }
 
     // ------------------------------------------------------------------ players' commands
@@ -977,25 +904,20 @@ public final class RoleManager implements Listener {
 
     // ------------------------------------------------------------------ admin
 
-    /** /impostor role &lt;player&gt; &lt;role|size|none&gt;: for the next match, or at once during one. */
+    /** /impostor role &lt;player&gt; &lt;role|none&gt;: for the next match, or at once during one. */
     public void force(CommandSender sender, Player target, String word) {
         GameManager game = plugin.game();
         SpecialRole role = SpecialRole.parse(word);
-        Trait trait = Trait.parse(word);
         boolean none = word.equalsIgnoreCase("none");
-        if (role == null && trait == null && !none) {
+        if (role == null && !none) {
             sender.sendMessage(Text.prefixed("<red>Unknown role. Options: <white><roles></white>, or none.",
-                    "roles", String.join(", ", SpecialRole.ids()) + ", " + String.join(", ", Trait.ids())));
+                    "roles", String.join(", ", SpecialRole.ids())));
             return;
         }
         if (!game.isActive()) {
             if (none) {
                 forcedRoles.remove(target.getUniqueId());
-                forcedTraits.remove(target.getUniqueId());
                 sender.sendMessage(Text.prefixed("<green><name> gets whatever the next match deals them.", "name", target.getName()));
-            } else if (trait != null) {
-                forcedTraits.put(target.getUniqueId(), trait);
-                sender.sendMessage(Text.prefixed("<green><name> will be <trait> in the next match.", "name", target.getName(), "trait", trait.display()));
             } else if (role == SpecialRole.TRAITOR) {
                 sender.sendMessage(Text.prefixed("<red>The Traitor only appears during a match. Use this command once one is running."));
             } else {
@@ -1011,19 +933,10 @@ public final class RoleManager implements Listener {
             sender.sendMessage(Text.prefixed("<red><name> is not playing in this match.", "name", target.getName()));
             return;
         }
-        if (trait != null) {
-            pd.trait = trait;
-            size(target, trait);
-            target.sendMessage(Text.prefixed("<yellow>An admin has made you " + trait.display() + "."));
-            sender.sendMessage(Text.prefixed("<green><name> is <trait> now.", "name", target.getName(), "trait", trait.display()));
-            return;
-        }
         endWalk(target, null);
         clearTrack(pd.id, target);
         if (none) {
             pd.special = null;
-            pd.trait = null;
-            size(target, null);
             strip(target);
             target.sendMessage(Text.prefixed("<yellow>An admin has taken your role away."));
             sender.sendMessage(Text.prefixed("<green><name> has no special role now.", "name", target.getName()));
@@ -1060,13 +973,8 @@ public final class RoleManager implements Listener {
             sender.sendMessage(Text.mm("<gray> - <white><id></white> <dark_gray>(<side>)</dark_gray> " + (settings.roleOn.getOrDefault(role, true) ? "<green>on" : "<red>off"),
                     "id", role.id(), "side", role == SpecialRole.JESTER ? "alone" : role.side() == Role.IMPOSTOR ? "impostor" : "crew"));
         }
-        for (Trait trait : Trait.values()) {
-            sender.sendMessage(Text.mm("<gray> - <white><id></white> <dark_gray>(size)</dark_gray> " + (settings.traitOn.getOrDefault(trait, true) ? "<green>on" : "<red>off"),
-                    "id", trait.id()));
-        }
         List<String> waiting = new ArrayList<>();
         forcedRoles.forEach((id, role) -> waiting.add(nameOf(id) + " = " + role.id()));
-        forcedTraits.forEach((id, trait) -> waiting.add(nameOf(id) + " = " + trait.id()));
         if (!waiting.isEmpty()) {
             sender.sendMessage(Text.mm("<gray>Asked for in the next match: <white><list>", "list", String.join(", ", waiting)));
         }
@@ -1080,7 +988,6 @@ public final class RoleManager implements Listener {
     /** /impostor roles &lt;name|all&gt; &lt;on|off&gt;: switches a role on or off and writes it to config.yml. */
     public void toggle(CommandSender sender, String word, boolean on) {
         SpecialRole role = SpecialRole.parse(word);
-        Trait trait = Trait.parse(word);
         String path;
         String what;
         if (word.equalsIgnoreCase("all")) {
@@ -1091,13 +998,9 @@ public final class RoleManager implements Listener {
             path = "roles." + role.id() + ".enabled";
             what = "The " + role.display() + " is";
             settings().roleOn.put(role, on);
-        } else if (trait != null) {
-            path = "roles." + trait.id() + ".enabled";
-            what = trait.display() + " is";
-            settings().traitOn.put(trait, on);
         } else {
             sender.sendMessage(Text.prefixed("<red>Unknown role. Options: <white><roles></white>, or all.",
-                    "roles", String.join(", ", SpecialRole.ids()) + ", " + String.join(", ", Trait.ids())));
+                    "roles", String.join(", ", SpecialRole.ids())));
             return;
         }
         plugin.getConfig().set(path, on);

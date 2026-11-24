@@ -174,13 +174,10 @@ public final class Settings {
     public boolean rolesEnabled;
     public boolean rolesAnnounce;
     public final Map<com.eldor.speedrunimpostor.game.SpecialRole, Boolean> roleOn = new EnumMap<>(com.eldor.speedrunimpostor.game.SpecialRole.class);
-    public final Map<com.eldor.speedrunimpostor.game.Trait, Boolean> traitOn = new EnumMap<>(com.eldor.speedrunimpostor.game.Trait.class);
     /** Chance, in percent, that an impostor is dealt a role. */
     public int impostorRoleChance;
     /** How many crewmates are dealt a crew role (the Jester is extra). */
     public int crewRolesPerMatch;
-    /** How many players are made Mini or Giant. */
-    public int traitsPerMatch;
     public int jesterMinPlayers;
     public int janitorCooldown;
     public int sniperCooldown;
@@ -197,8 +194,6 @@ public final class Settings {
     public int traitorMinCrew;
     public int traitorGrace;
     public boolean traitorAnnounce;
-    public double miniScale;
-    public double giantScale;
     /** How long a match waits with nobody online before it is called off. */
     public int abandonSeconds;
 
@@ -342,12 +337,8 @@ public final class Settings {
         for (com.eldor.speedrunimpostor.game.SpecialRole role : com.eldor.speedrunimpostor.game.SpecialRole.values()) {
             roleOn.put(role, c.getBoolean("roles." + role.id() + ".enabled", true));
         }
-        for (com.eldor.speedrunimpostor.game.Trait trait : com.eldor.speedrunimpostor.game.Trait.values()) {
-            traitOn.put(trait, c.getBoolean("roles." + trait.id() + ".enabled", true));
-        }
         impostorRoleChance = Math.max(0, Math.min(100, c.getInt("roles.impostor-role-chance", 100)));
         crewRolesPerMatch = Math.max(0, c.getInt("roles.crew-roles-per-match", 2));
-        traitsPerMatch = Math.max(0, c.getInt("roles.sizes-per-match", 2));
         jesterMinPlayers = Math.max(1, c.getInt("roles.jester.min-players", 7));
         janitorCooldown = Math.max(0, c.getInt("roles.janitor.cooldown-seconds", 60));
         sniperCooldown = Math.max(1, c.getInt("roles.sniper.cooldown-seconds", 60));
@@ -363,8 +354,6 @@ public final class Settings {
         traitorMinCrew = Math.max(2, c.getInt("roles.traitor.min-crew", 4));
         traitorGrace = Math.max(0, c.getInt("roles.traitor.grace-seconds", 30));
         traitorAnnounce = c.getBoolean("roles.traitor.announce", true);
-        miniScale = Math.max(0.3, Math.min(1.0, c.getDouble("roles.mini.size", 0.55)));
-        giantScale = Math.max(1.0, Math.min(2.0, c.getDouble("roles.giant.size", 1.3)));
         seeds.clear();
         List<?> listed = c.getList("world.seeds");
         if (listed != null) {

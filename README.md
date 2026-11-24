@@ -393,12 +393,10 @@ player is told their own; `/role` repeats it.
 | Sheriff | crew | Has the kill key (sneak + F, or `/eliminate`) and can aim it at anyone. An impostor dies. If the Sheriff shoots a crewmate, the Sheriff dies instead |
 | Tracker | crew | `/track <player>` puts a line at the top of their screen with an arrow to that player and the distance. It knows where the player was a few seconds ago, and keeps showing the last place if they die. Another player can be picked after a minute |
 | Jester | alone | Plays as a crewmate and wins alone, ending the match, if the crew votes them out. The impostors can kill them, and a Sheriff who shoots them does not die |
-| Mini / Giant | anyone | A size for the match: Mini fits through a gap one block high, Giant has to sneak through one two blocks high |
 
 **Who gets one.** Every impostor is dealt one of the impostor roles (`roles.impostor-role-chance`),
-two crewmates get a crew role (`roles.crew-roles-per-match`), one crewmate is the Jester when
-at least 7 play (`roles.jester.min-players`), and two players get a size
-(`roles.sizes-per-match`). No role is dealt twice in a match.
+two crewmates get a crew role (`roles.crew-roles-per-match`), and one crewmate is the Jester
+when at least 7 play (`roles.jester.min-players`). No role is dealt twice in a match.
 
 **Switching roles on and off.** Each role has `enabled` under `roles` in `config.yml`, and
 `roles.enabled: false` turns all of them off. `/impostor roles` lists them, and
@@ -407,8 +405,7 @@ at least 7 play (`roles.jester.min-players`), and two players get a size
 **Trying a role.** `/impostor role <player> <name>` gives a player a role: before a match it
 is for the next match (an impostor role makes them an impostor), during a match it takes
 effect at once with every cooldown cleared, changing their side if it has to. It works for a
-role that is switched off too. `none` takes a role away; `mini` and `giant` are names like the
-others. `/impostor reveal` shows who has what.
+role that is switched off too. `none` takes a role away. `/impostor reveal` shows who has what.
 
 ## Commands
 
@@ -426,7 +423,7 @@ others. `/impostor reveal` shows who has what.
 | `/impostor skip` | admin | Skip the current meeting phase |
 | `/impostor sabotage <name>` | admin | Test a sabotage now, ignoring unlock times and cooldowns |
 | `/impostor set\|unset <room\|button\|fallback>` | admin | Save your position as a meeting location |
-| `/impostor role <player> <name\|none>` | admin | Give a special role or a size: for the next match, or at once in a running one |
+| `/impostor role <player> <name\|none>` | admin | Give a special role: for the next match, or at once in a running one |
 | `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
