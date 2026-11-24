@@ -288,10 +288,13 @@ public final class MatchWorlds implements Listener {
             sender.sendMessage(Text.prefixed("<red>The match world could not be created; see the console. "
                     + "Set <white>world.fresh-each-match: false</white> to play in the server's own world."));
         };
+        // The endings matter. F3+C copies "/execute in minecraft:<world name> run tp ...", and
+        // Ninjabrain Bot tells the dimension from how that name ends: "overworld", "the_nether"
+        // or "the_end". With any other ending it ignores the throw.
         step(fail, () -> {
-            made[0] = create(base, World.Environment.NORMAL, numeric);
+            made[0] = create(base + "_overworld", World.Environment.NORMAL, numeric);
             step(fail, () -> {
-                made[1] = create(base + "_nether", World.Environment.NETHER, numeric);
+                made[1] = create(base + "_the_nether", World.Environment.NETHER, numeric);
                 step(fail, () -> {
                     made[2] = create(base + "_the_end", World.Environment.THE_END, numeric);
                     preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {

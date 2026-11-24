@@ -47,6 +47,10 @@ impostors).
   player completes an objective now.
 - **A ghost's advancements are not announced.** A ghost following a player into the Nether
   earned "We Need to Go Deeper" too, which read as if the crew had got there.
+- **Ninjabrain Bot ignored eye throws in match worlds.** It reads the dimension from how the
+  world's name in the F3+C text ends (`overworld`, `the_nether`, `the_end`), and a match
+  overworld was called `sri_match_<id>`. The three worlds are now named
+  `sri_match_<id>_overworld`, `_the_nether` and `_the_end`.
 
 ## 2026-11-22
 
