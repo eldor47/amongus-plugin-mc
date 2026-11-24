@@ -64,6 +64,7 @@ each other directly; there is no event bus between them.
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
 | `TaskManager` | Personal tasks (dealing, rotation, swapping, rewards), shared crew objectives, the crew meter with its clues and items |
+| `GhostTasks` | What an eliminated crewmate can still do: tasks done by being somewhere (WATCH, TOUCH, FIND_STRUCTURE), each worth part of a task on the crew meter. Owned by `TaskManager` |
 | `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
 | `DisguiseManager` | Making a player look like another: the impostor's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |

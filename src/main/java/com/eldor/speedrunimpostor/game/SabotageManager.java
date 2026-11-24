@@ -8,6 +8,9 @@ import com.eldor.speedrunimpostor.gui.MenuLayouts;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -127,6 +130,8 @@ public final class SabotageManager {
     private SabotageType active;
     private int activeUntil;
     private int readyAt;
+    /** The cooldown of the eliminated impostors, which is their own and shorter. */
+    private int ghostReadyAt;
     private int count;
 
     public SabotageManager(SpeedrunImpostorPlugin plugin) {
@@ -138,7 +143,34 @@ public final class SabotageManager {
         active = null;
         activeUntil = 0;
         readyAt = 0;
+        ghostReadyAt = 0;
         count = 0;
+    }
+
+    /**
+     * True for an eliminated impostor who may still sabotage: only while an impostor is alive to
+     * sabotage for, so never in a match with a single impostor.
+     */
+    public boolean ghostMay(PlayerData pd) {
+        return pd != null && pd.isImpostor() && !pd.alive && plugin.settings().ghostSabotage
+                && plugin.game().isActive() && !plugin.game().livingImpostors().isEmpty();
+    }
+
+    public int ghostCooldownLeft() {
+        return Math.max(0, ghostReadyAt - plugin.game().elapsed());
+    }
+
+    /** An impostor has just been eliminated. Their first sabotage as a ghost is one cooldown away. */
+    void impostorDied(PlayerData pd) {
+        if (!ghostMay(pd)) {
+            return;
+        }
+        ghostReadyAt = Math.max(ghostReadyAt, plugin.game().elapsed() + plugin.settings().ghostSabotageCooldown);
+        Player player = pd.player();
+        if (player != null) {
+            player.sendMessage(Text.prefixed("<red>You can still sabotage for the impostors who are left: <white>/sabotage</white>. "
+                    + "<gray>Your first one is ready in <white><time></white>.", "time", Text.time(plugin.settings().ghostSabotageCooldown)));
+        }
     }
 
     /** How many sabotages have been triggered this match. */
@@ -209,9 +241,9 @@ public final class SabotageManager {
             Settings.Ability ability = plugin.settings().ability(type);
             if (ability.enabled && now >= ability.unlockSeconds && announced.add(type) && ability.unlockSeconds > 0) {
                 unlockedSomething = true;
-                for (PlayerData imp : plugin.game().livingImpostors()) {
+                for (PlayerData imp : plugin.game().impostors()) {
                     Player player = imp.player();
-                    if (player != null) {
+                    if (player != null && (imp.alive || ghostMay(imp))) {
                         player.sendMessage(Text.prefixed("<red>New sabotage unlocked: <white><name></white>. <gray>Use /sabotage.", "name", type.display));
                         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 0.7f);
                     }
@@ -237,8 +269,13 @@ public final class SabotageManager {
     public void activate(Player player, SabotageType type) {
         GameManager game = plugin.game();
         PlayerData pd = game.get(player);
-        if (pd == null || !pd.isImpostor() || !pd.alive || !game.isActive()) {
+        if (pd == null || !pd.isImpostor() || !game.isActive()) {
             player.sendMessage(Text.prefixed("<red>Only the impostor can do that."));
+            return;
+        }
+        boolean ghost = !pd.alive;
+        if (ghost && !ghostMay(pd)) {
+            player.sendMessage(Text.prefixed(ghostRefusal()));
             return;
         }
         Settings.Ability ability = plugin.settings().ability(type);
@@ -259,16 +296,57 @@ public final class SabotageManager {
             player.sendMessage(Text.prefixed("<red>Another sabotage is still active."));
             return;
         }
-        if (cooldownLeft() > 0) {
-            player.sendMessage(Text.prefixed("<red>Sabotage is on cooldown for <time>.", "time", Text.time(cooldownLeft())));
+        int wait = ghost ? ghostCooldownLeft() : cooldownLeft();
+        if (wait > 0) {
+            player.sendMessage(Text.prefixed("<red>Sabotage is on cooldown for <time>.", "time", Text.time(wait)));
             return;
         }
 
         count++;
-        readyAt = game.elapsed() + plugin.settings().sabotageCooldown;
+        // The living and the eliminated impostors each wait on their own clock.
+        int cooldown = ghost ? plugin.settings().ghostSabotageCooldown : plugin.settings().sabotageCooldown;
+        if (ghost) {
+            ghostReadyAt = game.elapsed() + cooldown;
+        } else {
+            readyAt = game.elapsed() + cooldown;
+        }
         apply(type, false);
-        player.sendMessage(Text.prefixed("<gray>Sabotage triggered. Next one in <white><time></white>.", "time", Text.time(plugin.settings().sabotageCooldown)));
+        player.sendMessage(Text.prefixed("<gray>Sabotage triggered. Next one in <white><time></white>.", "time", Text.time(cooldown)));
         plugin.hud().update();
+    }
+
+    private String ghostRefusal() {
+        return !plugin.settings().ghostSabotage ? "<red>Eliminated impostors cannot sabotage on this server."
+                : "<red>No impostor is left alive to sabotage for.";
+    }
+
+    /**
+     * A ghost cannot click in a menu, so an eliminated impostor gets the list in chat, each
+     * sabotage that is ready as a button.
+     */
+    private void ghostList(Player player) {
+        int wait = ghostCooldownLeft();
+        Component line = Text.prefixed(wait > 0 ? "<gray>Sabotage is ready in <white><time></white>: " : active != null
+                ? "<gray>Waiting for <white><name></white> to end: " : "<gray>Click a sabotage: ",
+                "time", Text.time(wait), "name", active != null ? active.display : "");
+        boolean ready = wait <= 0 && active == null && plugin.game().isRunning();
+        int elapsed = plugin.game().elapsed();
+        for (SabotageType type : SabotageType.values()) {
+            Settings.Ability ability = plugin.settings().ability(type);
+            if (!ability.enabled) {
+                continue;
+            }
+            if (elapsed < ability.unlockSeconds) {
+                line = line.append(Component.text(type.display + " (" + Text.time(ability.unlockSeconds - elapsed) + ") ", NamedTextColor.DARK_GRAY));
+            } else if (ready) {
+                line = line.append(Component.text("[" + type.display + "]", NamedTextColor.RED)
+                        .clickEvent(ClickEvent.runCommand("/sabotage " + type.command))
+                        .hoverEvent(HoverEvent.showText(Component.text(type.description)))).append(Component.space());
+            } else {
+                line = line.append(Component.text(type.display + " ", NamedTextColor.GRAY));
+            }
+        }
+        player.sendMessage(line);
     }
 
     /**
@@ -424,6 +502,14 @@ public final class SabotageManager {
 
     public void openMenu(Player player) {
         PlayerData pd = plugin.game().get(player);
+        if (pd != null && pd.isImpostor() && !pd.alive && plugin.game().isActive()) {
+            if (ghostMay(pd)) {
+                ghostList(player);
+            } else {
+                player.sendMessage(Text.prefixed(ghostRefusal()));
+            }
+            return;
+        }
         if (pd == null || !pd.isImpostor() || !pd.alive || !plugin.game().isActive()) {
             player.sendMessage(Text.prefixed("<red>Only the impostor can do that."));
             return;

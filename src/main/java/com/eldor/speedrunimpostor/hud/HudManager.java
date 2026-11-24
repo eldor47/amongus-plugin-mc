@@ -402,6 +402,17 @@ public final class HudManager {
         lines.add(Component.empty());
         if (!pd.alive) {
             lines.add(Text.mm("<dark_gray>You are a ghost"));
+            if (plugin.sabotage().ghostMay(pd)) {
+                int wait = plugin.sabotage().ghostCooldownLeft();
+                lines.add(Text.mm("<gray>Sabotage: " + (plugin.sabotage().unlockedCount() == 0 ? "<dark_gray>LOCKED"
+                        : plugin.sabotage().active() != null ? "<yellow>ACTIVE" : wait > 0 ? "<yellow>" + Text.time(wait) : "<green>READY")));
+            } else if (!pd.isImpostor() && !pd.tasks.isEmpty() && plugin.settings().tasksEnabled) {
+                lines.add(Text.mm("<aqua>Ghost tasks"));
+                for (PlayerTask task : pd.tasks) {
+                    String progress = task.def.amount > 1 ? " " + task.progress + "/" + task.def.amount : "";
+                    lines.add(Text.mm("<white><task><gray><progress>", "task", task.def.name, "progress", progress));
+                }
+            }
         } else if (pd.isImpostor()) {
             // Private section: this scoreboard belongs to the impostor alone.
             lines.add(Text.mm("<red><bold>YOU ARE THE IMPOSTOR"));

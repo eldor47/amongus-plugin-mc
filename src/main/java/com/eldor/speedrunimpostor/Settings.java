@@ -113,6 +113,9 @@ public final class Settings {
     public Location fallbackLocation;
 
     public int sabotageCooldown;
+    /** Eliminated impostors can go on sabotaging for the ones still alive, on a cooldown of their own. */
+    public boolean ghostSabotage;
+    public int ghostSabotageCooldown;
     public final Map<SabotageType, Ability> abilities = new EnumMap<>(SabotageType.class);
     public int fatigueLevel;
     /** Earthquake also slows and weakens; 0 leaves that effect out. */
@@ -254,6 +257,8 @@ public final class Settings {
         fallbackLocation = readLocation(c.getConfigurationSection("meeting.fallback-location"));
 
         sabotageCooldown = Math.max(0, c.getInt("sabotage.cooldown-seconds", 120));
+        ghostSabotage = c.getBoolean("sabotage.ghost-sabotage", true);
+        ghostSabotageCooldown = Math.max(0, c.getInt("sabotage.ghost-cooldown-seconds", 75));
         abilities.clear();
         for (SabotageType type : SabotageType.values()) {
             String path = "sabotage.abilities." + type.configKey + ".";

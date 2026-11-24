@@ -125,6 +125,11 @@ meeting:
 
 sabotage:
   cooldown-seconds: 120           # shared cooldown between any two sabotages
+  # An eliminated impostor can go on sabotaging for the impostors who are still alive, with
+  # /sabotage, on a cooldown of their own that the living ones do not share. It only applies
+  # while an impostor is alive, so never in a match with one impostor.
+  ghost-sabotage: true
+  ghost-cooldown-seconds: 75
   abilities:
     blackout:
       enabled: true

@@ -545,6 +545,8 @@ public final class GameManager {
         } else {
             pd.pendingGhost = true;
         }
+        plugin.tasks().ghosts().begin(pd);
+        plugin.sabotage().impostorDied(pd);
         if (cause != Cause.EJECTED && state == GameState.RUNNING) {
             checkWin();
         }

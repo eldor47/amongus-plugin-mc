@@ -73,7 +73,13 @@ import java.util.function.Predicate;
  */
 public final class TaskManager implements Listener {
 
-    public enum TaskType { COLLECT, MINE, SMELT, CRAFT, KILL, FIND_STRUCTURE, ENTER, SHEAR, RIDE, TRADE, BREED, PEARL }
+    public enum TaskType {
+        COLLECT, MINE, SMELT, CRAFT, KILL, FIND_STRUCTURE, ENTER, SHEAR, RIDE, TRADE, BREED, PEARL,
+        /** Ghosts only: stay close to living players. */
+        WATCH,
+        /** Ghosts only: fly into a block. */
+        TOUCH
+    }
 
     /** Where a task can be done. A task is only dealt to a player who is there. */
     public enum Stage {
@@ -130,6 +136,8 @@ public final class TaskManager implements Listener {
         private boolean nearby;
         /** PEARL: how far one throw has to carry. */
         private double distance;
+        /** WATCH: how long the ghost has to stay with each player. */
+        int seconds;
         private Material icon;
         private final Set<Material> materials = new HashSet<>();
         private final Set<EntityType> entities = new HashSet<>();
@@ -158,7 +166,7 @@ public final class TaskManager implements Listener {
         }
 
         private boolean hasTargets() {
-            return type == TaskType.PEARL || edible || hostile || animal || !materials.isEmpty() || !entities.isEmpty()
+            return type == TaskType.PEARL || type == TaskType.WATCH || edible || hostile || animal || !materials.isEmpty() || !entities.isEmpty()
                     || !structures.isEmpty() || !dimensions.isEmpty();
         }
 
@@ -201,6 +209,8 @@ public final class TaskManager implements Listener {
                     return Material.WHEAT;
                 case PEARL:
                     return Material.ENDER_PEARL;
+                case WATCH:
+                    return Material.SPYGLASS;
                 case KILL: {
                     // The mob's spawn egg, which is the closest thing the game has to a picture of it.
                     Material egg = entities.stream().min(Comparator.comparing(Enum::name))
@@ -222,14 +232,19 @@ public final class TaskManager implements Listener {
         public final TaskDef def;
         public int progress;
         /** Match seconds the player has spent somewhere this task cannot be done. */
-        private int away;
+        int away;
+        /** WATCH: the seconds a ghost has spent with each living player. */
+        final Map<UUID, Integer> watched = new HashMap<>();
+        /** WATCH: the seconds with the player being watched right now, 0 when there is none. */
+        int watching;
 
-        private PlayerTask(TaskDef def) {
+        PlayerTask(TaskDef def) {
             this.def = def;
         }
     }
 
     private final SpeedrunImpostorPlugin plugin;
+    private final GhostTasks ghosts;
     private final List<TaskDef> pool = new ArrayList<>();
     private final List<TaskDef> special = new ArrayList<>();
     private final Set<String> specialDone = new LinkedHashSet<>();
@@ -277,10 +292,16 @@ public final class TaskManager implements Listener {
 
     public TaskManager(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
+        this.ghosts = new GhostTasks(plugin, this);
         loadDefinitions();
     }
 
     // ------------------------------------------------------------------ config
+
+    /** What eliminated crewmates can still do. */
+    public GhostTasks ghosts() {
+        return ghosts;
+    }
 
     public void loadDefinitions() {
         YamlConfiguration file = plugin.dataFile("tasks.yml");
@@ -371,7 +392,9 @@ public final class TaskManager implements Listener {
             if (def == null) {
                 continue;
             }
-            if (!ids.add(def.id)) {
+            if (def.type == TaskType.WATCH || def.type == TaskType.TOUCH) {
+                plugin.getLogger().warning("tasks.yml: task '" + def.id + "': " + def.type + " is a task for ghosts and belongs under ghosts.pool; skipped.");
+            } else if (!ids.add(def.id)) {
                 plugin.getLogger().warning("tasks.yml: there are two tasks with the id '" + def.id + "'; the second one is skipped.");
             } else if (def.after != null && special.stream().noneMatch(objective -> objective.id.equals(def.after))) {
                 plugin.getLogger().warning("tasks.yml: task '" + def.id + "' waits for the crew objective '" + def.after
@@ -380,6 +403,7 @@ public final class TaskManager implements Listener {
                 pool.add(def);
             }
         }
+        ghosts.load(file);
         if (plugin.getConfig().contains("tasks.pool", true)) {
             plugin.getLogger().info("config.yml still has a tasks.pool list. It is no longer read: the personal tasks, their"
                     + " rewards and the clue milestones are in tasks.yml now.");
@@ -419,7 +443,7 @@ public final class TaskManager implements Listener {
         }
     }
 
-    private TaskDef parse(Map<?, ?> raw, String source) {
+    TaskDef parse(Map<?, ?> raw, String source) {
         String id = String.valueOf(raw.get("id"));
         TaskType type;
         try {
@@ -470,6 +494,7 @@ public final class TaskManager implements Listener {
             def.nearby = false;
         }
         def.distance = raw.get("distance") instanceof Number number ? Math.max(1, number.doubleValue()) : 30;
+        def.seconds = raw.get("seconds") instanceof Number number ? Math.max(1, number.intValue()) : 20;
         if (raw.get("icon") != null) {
             Material icon = Material.matchMaterial(String.valueOf(raw.get("icon")));
             if (icon != null && icon.isItem()) {
@@ -502,6 +527,7 @@ public final class TaskManager implements Listener {
                 }
             }
             case PEARL -> plugin.getLogger().warning("Task '" + def.id + "': a PEARL task takes no targets, only a distance.");
+            case WATCH -> plugin.getLogger().warning("Task '" + def.id + "': a WATCH task takes no targets, only an amount and seconds.");
             case ENTER -> {
                 switch (lower) {
                     case "nether", "the_nether" -> def.dimensions.add(World.Environment.NETHER);
@@ -525,8 +551,9 @@ public final class TaskManager implements Listener {
                 }
                 if (lower.startsWith("#")) {
                     NamespacedKey key = NamespacedKey.fromString(lower.substring(1));
-                    String first = def.type == TaskType.MINE ? Tag.REGISTRY_BLOCKS : Tag.REGISTRY_ITEMS;
-                    String second = def.type == TaskType.MINE ? Tag.REGISTRY_ITEMS : Tag.REGISTRY_BLOCKS;
+                    boolean blocks = def.type == TaskType.MINE || def.type == TaskType.TOUCH;
+                    String first = blocks ? Tag.REGISTRY_BLOCKS : Tag.REGISTRY_ITEMS;
+                    String second = blocks ? Tag.REGISTRY_ITEMS : Tag.REGISTRY_BLOCKS;
                     Tag<Material> tag = key != null ? Bukkit.getTag(first, key, Material.class) : null;
                     if (tag == null && key != null) {
                         tag = Bukkit.getTag(second, key, Material.class);
@@ -598,7 +625,7 @@ public final class TaskManager implements Listener {
     }
 
     /** A note about the player's own tasks, which stays a little shorter than the crew's intel. */
-    private void taskNote(Player player, String message, String... placeholders) {
+    void taskNote(Player player, String message, String... placeholders) {
         note(player, Math.max(4, plugin.settings().noticeSeconds * 2 / 3), message, placeholders);
     }
 
@@ -781,6 +808,8 @@ public final class TaskManager implements Listener {
             done += pd.tasksDone;
             goal += pd.tasksPruned ? Math.min(pd.tasksDone, goalPerCrewmate) : goalPerCrewmate;
         }
+        // What the ghosts did comes on top: it fills the meter without making it any longer.
+        done += ghosts.credit();
         return new int[] {Math.min(done, goal), goal};
     }
 
@@ -904,6 +933,7 @@ public final class TaskManager implements Listener {
         }
         int now = plugin.game().elapsed();
         boolean checkStructures = now % 2 == 0;
+        ghosts.tick(checkStructures);
         for (PlayerData pd : plugin.game().living()) {
             Player player = pd.player();
             if (player == null || player.isDead()) {
@@ -964,7 +994,7 @@ public final class TaskManager implements Listener {
         return def.type == TaskType.FIND_STRUCTURE && checkStructures && insideStructure(player.getLocation(), def);
     }
 
-    private boolean insideStructure(Location location, TaskDef def) {
+    boolean insideStructure(Location location, TaskDef def) {
         World world = location.getWorld();
         for (Structure structure : def.structures) {
             if (world.hasStructureAt(Position.block(location), structure)) {

@@ -244,7 +244,9 @@ The server runs in online mode, so each tester needs their own Minecraft account
 - **Eliminated players** become spectators, drop their items where they died (so blaze rods
   and eyes of ender are never lost), and can only chat with other ghosts. They are brought to
   every meeting to listen and put back afterwards, and `/spectate` (or the spectator menu on
-  the number keys) jumps them to any living player.
+  the number keys) jumps them to any living player. They still have something to do: an
+  eliminated crewmate gets [ghost tasks](#ghost-tasks), and an eliminated impostor can go on
+  [sabotaging](#sabotages) while another impostor is alive.
 - **Tasks**: every player holds three at a time, dealt from a list of about 80 to fit where
   they are (shear 2 sheep, collect 10 obsidian, kill a piglin brute, ride a strider...).
   Finishing one pays an item, better the harder the task was, and brings a new task, so
@@ -269,6 +271,15 @@ The server runs in online mode, so each tester needs their own Minecraft account
 One at a time, with a shared cooldown (`sabotage.cooldown-seconds`, 2 minutes). Each unlocks
 at its own point in the match; everyone is told when one is used, never by whom. A meeting
 ends whichever one is running.
+
+**Eliminated impostors keep sabotaging.** In a match with two or three impostors, one who has
+been killed or voted out can still trigger sabotages for the ones who are left. A ghost cannot
+click in a menu, so `/sabotage` gives them the list in chat with a button for each one that
+is ready, and `/sabotage blackout` works as always. The eliminated impostors wait on a
+cooldown of their own, shorter than the living ones' (`sabotage.ghost-cooldown-seconds`, 75
+seconds) and not shared with them; the first one is a full cooldown after the elimination.
+It stops when no impostor is left alive, so it never applies to a match with one impostor.
+`sabotage.ghost-sabotage: false` turns it off.
 
 | Sabotage | Unlocks | What it does |
 |---|---|---|
@@ -360,7 +371,7 @@ What server owners should know about Morph and Identity Scramble:
 | `/impostor set\|unset <room\|button\|fallback>` | admin | Save your position as a meeting location |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
-| `/sabotage [name]` | impostor | Open the menu or trigger one directly |
+| `/sabotage [name]` | impostor | Open the menu or trigger one directly. An eliminated impostor gets the list in chat |
 | `/morph [player]` | impostor | Look like that living player for a while; with no name, pick from a menu or change back |
 | `/report` | players | Report a body within 4 blocks |
 | `/meeting` | players | Call an emergency meeting |
@@ -465,6 +476,24 @@ or structure is close. The comments in the file explain the rest, the reward lis
 The plugin keeps `tasks.yml` up to date for you: as long as you have not edited the file, an
 update replaces it with its own, so new tasks arrive by themselves. Once you edit it, it is
 yours and is never touched.
+
+### Ghost tasks
+
+An eliminated crewmate holds two ghost tasks at a time and gets a new one for each one
+finished. A ghost flies and cannot touch anything, so these are done by being somewhere:
+
+| Kind | Examples |
+|---|---|
+| Watch | Watch over 2 players for 20 seconds each, stay with one player for 90 seconds. The ghost has to be within 12 blocks; in a group the players count one after the other |
+| Touch | Touch a diamond ore, a monster spawner, ancient debris; dive into lava. Flying into the block, or right next to it, is enough |
+| Visit | Visit a village, a ruined portal, a Nether fortress, a bastion |
+
+Each one counts **half** a task on the crew meter (`ghosts.value` in `tasks.yml`), so two of
+them move it by one. They fill the meter without making it longer, and what the meter pays
+goes to the living. The ghost's tasks are shown above their hotbar, and `/tasks` and the
+sidebar list them. A ghost only changes dimension by jumping to a player, so a task for
+another dimension makes way after 20 seconds. Eliminated impostors get none. The list is
+`ghosts.pool` in `tasks.yml`; `ghosts.enabled: false` turns ghost tasks off.
 
 ### Crew objectives
 
@@ -765,6 +794,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `morph.enabled` | `false` | The impostor's disguise. See [Morph](#morph). |
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |
 | `sabotage.cooldown-seconds` | `120` | The wait between any two sabotages. |
+| `sabotage.ghost-sabotage` | `true` | An eliminated impostor can go on sabotaging while another impostor is alive. |
+| `sabotage.ghost-cooldown-seconds` | `75` | The eliminated impostors' own wait between two of their sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |
 | `hud.notices` | `screen` | Where clues, cleared players, structure pointers and "new task" notes are shown: `screen` (a line near the top for a few seconds), `chat` or `both`. The tablet's intel log keeps them either way. |

@@ -10,6 +10,14 @@ After the first evening of matches with a full lobby (ten to twelve players, two
 impostors).
 
 ### Added
+- **Ghost tasks.** An eliminated crewmate holds two tasks made for a ghost: watch over living
+  players, fly into a block (a diamond ore, a spawner, lava), visit a structure. Each one
+  counts half a task on the crew meter, so the dead keep helping the living towards the
+  clues and items it pays. They are shown above the ghost's hotbar (`ghosts` in `tasks.yml`).
+- **Eliminated impostors keep sabotaging.** In a match with two or three impostors, one who
+  is out can still trigger sabotages with `/sabotage` while another impostor is alive, on a
+  cooldown of their own that is shorter than the living impostors' and not shared with them
+  (`sabotage.ghost-sabotage`, `sabotage.ghost-cooldown-seconds`: 75).
 - **The crew can win by removing the impostors.** With
   `match.crew-wins-when-impostors-gone: true` the match ends with a crew win as the meeting
   closes that voted out the last impostor, and also when the last impostor is removed for

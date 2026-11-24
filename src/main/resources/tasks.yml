@@ -166,6 +166,33 @@ clues:
 #          (village, fortress, bastion, stronghold).
 # A player is never dealt a task they hold already or one they would finish on the spot, and
 # no task twice in a match as long as there are others.
+# Ghost tasks: what an eliminated crewmate can still do for the crew. A ghost flies and cannot
+# touch anything, so these are done by being somewhere. Eliminated impostors get none.
+#   WATCH           stay within watch-range blocks of <amount> different living players,
+#                   <seconds> with each
+#   TOUCH           fly into, or right next to, a block of one of the targets
+#   FIND_STRUCTURE  be inside a structure
+# "stage" works as it does for the tasks below. A ghost only changes dimension by jumping to a
+# player with /spectate, so a task for another dimension makes way after 20 seconds.
+ghosts:
+  enabled: true
+  active: 2                       # how many a ghost holds at a time
+  value: 0.5                      # what one counts for on the crew meter: 0.5 = two of them make one task
+  watch-range: 12
+  pool:
+    - {id: ghost_watch_two, name: "Watch over 2 players for 20 seconds each", type: WATCH, amount: 2, seconds: 20}
+    - {id: ghost_watch_three, name: "Watch over 3 players for 15 seconds each", type: WATCH, amount: 3, seconds: 15}
+    - {id: ghost_stay, name: "Stay with one player for 90 seconds", type: WATCH, amount: 1, seconds: 90}
+    - {id: ghost_spawner, name: "Touch a monster spawner", type: TOUCH, targets: [SPAWNER]}
+    - {id: ghost_ruined_portal, name: "Visit a ruined portal", type: FIND_STRUCTURE, targets: [ruined_portal]}
+    - {id: ghost_diamond, name: "Touch a diamond ore", type: TOUCH, targets: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE], stage: overworld}
+    - {id: ghost_lava, name: "Dive into lava", type: TOUCH, targets: [LAVA], stage: overworld}
+    - {id: ghost_village, name: "Visit a village", type: FIND_STRUCTURE, targets: [village], stage: overworld}
+    - {id: ghost_debris, name: "Touch ancient debris", type: TOUCH, targets: [ANCIENT_DEBRIS], stage: nether}
+    - {id: ghost_fortress, name: "Visit a Nether fortress", type: FIND_STRUCTURE, targets: [fortress], stage: nether}
+    - {id: ghost_bastion, name: "Visit a bastion", type: FIND_STRUCTURE, targets: [bastion], stage: nether}
+    - {id: ghost_pillar, name: "Touch an obsidian pillar", type: TOUCH, targets: [OBSIDIAN], stage: end}
+
 pool:
   # ---- Overworld, easy: the first minutes of a run ----
   - {id: logs, name: "Collect 16 logs", type: COLLECT, amount: 16, targets: ["#logs"], stage: overworld, difficulty: easy, icon: OAK_LOG}

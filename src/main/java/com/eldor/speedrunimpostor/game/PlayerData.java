@@ -31,6 +31,10 @@ public final class PlayerData {
     public final List<PlayerTask> tasks = new ArrayList<>();
     /** Personal tasks finished this match. */
     public int tasksDone;
+    /** Ghost tasks finished this match, after being eliminated. Each counts for part of a task. */
+    public int ghostTasksDone;
+    /** True once the player has been told what ghost tasks are. */
+    public boolean ghostTasksShown;
     /** Ids of the tasks this player has been dealt this match, so that a new task is a different one. */
     public final Set<String> taskHistory = new HashSet<>();
     /** Match second from which the player may swap a task again. */
