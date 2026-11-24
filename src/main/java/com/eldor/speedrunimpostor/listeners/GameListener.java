@@ -34,6 +34,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -58,6 +59,17 @@ public final class GameListener implements Listener {
     }
 
     // ------------------------------------------------------------------ connections
+
+    /**
+     * An advancement of somebody who is not playing is nobody's news. A ghost following a player
+     * into the Nether earns "We Need to Go Deeper" too, which read as if the crew had got there.
+     */
+    @EventHandler
+    public void onAdvancement(PlayerAdvancementDoneEvent event) {
+        if (plugin.game().isActive() && !plugin.game().isLiving(event.getPlayer().getUniqueId())) {
+            event.message(null);
+        }
+    }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {

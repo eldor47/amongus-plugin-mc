@@ -952,7 +952,8 @@ public final class MeetingManager {
             game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name),
                     Text.mm((settings.revealRole && wasImpostor ? "<green>" : "<gray>") + verdict), 5);
             game.broadcast(Text.prefixed("<red><name> was ejected. <white><verdict>", "name", ejected.name, "verdict", verdict));
-            if (settings.revealRole && wasImpostor && game.livingImpostors().isEmpty()) {
+            // With crew-wins-when-impostors-gone the match ends as this meeting closes, and says so itself.
+            if (settings.revealRole && wasImpostor && game.livingImpostors().isEmpty() && !settings.crewWinsWhenImpostorsGone) {
                 game.broadcast(Text.prefixed("<green>The impostor is gone, but the run is not over: you still have to kill the dragon in time."));
             }
         } else {

@@ -237,7 +237,10 @@ The server runs in online mode, so each tester needs their own Minecraft account
   (`meeting.skip-discussion`: `majority`, `all` or `off`).
 - **Voting** is anonymous. A strict plurality ejects; ties and skips eject nobody. The
   ejected player's role is revealed. Voting out the impostor does not end the match: the
-  crew still has to kill the dragon in time, otherwise nobody wins.
+  crew still has to kill the dragon in time, otherwise nobody wins. With
+  `match.crew-wins-when-impostors-gone: true` it does end it: the crew wins as the meeting
+  closes that removed the last impostor, and also when the last impostor is removed for
+  staying disconnected.
 - **Eliminated players** become spectators, drop their items where they died (so blaze rods
   and eyes of ender are never lost), and can only chat with other ghosts. They are brought to
   every meeting to listen and put back afterwards, and `/spectate` (or the spectator menu on
@@ -396,10 +399,13 @@ Every player holds three tasks at a time. They are in a file of their own,
 
   | Difficulty | Examples | Pays one of |
   |---|---|---|
-  | Easy | Collect 16 logs, collect 24 planks, mine 3 iron ore, craft a boat, get on a horse | Food, arrows, torches, a few iron or gold ingots |
-  | Medium | Shear 2 sheep, kill a creeper, trade with a villager, breed 2 animals, throw an ender pearl 30 blocks | Iron helmet or boots, a shield, an iron sword, a bow with 16 arrows, a potion, ender pearls |
-  | Hard | Shear 5 sheep, collect 10 obsidian, craft a golden apple, collect 2 gilded blackstone, ride a strider, kill 3 blazes | An enchanted sword, axe or bow, enchanted iron armor, diamond helmet or boots, golden apples, a strength or speed potion |
-  | Extreme | Kill a piglin brute, kill a ghast, mine ancient debris, collect 3 diamonds | An enchanted golden apple, a Sharpness III diamond sword, a Protection II diamond chestplate, a Power IV bow |
+  | Easy | Collect 16 logs, collect 24 planks, mine 3 iron ore, craft a boat, get on a horse | Food, iron or gold ingots, 2-3 obsidian, a flint and steel, a water bucket, a bed, an ender pearl |
+  | Medium | Shear 2 sheep, kill a creeper, trade with a villager, breed 2 animals, throw an ender pearl 30 blocks | 2-3 ender pearls, 4-6 obsidian, a fire resistance potion, 10-14 gold, a blaze rod, 2 beds, a bow with 16 arrows, iron gear |
+  | Hard | Shear 5 sheep, collect 10 obsidian, craft a golden apple, collect 2 gilded blackstone, ride a strider, kill 3 blazes | 2-3 eyes of ender, 2-3 blaze rods, 4-6 ender pearls, 10 obsidian with a flint and steel, 3-4 beds, 2 golden apples, a long fire resistance potion, enchanted gear |
+  | Extreme | Kill a piglin brute, kill a ghast, mine ancient debris, collect 3 diamonds | 5-6 eyes of ender, an enchanted golden apple, a Power IV bow, 6 beds, enchanted diamond gear |
+
+  Most of these are things the run itself is short of, so a player who is not carrying the
+  run still brings it forward.
 
   Easy and medium tasks come up most. In the Overworld about one task in ten is hard and
   one in a hundred extreme; in the Nether, where most of the extreme ones are, about one in
@@ -407,16 +413,24 @@ Every player holds three tasks at a time. They are in a file of their own,
 - **The impostor** gets tasks and rewards like anyone, so neither shows who is who. Theirs
   never add to the crew meter.
 
-**The crew meter and its clues.** The meter is full when the crew has finished 8 tasks for
-each crewmate (`goal-per-crewmate`), whoever did them: 32 tasks with four crewmates. A
-crewmate known to be dead only counts for what they finished. On the way it pays out clues:
+**The crew meter, its clues and its items.** The meter is full when the crew has finished 5
+tasks for each crewmate (`goal-per-crewmate`), whoever did them: 20 tasks with four
+crewmates. A crewmate known to be dead only counts for what they finished. On the way it
+pays out a clue and an item for everyone still playing, the impostor too:
 
-| Meter | Clue |
-|---|---|
-| 25% | How many bodies nobody has found yet ("There is 1 body that nobody has found yet.") |
-| 50% | The dimension the impostor is in right now |
-| 75% | The biome the impostor is in right now |
-| 100% | A list of suspects with the impostor on it: 70% of the players still alive, and never fewer than three (four names with five alive) |
+| Meter | Clue | Everyone gets |
+|---|---|---|
+| 25% | How many bodies nobody has found yet ("There is 1 body that nobody has found yet.") | 2 ender pearls |
+| 50% | The dimension the impostor is in right now | A fire resistance potion and 4 obsidian |
+| 75% | The biome the impostor is in right now | An eye of ender |
+| 100% | A list of suspects with the impostor on it: 70% of the players still alive, and never fewer than three (four names with five alive) | 2 golden apples and 2 beds |
+
+The tablet's crew row lists both. `milestone-rewards` in `tasks.yml` says what is handed out
+at which percentage.
+
+Usually there is no unfound body at the moment the first clue is paid. It then says so, and
+the crew is told once, later, when a body has lain unfound for 30 seconds
+(`clues.body-alarm-seconds`; `0` = it only says that there is none).
 
 No clue says anything about the impostor's name. The first one counts the kills that the
 "Alive" count is still hiding, without saying who or where; with `hud.alive-count: instant`
@@ -458,7 +472,9 @@ yours and is never touched.
 
 ### Crew objectives
 
-Crew objectives are shared: the first living crewmate to get there completes it for everyone.
+Crew objectives are shared: the first living player to get there completes it for everyone.
+That includes an impostor: if theirs did not count, an objective staying open after they
+walked into the Nether first would give them away.
 By default they are entering the Nether, finding a fortress, finding a bastion and finding
 the stronghold. Completing one pays out in up to three ways:
 
@@ -746,6 +762,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 
 | Setting | Default | Why you might change it |
 |---|---|---|
+| `match.crew-wins-when-impostors-gone` | `false` | `true` = the crew wins as soon as no impostor is left in the match, instead of having to go on and kill the dragon. A match that never had an impostor (a test alone) is not ended by it. |
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
 | `match.reset-advancements` | `true` | Every player's advancements are taken back when a match starts, so each run earns and announces them again. |

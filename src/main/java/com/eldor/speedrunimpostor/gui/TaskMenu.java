@@ -142,10 +142,17 @@ public final class TaskMenu implements ClickMenu {
             crewLore.add(Icons.line("<red>Resource Crisis: progress is jammed."));
         }
         crewLore.add(Icons.line("<gray>Every task a crewmate finishes counts."));
-        crewLore.add(Icons.line("<gray>The crew's progress unlocks intel:"));
-        for (Map.Entry<Integer, String> milestone : tasks.milestones().entrySet()) {
-            boolean reached = percent >= milestone.getKey();
-            crewLore.add(Icons.line((reached ? "<green>" : "<dark_gray>") + milestone.getKey() + "% <gray>- " + rewardLabel(milestone.getValue())));
+        crewLore.add(Icons.line("<gray>The crew's progress pays everyone:"));
+        for (int point : tasks.milestonePoints()) {
+            String tone = percent >= point ? "<green>" : "<dark_gray>";
+            String clue = tasks.milestones().get(point);
+            String items = tasks.milestoneRewardLabel(point);
+            if (clue != null) {
+                crewLore.add(Icons.line(tone + point + "% <gray>- " + rewardLabel(clue)));
+            }
+            if (!items.isEmpty()) {
+                crewLore.add(Icons.line(clue != null ? "<dark_gray>      + <white>" + items : tone + point + "% <gray>- <white>" + items));
+            }
         }
         int learned = tasks.intel().size();
         crewLore.add(Icons.line(learned == 0 ? "<dark_gray>No intel yet. What the crew learns is kept here."

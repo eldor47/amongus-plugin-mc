@@ -45,6 +45,8 @@ public final class Settings {
     public boolean hideNametags;
     /** Take back every player's advancements when a match starts. */
     public boolean resetAdvancements;
+    /** The crew wins the moment no impostor is left in the match, without having to kill the dragon. */
+    public boolean crewWinsWhenImpostorsGone;
     /** Morph: the impostor can borrow another player's skin and name. */
     public boolean morphEnabled;
     public int morphUnlock;
@@ -195,6 +197,7 @@ public final class Settings {
         hideTabList = c.getBoolean("match.hide-tab-list", true);
         hideNametags = c.getBoolean("match.hide-nametags", false);
         resetAdvancements = c.getBoolean("match.reset-advancements", true);
+        crewWinsWhenImpostorsGone = c.getBoolean("match.crew-wins-when-impostors-gone", false);
         morphEnabled = c.getBoolean("morph.enabled", false);
         morphUnlock = Math.max(0, c.getInt("morph.unlock-seconds", 300));
         morphDuration = Math.max(1, c.getInt("morph.duration-seconds", 30));

@@ -4,6 +4,46 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-23
+
+After the first evening of matches with a full lobby (ten to twelve players, two or three
+impostors).
+
+### Added
+- **The crew can win by removing the impostors.** With
+  `match.crew-wins-when-impostors-gone: true` the match ends with a crew win as the meeting
+  closes that voted out the last impostor, and also when the last impostor is removed for
+  staying disconnected. It is off by default: then the run goes on to the dragon, as before.
+  A match that never had an impostor is not ended by it.
+- **The crew meter pays items.** At 25, 50, 75 and 100% everyone still playing gets
+  something as well as the clue: 2 ender pearls, a fire resistance potion and 4 obsidian, an
+  eye of ender, 2 golden apples and 2 beds (`milestone-rewards` in `tasks.yml`). The tablet's
+  crew row lists them.
+- **The bodies clue reports later.** In the playtest it said "There is no body waiting to be
+  found" every time it was paid, seven times out of seven. With no body to count it now tells
+  the crew once, later, when a body has lain unfound for 30 seconds
+  (`clues.body-alarm-seconds` in `tasks.yml`).
+
+### Changed
+- **Task rewards are what the run is short of.** Obsidian, a flint and steel, gold, ender
+  pearls, blaze rods, eyes of ender, beds and fire resistance take most of the lines that were
+  torches, bread and iron armor; enchanted gear and the enchanted golden apple are still
+  there for hard and extreme tasks. The README has the table.
+- **The crew meter is full at 5 tasks for each crewmate** instead of 8
+  (`goal-per-crewmate`). Crews finished about two tasks per crewmate in a whole match, so the
+  upper half of the meter was never reached.
+- An edited `tasks.yml` keeps its own rewards and goal; only the parts it leaves out follow
+  the plugin.
+
+### Fixed
+- **The Nether checkpoint was missing when an impostor went in first.** Crew objectives were
+  only completed by crewmates. When the first players through the portal were impostors, the
+  objective stayed open, so there was no checkpoint and the tablet could not take anyone
+  there, and the open objective also told the crew what those players were. Any living
+  player completes an objective now.
+- **A ghost's advancements are not announced.** A ghost following a player into the Nether
+  earned "We Need to Go Deeper" too, which read as if the crew had got there.
+
 ## 2026-11-22
 
 ### Added

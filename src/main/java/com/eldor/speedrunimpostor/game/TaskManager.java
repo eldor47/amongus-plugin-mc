@@ -54,8 +54,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -263,11 +265,17 @@ public final class TaskManager implements Listener {
     private double mobRange;
     private double structureRange;
     private double suspectShare;
+    /** The "unfound-bodies" clue, when there is no body yet, reports the next one that lies this long; 0 = it does not. */
+    private int bodyAlarmSeconds;
+    /** True while that report is still owed. */
+    private boolean bodyAlarm;
     private final Map<Difficulty, Integer> weights = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, List<Loot>> rewards = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, String> rewardAbout = new EnumMap<>(Difficulty.class);
     /** Percent of the crew meter -> the clue it pays. */
     private final TreeMap<Integer, String> milestones = new TreeMap<>();
+    /** Percent of the crew meter -> what everyone still playing is handed. */
+    private final TreeMap<Integer, List<Loot>> milestoneRewards = new TreeMap<>();
     /** Answers to "is what this task needs close to this player?", so a search is not repeated every time. */
     private final Map<String, int[]> nearbyMemory = new HashMap<>();
 
@@ -281,13 +289,14 @@ public final class TaskManager implements Listener {
     public void loadDefinitions() {
         YamlConfiguration file = plugin.dataFile("tasks.yml");
         active = Math.max(0, file.getInt("active", 3));
-        goalPerCrewmate = Math.max(1, file.getInt("goal-per-crewmate", 8));
+        goalPerCrewmate = Math.max(1, file.getInt("goal-per-crewmate", 5));
         swapping = file.getBoolean("swap.enabled", true);
         swapCooldown = Math.max(0, file.getInt("swap.cooldown-seconds", 90));
         awaySeconds = Math.max(0, file.getInt("out-of-place-seconds", 60));
         mobRange = Math.max(8, file.getDouble("nearby.mob-range", 64));
         structureRange = Math.max(32, file.getDouble("nearby.structure-range", 250));
         suspectShare = Math.max(0.1, Math.min(1.0, file.getDouble("clues.suspect-share", 0.7)));
+        bodyAlarmSeconds = Math.max(0, file.getInt("clues.body-alarm-seconds", 30));
         weights.clear();
         rewards.clear();
         rewardAbout.clear();
@@ -320,6 +329,33 @@ public final class TaskManager implements Listener {
                     }
                 } catch (NumberFormatException e) {
                     plugin.getLogger().warning("tasks.yml: ignoring a milestone whose percent is not a number: " + key);
+                }
+            }
+        }
+        milestoneRewards.clear();
+        ConfigurationSection mr = file.contains("milestone-rewards", true) || file.getDefaults() == null
+                ? file.getConfigurationSection("milestone-rewards") : file.getDefaults().getConfigurationSection("milestone-rewards");
+        if (mr != null && rewarding) {
+            for (String key : mr.getKeys(false)) {
+                int percent;
+                try {
+                    percent = Integer.parseInt(key);
+                } catch (NumberFormatException e) {
+                    percent = 0;
+                }
+                if (percent <= 0 || percent > 100) {
+                    plugin.getLogger().warning("tasks.yml: ignoring a milestone reward whose percent is not a number from 1 to 100: " + key);
+                    continue;
+                }
+                List<Loot> items = new ArrayList<>();
+                for (Map<?, ?> row : mr.getMapList(key)) {
+                    Loot loot = Loot.parse(row, "tasks.yml milestone-rewards." + key, plugin.getLogger());
+                    if (loot != null) {
+                        items.add(loot);
+                    }
+                }
+                if (!items.isEmpty()) {
+                    milestoneRewards.put(percent, items);
                 }
             }
         }
@@ -538,6 +574,7 @@ public final class TaskManager implements Listener {
         intel.clear();
         nearbyMemory.clear();
         jammedUntil = -1;
+        bodyAlarm = false;
         if (!plugin.settings().tasksEnabled || pool.isEmpty()) {
             return;
         }
@@ -762,6 +799,22 @@ public final class TaskManager implements Listener {
         return milestones;
     }
 
+    /** Every percentage of the crew meter that pays a clue, an item or both, lowest first. */
+    public NavigableSet<Integer> milestonePoints() {
+        TreeSet<Integer> points = new TreeSet<>(milestones.keySet());
+        points.addAll(milestoneRewards.keySet());
+        return points;
+    }
+
+    /** "Ender Pearl x2 + Obsidian x4": what everyone is handed at this percentage, or "" for nothing. */
+    public String milestoneRewardLabel(int percent) {
+        List<String> labels = new ArrayList<>();
+        for (Loot loot : milestoneRewards.getOrDefault(percent, List.of())) {
+            labels.add(loot.label());
+        }
+        return String.join(" + ", labels);
+    }
+
     /** A few words on what finishing a task of this difficulty pays, or "" when it pays nothing. */
     public String rewardAbout(Difficulty difficulty) {
         return rewardAbout.getOrDefault(difficulty, "");
@@ -852,10 +905,22 @@ public final class TaskManager implements Listener {
      * that have to make way because their player has gone somewhere else, and empty slots.
      */
     void tick() {
-        if (!plugin.settings().tasksEnabled || jammed()) {
+        if (!plugin.settings().tasksEnabled) {
             return;
         }
         int now = plugin.game().elapsed();
+        if (bodyAlarm) {
+            for (PlayerData pd : plugin.game().participants()) {
+                if (!pd.alive && !pd.deathPublic && pd.diedAt >= 0 && now - pd.diedAt >= bodyAlarmSeconds) {
+                    bodyAlarm = false;
+                    tellCrew("<gold>Intel: <yellow>a body has been lying unfound for <white><n></white> seconds.", "n", String.valueOf(bodyAlarmSeconds));
+                    break;
+                }
+            }
+        }
+        if (jammed()) {
+            return;
+        }
         boolean checkStructures = now % 2 == 0;
         for (PlayerData pd : plugin.game().living()) {
             Player player = pd.player();
@@ -883,9 +948,8 @@ public final class TaskManager implements Listener {
             if (pd.tasks.size() < active && now % REFILL_EVERY == 0) {
                 fill(pd, player, true, null);
             }
-            if (pd.isImpostor()) {
-                continue;
-            }
+            // The impostor completes these like anyone else. If their arrival did not count, the
+            // objective staying open after they walked in first would tell everyone what they are.
             for (TaskDef def : special) {
                 if (specialDone.contains(def.id)) {
                     continue;
@@ -1115,13 +1179,34 @@ public final class TaskManager implements Listener {
             return;
         }
         int percent = meter[0] * 100 / meter[1];
-        for (Map.Entry<Integer, String> entry : milestones.headMap(percent, true).entrySet()) {
-            if (awarded.add(entry.getKey())) {
-                tellCrew("<gold>Crew tasks reached <white><pct>%</white>! <yellow><clue>",
-                        "pct", String.valueOf(entry.getKey()), "clue", clue(entry.getValue()));
-                for (Player online : Bukkit.getOnlinePlayers()) {
-                    Sfx.MILESTONE.play(plugin, online);
+        for (int point : milestonePoints().headSet(percent, true)) {
+            if (!awarded.add(point)) {
+                continue;
+            }
+            String clue = milestones.get(point);
+            if (clue != null) {
+                tellCrew("<gold>Crew tasks reached <white><pct>%</white>! <yellow><clue>", "pct", String.valueOf(point), "clue", clue(clue));
+            }
+            List<Loot> items = milestoneRewards.getOrDefault(point, List.of());
+            if (!items.isEmpty()) {
+                // For everyone still playing, the impostor too, so it gives nobody away.
+                tellCrew(clue != null ? "<gold>Crew reward: <gray>everyone gets <white><items></white>."
+                        : "<gold>Crew tasks reached <white><pct>%</white>! <gray>Everyone gets <white><items></white>.",
+                        "pct", String.valueOf(point), "items", milestoneRewardLabel(point));
+                for (PlayerData living : plugin.game().living()) {
+                    Player player = living.player();
+                    if (player == null) {
+                        continue;
+                    }
+                    for (Loot loot : items) {
+                        for (ItemStack left : player.getInventory().addItem(loot.rollAll().toArray(new ItemStack[0])).values()) {
+                            player.getWorld().dropItemNaturally(player.getLocation(), left);
+                        }
+                    }
                 }
+            }
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                Sfx.MILESTONE.play(plugin, online);
             }
         }
     }
@@ -1140,6 +1225,12 @@ public final class TaskManager implements Listener {
                     if (!pd.alive && !pd.deathPublic) {
                         unfound++;
                     }
+                }
+                if (unfound == 0 && bodyAlarmSeconds > 0) {
+                    // Nothing to tell yet, which is how it usually is. The clue is paid when there is.
+                    bodyAlarm = true;
+                    return "No body is waiting to be found right now. You will be told the next time one has lain unfound for "
+                            + bodyAlarmSeconds + " seconds.";
                 }
                 return unfound == 0 ? "There is no body waiting to be found right now."
                         : unfound == 1 ? "There is 1 body that nobody has found yet."

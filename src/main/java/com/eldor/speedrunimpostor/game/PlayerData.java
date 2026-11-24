@@ -39,6 +39,8 @@ public final class PlayerData {
     public boolean tasksPruned;
     /** True once other players are allowed to know this player is dead. */
     public volatile boolean deathPublic;
+    /** Match second at which the player left the living, or -1. */
+    public int diedAt = -1;
     /** Cleared by a clue. */
     public boolean exonerated;
 

@@ -5,6 +5,9 @@ match:
   duration-seconds: 2400          # 40 minutes
   min-players: 4                  # "/impostor start force" bypasses this for testing
   impostor-count: 1
+  # true = the crew wins as soon as no impostor is left in the match: the last one voted out,
+  # or gone for good after a disconnect. false = the crew still has to kill the dragon in time.
+  crew-wins-when-impostors-gone: false
   # The impostor is picked by chance, but the role goes round: each time a player has already
   # been the impostor more often than the least-picked player in the match, their chance of
   # being picked is multiplied by this. Counted since the server started; /impostor picks
@@ -223,8 +226,9 @@ tasks:
     bastion: fortress
     fortress: bastion
   hint-distance: false            # true = the hint also says roughly how many blocks away
-  # Shared crew objectives: the checkpoints of the run. The first living crewmate to get there
-  # completes it for everyone. The menu shows the first four.
+  # Shared crew objectives: the checkpoints of the run. The first living player to get there
+  # completes it for everyone, an impostor too: if theirs did not count, an objective staying
+  # open after they walked in first would give them away. The menu shows the first four.
   #   COLLECT         hold <amount> of the target items at once
   #   FIND_STRUCTURE  stand inside a structure (village, fortress, bastion, stronghold...)
   #   ENTER           be in a dimension: overworld, nether or end
