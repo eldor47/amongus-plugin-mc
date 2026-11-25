@@ -4,6 +4,31 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.5.0
+
+Version 1.4.6 is tagged and its jar kept; this one is `speedrunimpostor-1.5.0.jar`. Remove the
+older jar from `plugins` when you upload it. **Restart the server twice this time**: the
+first start puts a datapack in `world/datapacks`, the second one loads it. The console says
+"restart it once" until that is done.
+
+### Added
+- **Custom world generation for match worlds.** The plugin now carries a datapack and
+  installs it itself. The server asks the plugin before it builds one of the datapack's
+  structures, and the plugin says yes only in a match world made with
+  `world.custom-generation.enabled: true`. The lobby never gets them.
+- **A village next to where the match starts**, in every seed. The datapack puts one village
+  within about 200 blocks of the middle of the world, of the kind that suits the biome, and
+  the match spawn is moved to its edge. Where it could not be built, the spawn moves to the
+  nearest ordinary village instead. `world.custom-generation.spawn-village: false` leaves it
+  out.
+- **The plain game stays one setting away.** With `world.custom-generation.enabled: false` a
+  match world is exactly what its seed gives, with the spawn where the game puts it. It is
+  read when a match world is made: change it and `/impostor reload` between two matches.
+- **Your own datapacks.** List a datapack's namespace under
+  `world.custom-generation.namespaces` and the structures it adds follow the same switch.
+  What a datapack changes about terrain, biomes or the game's own structures cannot be
+  switched per match: that applies to every world while the datapack is installed.
+
 ## 2026-11-25: version 1.4.6
 
 Version 1.4.5 is tagged and its jar kept; this one is `speedrunimpostor-1.4.6.jar`. Remove the

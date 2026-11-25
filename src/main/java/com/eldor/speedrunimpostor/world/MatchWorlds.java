@@ -278,11 +278,23 @@ public final class MatchWorlds implements Listener {
         long numeric = parseSeed(seed);
         String base = PREFIX + Long.toString(System.currentTimeMillis(), 36);
         plugin.game().broadcast(Text.prefixed("<yellow>Generating a new world for this match. This takes a few seconds..."));
-        plugin.getLogger().info("Match world seed: " + seed + (seed.equals(String.valueOf(numeric)) ? "" : " (" + numeric + ")"));
+        // Before the worlds exist: the chunks around their spawn are generated while they are made.
+        List<String> names = List.of(base + "_overworld", base + "_the_nether", base + "_the_end");
+        boolean custom = false;
+        for (String name : names) {
+            custom = plugin.customGen().begin(name);
+        }
+        String notice = plugin.customGen().notice();
+        if (notice != null) {
+            sender.sendMessage(Text.prefixed(notice));
+        }
+        plugin.getLogger().info("Match world seed: " + seed + (seed.equals(String.valueOf(numeric)) ? "" : " (" + numeric + ")")
+                + (custom ? ", with custom generation" : ""));
 
         World[] made = new World[3];
         Runnable fail = () -> {
             preparing = false;
+            names.forEach(plugin.customGen()::forget);
             for (World world : made) {
                 if (world != null) {
                     discard(List.of(world));
@@ -300,18 +312,22 @@ public final class MatchWorlds implements Listener {
                 made[1] = create(base + "_the_nether", World.Environment.NETHER, numeric);
                 step(fail, () -> {
                     made[2] = create(base + "_the_end", World.Environment.THE_END, numeric);
-                    preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
-                        overworld = made[0];
-                        nether = made[1];
-                        end = made[2];
-                        seedText = seed;
-                        preparing = false;
-                        try {
-                            whenReady.run();
-                        } finally {
-                            discard(old);
-                        }
-                    }));
+                    step(fail, () -> {
+                        // Moves the spawn, so before the chunks around it are loaded.
+                        plugin.customGen().placeSpawn(made[0]);
+                        preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                            overworld = made[0];
+                            nether = made[1];
+                            end = made[2];
+                            seedText = seed;
+                            preparing = false;
+                            try {
+                                whenReady.run();
+                            } finally {
+                                discard(old);
+                            }
+                        }));
+                    });
                 });
             });
         });
@@ -395,6 +411,7 @@ public final class MatchWorlds implements Listener {
             if (!Bukkit.unloadWorld(world, false)) {
                 plugin.getLogger().warning("Could not unload " + world.getName() + "; its folder is removed at the next restart.");
             }
+            plugin.customGen().forget(world.getName());
         }
         saveState();
         deletePending();

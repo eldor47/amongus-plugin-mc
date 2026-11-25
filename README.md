@@ -142,6 +142,37 @@ crafted, and everyone is told. Until then the fortress and the bastion have to b
 Nether border, which is what a seed needs to be checked for before it goes on the list.
 The border needs `fresh-each-match`; in the server's own world use `/worldborder` yourself.
 
+### Custom world generation
+
+Match worlds can be more than what their seed gives. The first thing built on this is **a
+village next to where the match starts**, in every seed.
+
+- **The plain game is one setting away.** `world.custom-generation.enabled: false` makes
+  every match world exactly what its seed gives in the plain game, block for block, with the
+  spawn where the game puts it. The setting is read when a match world is made, so it can be
+  changed between two matches with `/impostor reload`: no restart.
+- **It takes one restart to begin with.** The plugin carries a datapack and puts it in the
+  server's `world/datapacks` folder, as `speedrunimpostor`. A server reads datapacks only
+  when it starts, so after the plugin is installed, or updated to a version with a newer
+  datapack, the server has to be restarted once more. The console says so, and so does
+  `/impostor start`. Until then match worlds are plain ones.
+- **The village.** The datapack puts one village within about 200 blocks of the middle of
+  the world: a plains, desert, savanna, snowy or taiga village, whichever suits the biome it
+  lands in. The match spawn is moved to its edge, about 55 blocks from its first building,
+  and everyone starts there facing it. Where that village could not be built, on open sea
+  for one, the spawn is moved to the nearest ordinary village within about 1500 blocks
+  instead. `world.custom-generation.spawn-village: false` leaves it out.
+- **Only match worlds.** The lobby never gets these structures, and neither does a match
+  made with the setting off. It needs `fresh-each-match`.
+- **Your own datapacks.** Put a datapack in `world/datapacks` as usual and list its namespace
+  under `world.custom-generation.namespaces`. The **structures** it adds are then built in
+  match worlds while custom generation is on, and nowhere else. That switch only reaches
+  structures. Whatever else a datapack changes, the terrain, the biomes, how far apart the
+  game's own structures are, applies to every world on the server for as long as the
+  datapack is installed, plain matches included.
+
+The structure compass and the tasks about villages count the datapack's village as a village.
+
 ### Portals out of the Nether
 
 When a player leaves the Nether where no portal stands yet, as on a blind, the game builds a
@@ -952,6 +983,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `match.crew-wins-when-impostors-gone` | `false` | `true` = the crew wins as soon as no impostor is left in the match, instead of having to go on and kill the dragon. A match that never had an impostor (a test alone) is not ended by it. |
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
+| `world.custom-generation.enabled` | `true` | `false` = every match world is exactly what its seed gives in the plain game. Read when a match world is made. See [Custom world generation](#custom-world-generation). |
+| `world.custom-generation.spawn-village` | `true` | A village next to where the match starts. |
 | `match.reset-advancements` | `true` | Every player's advancements are taken back when a match starts, so each run earns and announces them again. |
 | `roles.morphling.enabled` | `true` | Whether an impostor can be dealt the Morphling, who has the disguise. See [Morph](#morph). `morph.enabled` is no longer read. |
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |

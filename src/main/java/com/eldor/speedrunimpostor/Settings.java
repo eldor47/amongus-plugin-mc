@@ -181,6 +181,12 @@ public final class Settings {
     public boolean seedsRandomOrder;
     /** Width of the world border around the match spawn, in chunks; 0 means no border. */
     public int borderChunks;
+    /** Custom world generation: match worlds get the structures of the listed datapacks. Off = exactly what the seed gives. */
+    public boolean customGen;
+    /** With custom generation: a village next to the match spawn. */
+    public boolean spawnVillage;
+    /** Datapack namespaces, besides the plugin's own, whose structures are only built in custom match worlds. */
+    public java.util.List<String> customNamespaces = java.util.List.of();
     /** Take the border away once the first eye of ender is crafted, so the stronghold can be reached. */
     public boolean borderOpens;
     public boolean surfacePortals;
@@ -358,6 +364,10 @@ public final class Settings {
         freshWorld = c.getBoolean("world.fresh-each-match", true);
         seedsRandomOrder = "random".equalsIgnoreCase(c.getString("world.seed-order", "cycle"));
         borderChunks = Math.max(0, c.getInt("world.border-size-chunks", 0));
+        customGen = c.getBoolean("world.custom-generation.enabled", true);
+        spawnVillage = c.getBoolean("world.custom-generation.spawn-village", true);
+        customNamespaces = c.getStringList("world.custom-generation.namespaces").stream()
+                .map(name -> name.trim().toLowerCase(java.util.Locale.ROOT)).filter(name -> !name.isEmpty()).toList();
         borderOpens = c.getBoolean("world.border-opens-for-stronghold", true);
         surfacePortals = c.getBoolean("world.surface-portals", true);
 

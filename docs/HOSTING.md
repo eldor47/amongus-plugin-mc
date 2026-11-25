@@ -30,8 +30,13 @@ No other plugin is required. A proximity voice chat mod is a good fit but is sep
    | `sounds/` | Put your own sound effects here (see below) |
    | `worlds.yml` | The plugin's own notes on match worlds and the seed list position. Leave it alone |
 
-4. Set up the resource pack (next section).
-5. Everyone joins in survival mode. An operator runs `/impostor start`.
+4. **Restart the server once more.** On its first start the plugin also puts a datapack in
+   `world/datapacks/speedrunimpostor`, which gives match worlds a village at spawn. A server
+   reads datapacks only when it starts, so it is the second start that loads it; the console
+   says "restart it once" until then. Skip this if you set
+   `world.custom-generation.enabled: false`.
+5. Set up the resource pack (next section).
+6. Everyone joins in survival mode. An operator runs `/impostor start`.
 
 ## The resource pack
 
@@ -100,6 +105,9 @@ sound comes from a game or another creator, keep it to private matches.
    long as you have never edited it, an update replaces it with the new one. Once you have
    edited it, it is kept exactly as it is, like `config.yml`.
 5. If you host the pack yourself (option B above), upload the new `hud-pack.zip`.
+6. If the console says "Custom world generation: the datapack was put in ...", the update
+   brought a newer datapack: restart once more to load it. Matches work in the meantime, with
+   the older one.
 
 One table is an exception: a `config.yml` from an early version holds a more generous piglin
 trade table. `/impostor trades reset` replaces it with the current default.

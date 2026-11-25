@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "SpeedrunImpostor: structures for match worlds. They are only generated where the plugin allows it.",
+    "min_format": 121,
+    "max_format": 121
+  }
+}

@@ -44,6 +44,24 @@ world:
   # width of the square in chunks: 30 = 480 blocks across, 240 each way from spawn. 0 = no border.
   # It applies to the Overworld and, over the same spot, the Nether. Only with fresh-each-match.
   border-size-chunks: 0
+  # Custom world generation, for match worlds only (so only with fresh-each-match).
+  #   enabled: false = every match world is exactly what its seed gives in the plain game.
+  #   Change it whenever you like: it is read when a match world is made, no restart needed.
+  # The plugin carries a datapack and puts it in the server's world/datapacks folder
+  # ("speedrunimpostor"). A server reads datapacks only when it starts, so THE SERVER HAS TO BE
+  # RESTARTED ONCE after this plugin is installed or updated; the console says when. Until
+  # then match worlds are plain ones.
+  custom-generation:
+    enabled: true
+    # A village next to where the match starts. The datapack puts one within about 200 blocks
+    # of the middle of the world, in every seed, and the match spawn is moved to its edge.
+    # Where it could not be built (open sea), the spawn moves to the nearest ordinary village.
+    spawn-village: true
+    # Your own datapacks: list their namespaces here and the STRUCTURES they add are built in
+    # match worlds while "enabled" is true, and never in the lobby or in a plain match.
+    # Whatever else a datapack changes (terrain, biomes, the game's own structures) cannot be
+    # switched like this: it applies to every world for as long as the datapack is installed.
+    namespaces: []
   # Every stronghold is at least about 1300 blocks from the middle of the world, far outside a
   # border like that. With this on, the border goes away when the first eye of ender is crafted.
   # Turn it off only if you make the border wide enough to hold a stronghold yourself.

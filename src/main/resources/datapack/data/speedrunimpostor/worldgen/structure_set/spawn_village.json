@@ -1,0 +1,32 @@
+{
+  "placement": {
+    "type": "minecraft:concentric_rings",
+    "count": 1,
+    "distance": 1,
+    "preferred_biomes": "#speedrunimpostor:spawn_village/preferred",
+    "salt": 20261125,
+    "spread": 1
+  },
+  "structures": [
+    {
+      "structure": "speedrunimpostor:village_plains",
+      "weight": 1
+    },
+    {
+      "structure": "speedrunimpostor:village_desert",
+      "weight": 1
+    },
+    {
+      "structure": "speedrunimpostor:village_savanna",
+      "weight": 1
+    },
+    {
+      "structure": "speedrunimpostor:village_snowy",
+      "weight": 1
+    },
+    {
+      "structure": "speedrunimpostor:village_taiga",
+      "weight": 1
+    }
+  ]
+}

@@ -58,6 +58,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private BarterManager barter;
     private CheckpointManager checkpoints;
     private DisguiseManager disguises;
+    private com.eldor.speedrunimpostor.world.CustomGen customGen;
     private com.eldor.speedrunimpostor.game.RoleManager roles;
     /** Marks every entity the plugin spawns with the id of the match that created it. */
     private NamespacedKey matchKey;
@@ -81,6 +82,8 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         tablet = new Tablet(this);
         compass = new StructureCompass(this);
         worlds = new MatchWorlds(this);
+        customGen = new com.eldor.speedrunimpostor.world.CustomGen(this);
+        customGen.install(getFile());
         barter = new BarterManager(this);
         checkpoints = new CheckpointManager(this);
         disguises = new DisguiseManager(this);
@@ -104,6 +107,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(tablet, this);
         Bukkit.getPluginManager().registerEvents(compass, this);
         Bukkit.getPluginManager().registerEvents(worlds, this);
+        Bukkit.getPluginManager().registerEvents(customGen, this);
         Bukkit.getPluginManager().registerEvents(barter, this);
         Bukkit.getPluginManager().registerEvents(checkpoints, this);
         Bukkit.getPluginManager().registerEvents(disguises, this);
@@ -204,6 +208,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public void reload() {
         settings.load();
+        customGen.loadSettings();
         tasks.loadDefinitions();
         barter.load();
         compass.load();
@@ -278,6 +283,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public MatchWorlds worlds() {
         return worlds;
+    }
+
+    public com.eldor.speedrunimpostor.world.CustomGen customGen() {
+        return customGen;
     }
 
     public BarterManager barter() {
