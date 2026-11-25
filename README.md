@@ -344,10 +344,14 @@ ability changes that.
   goes off. It cannot be eaten, moved or put in a chest. A player whose hand holds the tablet
   or the compass gets it in another slot, and that slot is selected for them.
 - **Sniper! Get Down!** A title fills the screen. Anyone who is crouching when the time is up
-  is safe; the shot comes exactly 2 seconds after the title (`duration-seconds`).
-- **Need for Speed.** Standing still means staying within a block and a half of one spot, so
-  jumping on the spot or turning round does not count as moving. A warning counts down above
-  the hotbar before it happens. A player who has just respawned gets the full time again.
+  is safe; the shot comes exactly 2 seconds after the title (`duration-seconds`). In a boat,
+  a minecart or a saddle the crouch key throws you out: keep holding it and you are safe.
+  Swimming, crawling and lying in a bed count as down too.
+- **Need for Speed.** Moving means walking: a block and a half over the ground within the
+  time allowed, in any direction, so going to and fro between two blocks is enough. Jumping
+  on the spot or turning round is not; climbing or falling a block and a half is. A warning
+  counts down above the hotbar before it happens. A player who has just respawned gets the
+  full time again.
 - **Tag.** Everyone sees who is it in a line at the top of the screen, and that player glows.
   A hit passes it on and hurts nobody. Whoever just passed it on cannot be tagged straight
   back for 2 seconds. If the player who is it leaves or is eliminated, someone else is it.

@@ -197,7 +197,7 @@ sabotage:
       unlock-seconds: 360
       duration-seconds: 5         # how long they have to drop it
       affect-impostor: true
-    sniper:                       # "Sniper! Get down!": anyone not crouching when the time is up is sniped
+    sniper:                       # "Sniper! Get down!": anyone not crouching (holding the crouch key) when the time is up is sniped
       enabled: true
       unlock-seconds: 420
       duration-seconds: 2         # how long they have to crouch
@@ -212,7 +212,7 @@ sabotage:
       enabled: true
       unlock-seconds: 540
       duration-seconds: 15
-      stand-still-seconds: 3      # how long a player may stay within a block and a half of one spot
+      stand-still-seconds: 3      # how long a player may go without walking a block and a half (to and fro counts, a jump on the spot does not)
       affect-impostor: true
     # Every living player takes the skin and name of another one, on name tags, in chat and in
     # the player list. A meeting ends it. It works by swapping player profiles, which the other

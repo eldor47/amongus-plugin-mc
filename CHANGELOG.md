@@ -4,6 +4,21 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.2
+
+Version 1.4.1 is tagged and its jar kept; this one is `speedrunimpostor-1.4.2.jar`. Remove the
+older jar from `plugins` when you upload it. Nothing to change in `config.yml`.
+
+### Fixed
+- **Need for Speed counted a player who was moving as standing still.** It looked at how far
+  a player had got from one spot, so going to and fro between two blocks, with or without
+  jumping, never counted. It now adds up the way walked: a block and a half over the ground
+  within the time allowed is moving, in whatever direction. Jumping on the spot still is not.
+- **Sniper! Get Down! shot a player who crouched in a boat.** The crouch key throws a player
+  out of a boat, a minecart or a saddle, and from then on the game has them standing although
+  they still hold the key and see themselves crouched. Holding the key now counts. Swimming,
+  crawling and lying in a bed count as down too.
+
 ## 2026-11-25: version 1.4.1
 
 Version 1.4.0 is tagged and its jar kept; this one is `speedrunimpostor-1.4.1.jar`. Remove the

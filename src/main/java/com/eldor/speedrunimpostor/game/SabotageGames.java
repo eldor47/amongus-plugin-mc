@@ -19,6 +19,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -57,9 +58,13 @@ import java.util.concurrent.ThreadLocalRandom;
  * loses the time. Nobody is eliminated by a sabotage.
  */
 public final class SabotageGames implements Listener {
-    /** How often Need for Speed looks at where everyone is, in ticks. */
-    private static final int SPEED_PERIOD = 5;
-    /** How far a player has to get from where they were for it to count as moving. Further than a jump on the spot. */
+    /** How often Need for Speed looks at where everyone is, in ticks. Every tick, so that no step is missed. */
+    private static final int SPEED_PERIOD = 1;
+    /**
+     * How far a player has to walk for it to count as moving: this many blocks over the ground,
+     * in whatever direction, to and fro included. Up or down it is this far from where they
+     * were, which is further than a jump on the spot.
+     */
     private static final double SPEED_DISTANCE = 1.5;
     private static final byte PUMPKIN = 1;
     private static final byte POTATO = 2;
@@ -81,9 +86,15 @@ public final class SabotageGames implements Listener {
     /** Sniper: everyone the shot is aimed at. */
     private final Set<UUID> sniped = new HashSet<>();
     private BukkitTask sniperShot;
-    /** Need for Speed: who it applies to, where each was last seen moving from, and for how many ticks they have not moved. */
+    /**
+     * Need for Speed: who it applies to, where each was when they last counted as moving, where
+     * they were a tick ago, how far they have walked since, and for how many ticks that has not
+     * been far enough.
+     */
     private final Set<UUID> racers = new HashSet<>();
     private final Map<UUID, Location> lastSpot = new HashMap<>();
+    private final Map<UUID, Location> lastSeen = new HashMap<>();
+    private final Map<UUID, Double> walked = new HashMap<>();
     private final Map<UUID, Integer> stillTicks = new HashMap<>();
     private BukkitTask speedWatch;
     /** Tag: who can be it, who is, who just was, and until which server tick that one cannot be tagged back. */
@@ -434,7 +445,7 @@ public final class SabotageGames implements Listener {
                     continue;
                 }
                 player.playSound(player.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 0.6f);
-                if (player.isSneaking()) {
+                if (down(player)) {
                     plugin.kills().answered(player);
                     player.sendActionBar(Text.mm("<green>The shot went over your head."));
                 } else {
@@ -443,6 +454,17 @@ public final class SabotageGames implements Listener {
             }
         }
         sniped.clear();
+    }
+
+    /**
+     * True for a player who is crouching, or as good as. The game throws a player out of a boat,
+     * a minecart or a saddle when they press the crouch key, and from then on has them standing
+     * although they are still holding the key and see themselves crouched: so the key counts
+     * too. Lying down (swimming, crawling, in a bed) is down as well.
+     */
+    private static boolean down(Player player) {
+        return player.isSneaking() || player.getCurrentInput().isSneak()
+                || player.getPose() == Pose.SWIMMING || player.getPose() == Pose.SLEEPING;
     }
 
     // ------------------------------------------------------------------ Need for Speed
@@ -460,21 +482,28 @@ public final class SabotageGames implements Listener {
                 Player player = Bukkit.getPlayer(id);
                 if (player == null || !playing(player)) {
                     // Back from a death, the count starts again.
-                    lastSpot.remove(id);
-                    stillTicks.remove(id);
+                    forgetRacer(id);
                     continue;
                 }
                 Location here = player.getLocation();
                 Location from = lastSpot.get(id);
-                if (from == null || from.getWorld() != here.getWorld() || from.distanceSquared(here) >= SPEED_DISTANCE * SPEED_DISTANCE) {
+                Location before = lastSeen.put(id, here);
+                boolean moved = from == null || before == null || from.getWorld() != here.getWorld() || before.getWorld() != here.getWorld();
+                if (!moved) {
+                    // What counts is the way walked, not how far from the start it has led: a
+                    // player going to and fro between two blocks is moving.
+                    double step = Math.hypot(here.getX() - before.getX(), here.getZ() - before.getZ());
+                    moved = walked.merge(id, step, Double::sum) >= SPEED_DISTANCE || Math.abs(here.getY() - from.getY()) >= SPEED_DISTANCE;
+                }
+                if (moved) {
                     lastSpot.put(id, here);
+                    walked.put(id, 0.0);
                     stillTicks.put(id, 0);
                     continue;
                 }
                 int still = stillTicks.merge(id, SPEED_PERIOD, Integer::sum);
                 if (still >= limit) {
-                    lastSpot.remove(id);
-                    stillTicks.remove(id);
+                    forgetRacer(id);
                     kill(player, "<name> stopped moving.");
                 } else if (still >= 20 && still % 10 == 0) {
                     plugin.kills().answered(player);
@@ -492,7 +521,16 @@ public final class SabotageGames implements Listener {
         }
         racers.clear();
         lastSpot.clear();
+        lastSeen.clear();
+        walked.clear();
         stillTicks.clear();
+    }
+
+    private void forgetRacer(UUID id) {
+        lastSpot.remove(id);
+        lastSeen.remove(id);
+        walked.remove(id);
+        stillTicks.remove(id);
     }
 
     // ------------------------------------------------------------------ Tag
