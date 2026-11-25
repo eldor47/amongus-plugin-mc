@@ -4,6 +4,30 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-24: version 1.3.1
+
+Version 1.3.0 is tagged and its jar kept; this one is `speedrunimpostor-1.3.1.jar`. Remove the
+older jar from `plugins` when you upload it.
+
+### Changed
+- **Every clue about who is who is now three names.** "At least one of Alice, Bob and Carol is
+  NOT an impostor." One of the three is a crewmate picked for it; the other two are anyone
+  else alive, an impostor as likely as a crewmate, and which is which is not said.
+  - A crew objective no longer clears a player outright ("Bob is NOT the impostor"). The two
+    objectives that did so give three names.
+  - The list of possible impostors at 100% of the crew meter is gone. A `tasks.yml` that still
+    says `suspects` gets three names.
+  - The clues at 25%, 50% and 75% (unfound bodies, the impostor's dimension and biome) are
+    three names as well. Those clues still exist: write `unfound-bodies`,
+    `impostor-dimension` or `impostor-biome` on a line of `milestones` in `tasks.yml` to have
+    one back.
+- A `tasks.yml` that was never edited is replaced by the new one by itself. An edited one
+  keeps its `milestones`: change those lines to `three-names`.
+- `tasks.special-reward` is called `three-names`; `exonerate` still works and means the same.
+
+### Removed
+- `clues.suspect-share` in `tasks.yml`, which only the list of suspects used.
+
 ## 2026-11-24: version 1.3.0
 
 Version 1.2.0 is tagged and its jar kept; this one is `speedrunimpostor-1.3.0.jar`. Remove the

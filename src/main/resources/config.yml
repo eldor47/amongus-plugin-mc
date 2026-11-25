@@ -313,10 +313,13 @@ tasks:
   # earns with them have a file of their own: tasks.yml, next to this one.
   #
   # The shared crew objectives (the list under "special" below) pay out in three ways.
-  # 1. Clearing a player: "Intel: <name> is NOT the impostor." Only special-clears of the
-  #    objectives do this, spread over the run: with 4 objectives and 2 clears it is the 2nd and
-  #    the 4th one completed, whichever those are. "special-reward: none" turns clearing off.
-  special-reward: exonerate
+  # 1. Three names: "Intel: at least one of A, B and C is NOT an impostor." One of the three is
+  #    a crewmate picked for it; the other two are anyone else alive, an impostor as likely as a
+  #    crewmate, and which is which is not said. Nobody is cleared outright. Only special-clears
+  #    of the objectives do this, spread over the run: with 4 objectives and 2 of them it is the
+  #    2nd and the 4th one completed, whichever those are. "special-reward: none" turns it off.
+  #    ("exonerate", the old name, still works and gives the three names.)
+  special-reward: three-names
   special-clears: 2
   # 2. An item for every living player, the impostor too: one line from the list named after
   #    the objective's id, picked by weight. Everyone gets the same thing. An objective without
@@ -410,7 +413,7 @@ hud:
   #   meeting  only at the next meeting
   #   instant  at once
   alive-count: found
-  # Where the crew's intel goes (the clues that tasks earn, "X is NOT the impostor", which way
+  # Where the crew's intel goes (the clues that tasks earn, the three names, which way
   # the next structure is) and the note that tells you your next task.
   #   screen  a line near the top of the screen for a few seconds, and nothing in chat
   #   chat    a chat message

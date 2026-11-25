@@ -48,6 +48,7 @@ public final class PlayerData {
     /** True once other players are allowed to know this player is dead. */
     public volatile boolean deathPublic;
     /** Cleared by a clue. */
+    /** Has been the sure one among three names (TaskManager.threeNames), so somebody else is next. */
     public boolean exonerated;
 
     /** Wall-clock millis of the disconnect, or -1 while online. */

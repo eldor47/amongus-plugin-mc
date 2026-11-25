@@ -92,8 +92,8 @@ With five players over ten matches:
 
 The plugin has no upper limit on players; `match.min-players` (4) is the only rule. It has
 been run with 15: the start, two impostors, meetings and votes. The crew's task goal, the
-seats at a meeting, the majority that skips a discussion and the suspect list all go by the
-number of players, so they need no setting.
+seats at a meeting and the majority that skips a discussion all go by the number of players,
+so they need no setting.
 
 For a big lobby, look at these:
 
@@ -280,8 +280,8 @@ The server runs in online mode, so each tester needs their own Minecraft account
   task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %. The four shared crew
   objectives are the run's checkpoints (enter the Nether, find a fortress, find a bastion,
   find the stronghold). Each one gives every living player a small item, two of the four
-  also clear one innocent player, and the Nether ones say which way the bastion or fortress
-  is. See [Tasks](#tasks).
+  also name three players of whom at least one is no impostor, and the Nether ones say which
+  way the bastion or fortress is. See [Tasks](#tasks).
 - **Emergency meetings**: every player can call one per match, from anywhere, with the bell
   on the tablet (it asks first), `/meeting`, or the button at spawn. See
   [Emergency meetings](#emergency-meetings).
@@ -500,7 +500,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/tasks`, `/role` | players | Open the tasks menu / show your role again |
 | `/ability [player]` | players with a role | What the tablet's ability button does: the Janitor's clean, the Wraith's walk, the Tracker's and the Protector's pick (with no name, the screen of heads) |
 | `/track [player]` | Tracker | Follow that player; with no name, the screen of heads |
-| `/intel` | players | Read what the crew has learned so far: clues, cleared players, pointers |
+| `/intel` | players | Read what the crew has learned so far: the clues and the pointers |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -553,23 +553,31 @@ pays out a clue and an item for everyone still playing, the impostor too:
 
 | Meter | Clue | Everyone gets |
 |---|---|---|
-| 25% | How many bodies nobody has found yet ("There is 1 body that nobody has found yet.") | 2 ender pearls |
-| 50% | The dimension the impostor is in right now | A fire resistance potion and 4 obsidian |
-| 75% | The biome the impostor is in right now | An eye of ender |
-| 100% | A list of suspects with the impostor on it: 70% of the players still alive, and never fewer than three (four names with five alive) | 2 golden apples and 2 beds |
+| 25% | Three names, at least one of them not an impostor | 2 ender pearls |
+| 50% | Three names again | A fire resistance potion and 4 obsidian |
+| 75% | Three names again | An eye of ender |
+| 100% | Three names again | 2 golden apples and 2 beds |
 
 The tablet's crew row lists both. `milestone-rewards` in `tasks.yml` says what is handed out
 at which percentage.
 
-No clue says anything about the impostor's name. The first one counts the kills that the
-"Alive" count is still hiding, without saying who or where; with `hud.alive-count: instant`
-there are never any. `impostor-item` (what the impostor is holding) and `sabotage-count` (how
-many sabotages have been used) are there to use as well; `milestones` in `tasks.yml` says
-which clue comes when.
+**Every clue is three names.** "At least one of Alice, Bob and Carol is NOT an impostor."
+One of the three is a crewmate picked for it. The other two are anyone else alive, an
+impostor as likely as a crewmate, and which is which is not said. So no clue clears a player
+outright, and none lists the possible impostors: the crew gets something to argue about, and
+has to put several clues together to learn anything. A crewmate is not the sure one a second
+time while another crewmate has not been it yet. With fewer than three players alive there is
+nothing to say.
 
-**Intel is shown on the screen, not in chat.** A clue, a cleared player ("Bob is NOT the
-impostor") and the pointer to the next structure each appear as a line near the top of the
-screen for 10 seconds, and so does the note that tells you your next task. Nothing of it goes
+Five other clues, which name nobody, are there to use on any line of `milestones` in
+`tasks.yml`: `unfound-bodies` (how many kills the "Alive" count is still hiding, never who or
+where), `impostor-dimension`, `impostor-biome`, `impostor-item` (what the impostor is
+holding) and `sabotage-count`. A `tasks.yml` that still says `suspects`, the list of possible
+impostors this used to be, gets the three names.
+
+**Intel is shown on the screen, not in chat.** A clue and the pointer to the next structure
+each appear as a line near the top of the screen for 10 seconds, and so does the note that
+tells you your next task. Nothing of it goes
 into chat, where it used to scroll away. Everything the crew has learned stays in the
 **intel log**: click the crew tasks row on the tablet, or type `/intel`, and it opens as a
 book with the newest entry first. `hud.notices: chat` (or `both`) puts the lines back into
@@ -629,10 +637,11 @@ the stronghold. Completing one pays out in up to three ways:
   reward, picked from `tasks.special-rewards.<objective id>`: gold, food or obsidian for
   entering the Nether; arrows, food or a fire resistance potion for the fortress; gold, string
   or obsidian for the bastion; a pearl, a bed or arrows for the stronghold.
-- **Clearing a player.** `tasks.special-clears` (default 2) of the objectives also announce
-  one innocent player as not the impostor. They are spread over the run: with four objectives
-  and two clears it is the second and the fourth one completed, whichever those are. Set it to
-  `4` to clear a player every time, `0` or `special-reward: none` for never.
+- **Three names.** `tasks.special-clears` (default 2) of the objectives also give the crew
+  the clue the meter gives: three names, at least one of them not an impostor. Nobody is
+  cleared outright. They are spread over the run: with four objectives and two of them it is
+  the second and the fourth one completed, whichever those are. Set it to `4` for three names
+  every time, `0` or `special-reward: none` for never.
 - **A pointer to the next stop.** Entering the Nether tells everyone which way the nearest
   bastion lies from the player who went in ("the nearest bastion is NORTH-EAST of Bob");
   finding the bastion points to the fortress, and the other way round. Nothing is said about
@@ -926,7 +935,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `sabotage.ghost-cooldown-seconds` | `75` | The eliminated impostors' own wait between two of their sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |
-| `hud.notices` | `screen` | Where clues, cleared players, structure pointers and "new task" notes are shown: `screen` (a line near the top for a few seconds), `chat` or `both`. The tablet's intel log keeps them either way. |
+| `hud.notices` | `screen` | Where clues, structure pointers and "new task" notes are shown: `screen` (a line near the top for a few seconds), `chat` or `both`. The tablet's intel log keeps them either way. |
 | `hud.notice-seconds` | `10` | How long such a line stays on the screen. |
 | `hud.alive-count` | `found` | When a kill lowers the "Alive" count: `found` (a crewmate is near the body, or a meeting), `meeting` (only at a meeting) or `instant`. |
 | `kill.body-found-range` | `8.0` | How close a living crewmate has to come for a body to count as found. `0` = only a meeting counts. |

@@ -182,9 +182,11 @@ public final class TaskMenu implements ClickMenu {
                     about.add("<gray>It also tells which way the nearest " + tasks.hintFor(def) + " is.");
                 }
                 if (tasks.nextObjectiveClears()) {
-                    about.add("<gold>The next objective completed also clears an innocent player.");
+                    about.add("<gold>The next objective completed also names three");
+                    about.add("<gold>players, at least one of them not an impostor.");
                 } else if (tasks.clearsLeft() > 0) {
-                    about.add("<gray>A later objective clears an innocent player.");
+                    about.add("<gray>A later objective names three players,");
+                    about.add("<gray>at least one of them not an impostor.");
                 }
             }
             ItemStack icon = Icons.item(def.icon(), Icons.line((done ? "<green>" : "<white>") + "<name>", "name", def.name),
@@ -315,7 +317,7 @@ public final class TaskMenu implements ClickMenu {
             case "impostor-dimension", "vague-clue" -> "the dimension the impostor is in";
             case "impostor-biome" -> "the biome the impostor is in";
             case "impostor-item" -> "what the impostor is holding";
-            case "suspects", "major-clue" -> "a list of suspects";
+            case "three-names", "suspects", "major-clue" -> "three names, at least one no impostor";
             default -> reward;
         };
     }

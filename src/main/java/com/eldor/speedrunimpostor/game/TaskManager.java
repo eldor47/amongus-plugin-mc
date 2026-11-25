@@ -279,7 +279,6 @@ public final class TaskManager implements Listener {
     private int awaySeconds;
     private double mobRange;
     private double structureRange;
-    private double suspectShare;
     private final Map<Difficulty, Integer> weights = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, List<Loot>> rewards = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, String> rewardAbout = new EnumMap<>(Difficulty.class);
@@ -312,7 +311,6 @@ public final class TaskManager implements Listener {
         awaySeconds = Math.max(0, file.getInt("out-of-place-seconds", 60));
         mobRange = Math.max(8, file.getDouble("nearby.mob-range", 64));
         structureRange = Math.max(32, file.getDouble("nearby.structure-range", 250));
-        suspectShare = Math.max(0.1, Math.min(1.0, file.getDouble("clues.suspect-share", 0.7)));
         weights.clear();
         rewards.clear();
         rewardAbout.clear();
@@ -873,9 +871,10 @@ public final class TaskManager implements Listener {
     }
 
     /**
-     * Whether the objective completed as number {@code completion} (1 for the first) clears a
-     * player. The clears are spread over the run and lean late: with four objectives and two
-     * clears it is the second and the fourth one completed, whichever they are.
+     * Whether the objective completed as number {@code completion} (1 for the first) names
+     * three players ({@link #threeNames()}). These are spread over the run and lean late: with
+     * four objectives and two of them it is the second and the fourth one completed, whichever
+     * they are.
      */
     private boolean clearsAt(int completion) {
         int total = special.size();
@@ -883,12 +882,12 @@ public final class TaskManager implements Listener {
         return total > 0 && completion * clears / total > (completion - 1) * clears / total;
     }
 
-    /** True when the next crew objective to be completed clears a player. */
+    /** True when the next crew objective to be completed names three players. */
     public boolean nextObjectiveClears() {
         return clearsAt(specialDone.size() + 1);
     }
 
-    /** How many of the objectives still open will clear a player. */
+    /** How many of the objectives still open will name three players. */
     public int clearsLeft() {
         int left = 0;
         for (int completion = specialDone.size() + 1; completion <= special.size(); completion++) {
@@ -1074,20 +1073,38 @@ public final class TaskManager implements Listener {
         pointTheWay(def, pd);
         plugin.checkpoints().objectiveCompleted(def, pd);
         if (clearsAt(specialDone.size())) {
-            List<PlayerData> candidates = new ArrayList<>();
-            for (PlayerData crew : plugin.game().livingCrew()) {
-                if (!crew.exonerated) {
-                    candidates.add(crew);
-                }
-            }
-            if (candidates.isEmpty()) {
-                tellCrew("<gold>Intel: <gray>there is nobody left to clear.");
+            List<String> names = threeNames();
+            if (names == null) {
+                tellCrew("<gold>Intel: <gray>too few players are left to name three.");
             } else {
-                PlayerData cleared = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
-                cleared.exonerated = true;
-                tellCrew("<gold>Intel: <white><name></white> is <green>NOT</green> the impostor.", "name", cleared.name);
+                tellCrew("<gold>Intel: <gray>at least one of <white><a></white>, <white><b></white> and <white><c></white> is"
+                        + " <green>NOT</green> an impostor.", "a", names.get(0), "b", names.get(1), "c", names.get(2));
             }
         }
+    }
+
+    /**
+     * The one thing the crew is ever told about who is who: three living players, of whom at
+     * least one is no impostor. One crewmate is picked to make that true, somebody who has not
+     * been picked before while there is one; the other two are anyone else alive, an impostor as
+     * likely as a crewmate. Which of the three is the sure one is not said, so nobody is cleared
+     * and nobody is accused. Null when fewer than three players are alive.
+     */
+    private List<String> threeNames() {
+        List<PlayerData> crew = plugin.game().livingCrew();
+        List<PlayerData> others = plugin.game().living();
+        if (crew.isEmpty() || others.size() < 3) {
+            return null;
+        }
+        Collections.shuffle(crew);
+        crew.sort((a, b) -> Boolean.compare(a.exonerated, b.exonerated));
+        PlayerData sure = crew.get(0);
+        sure.exonerated = true;
+        others.remove(sure);
+        Collections.shuffle(others);
+        List<String> names = new ArrayList<>(List.of(sure.name, others.get(0).name, others.get(1).name));
+        Collections.shuffle(names);
+        return names;
     }
 
     /** Tells everyone which way the next structure lies from the player who completed the objective. */
@@ -1264,26 +1281,13 @@ public final class TaskManager implements Listener {
                 return held.isEmpty() || plugin.tablet().isTablet(held) ? "The impostor has nothing in their hand right now."
                         : "The impostor is holding " + Text.pretty(held.getType().name()) + " right now.";
             }
+            case "three-names":
+            // What used to be a list of suspects with the impostor on it. A tasks.yml that still asks for it gets this.
             case "suspects":
             case "major-clue": {
-                if (impostor == null) {
-                    return "There is no living impostor to investigate.";
-                }
-                List<PlayerData> crew = plugin.game().livingCrew();
-                // A share of the players still alive, so the list says less the smaller the group is.
-                int wanted = Math.max(3, (int) Math.ceil((crew.size() + impostors.size()) * suspectShare));
-                Collections.shuffle(crew);
-                crew.sort((a, b) -> Boolean.compare(a.exonerated, b.exonerated));
-                List<String> suspects = new ArrayList<>();
-                suspects.add(impostor.name);
-                for (PlayerData pd : crew) {
-                    if (suspects.size() >= wanted) {
-                        break;
-                    }
-                    suspects.add(pd.name);
-                }
-                Collections.shuffle(suspects);
-                return "The impostor is one of: " + String.join(", ", suspects) + ".";
+                List<String> names = threeNames();
+                return names == null ? "Too few players are left to name three."
+                        : "At least one of " + names.get(0) + ", " + names.get(1) + " and " + names.get(2) + " is NOT an impostor.";
             }
             default:
                 plugin.getLogger().warning("Unknown milestone reward '" + reward + "'.");

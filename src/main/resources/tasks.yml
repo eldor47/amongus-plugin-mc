@@ -109,21 +109,25 @@ rewards:
       - {item: DIAMOND_SWORD, enchant: sharpness, level: 3, weight: 1}
       - {item: DIAMOND_CHESTPLATE, enchant: protection, level: 2, weight: 1}
 
-# Clues: what the crew is told when its meter reaches a percentage. None of them names anyone
-# but the last, and that one names more players the more are alive.
+# Clues: what the crew is told when its meter reaches a percentage.
+#   three-names         "At least one of A, B and C is NOT an impostor." One of the three is a
+#                       crewmate picked for it; the other two are anyone else alive, an impostor
+#                       as likely as a crewmate. Which is which is not said, so it clears nobody
+#                       and accuses nobody. ("suspects", the list of possible impostors this
+#                       used to be, still works as a name and gives the three names.)
+# The others say nothing about names, and are there to use on any line below:
 #   unfound-bodies      "There is 1 body that nobody has found yet." It counts the kills that the
 #                       "Alive" count does not show yet, and says nothing about who or where.
 #   sabotage-count      how many sabotages have been used so far
 #   impostor-dimension  "The impostor is in the Nether right now."
 #   impostor-biome      "The impostor was just tracked to a Plains biome in the Overworld."
 #   impostor-item       "The impostor is holding Iron Pickaxe right now."
-#   suspects            "The impostor is one of: A, B, C, D."
 # Remove a line for no clue at that point; an empty list (milestones: {}) = no clues at all.
 milestones:
-  25: unfound-bodies
-  50: impostor-dimension
-  75: impostor-biome
-  100: suspects
+  25: three-names
+  50: three-names
+  75: three-names
+  100: three-names
 
 # What everyone still playing is handed when the meter reaches a percentage, the impostor
 # too. Every line of a list is given, in the format of the rewards above. The percentages
@@ -133,11 +137,6 @@ milestone-rewards:
   50: [{item: POTION, potion: FIRE_RESISTANCE}, {item: OBSIDIAN, amount: 4}]
   75: [{item: ENDER_EYE}]
   100: [{item: GOLDEN_APPLE, amount: 2}, {item: WHITE_BED, amount: 2}]
-
-clues:
-  # The "suspects" clue names this share of the players still alive, the impostor among them,
-  # and never fewer than three. 0.7 = four names with five alive, five with seven.
-  suspect-share: 0.7
 
 # The tasks.
 #   id          a name of your own for the task; each one once

@@ -136,8 +136,9 @@ public final class Settings {
 
     /** Everything about the personal tasks themselves is in tasks.yml, which TaskManager reads. */
     public boolean tasksEnabled;
+    /** Crew objectives name three players, at least one of them no impostor. */
     public boolean exonerateReward;
-    /** How many of the crew objectives clear an innocent player, per match. */
+    /** How many of the crew objectives do that, per match. */
     public int specialClears;
 
     public int disconnectGrace;
@@ -335,7 +336,9 @@ public final class Settings {
         chaosMaxDistance = Math.max(chaosMinDistance, c.getDouble("sabotage.abilities.chaos.max-distance", 16));
 
         tasksEnabled = c.getBoolean("tasks.enabled", true);
-        exonerateReward = "exonerate".equalsIgnoreCase(c.getString("tasks.special-reward", "exonerate"));
+        // "exonerate" is what it was called when an objective cleared one player outright.
+        String objectiveIntel = c.getString("tasks.special-reward", "three-names");
+        exonerateReward = "three-names".equalsIgnoreCase(objectiveIntel) || "exonerate".equalsIgnoreCase(objectiveIntel);
         specialClears = exonerateReward ? Math.max(0, c.getInt("tasks.special-clears", 2)) : 0;
         disconnectGrace = Math.max(0, c.getInt("disconnect.grace-seconds", 120));
         abandonSeconds = Math.max(10, c.getInt("disconnect.abandon-after-seconds", 600));

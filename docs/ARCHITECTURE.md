@@ -193,7 +193,7 @@ living player can see, the HUD count and `/impostor status` included, goes by
 `GameManager.publicDeadCount()`.
 
 **Intel goes to the screen and into a log, not into chat.** What the whole crew is told
-(clues, cleared players, pointers to a structure) goes through `TaskManager.tellCrew`, which
+(clues, pointers to a structure) goes through `TaskManager.tellCrew`, which
 keeps it in a list for the match and hands it to `HudManager.notice`. A notice is a second
 boss bar under the strip, blue like the strip because that is the bar the pack makes
 invisible. `IntelBook` shows the list as a book. `hud.notices` can send the same lines to
