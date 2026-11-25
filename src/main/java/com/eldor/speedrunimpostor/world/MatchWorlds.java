@@ -14,6 +14,7 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.boss.DragonBattle;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -374,7 +375,14 @@ public final class MatchWorlds implements Listener {
         for (World world : worlds) {
             // Spectators left in an old match world follow the match into the new one.
             World target = overworld != null && !worlds.contains(overworld) ? overworld : lobby();
+            // The dragon's boss bar is what makes a client draw the End's fog. The End takes it
+            // off a player who has left, a moment later: but this End is unloaded before it
+            // gets to, and the players would keep the bar and the fog until they log in again.
+            DragonBattle battle = world.getEnvironment() == World.Environment.THE_END ? world.getEnderDragonBattle() : null;
             for (Player player : new ArrayList<>(world.getPlayers())) {
+                if (battle != null) {
+                    battle.getBossBar().removePlayer(player);
+                }
                 if (player.isDead()) {
                     player.spigot().respawn();
                 }

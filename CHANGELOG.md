@@ -4,6 +4,17 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.4
+
+Version 1.4.3 is tagged and its jar kept; this one is `speedrunimpostor-1.4.4.jar`. Remove the
+older jar from `plugins` when you upload it. Nothing to change in `config.yml`.
+
+### Fixed
+- **The End's fog stayed after `/impostor reset`.** Players who were in the End with the
+  dragon still alive kept its fog in the lobby and into the next match, until they logged in
+  again. The fog comes with the dragon's boss bar, and the End was removed before it could
+  take the bar off the players who had left. The reset takes it off them now.
+
 ## 2026-11-25: version 1.4.3
 
 Version 1.4.2 is tagged and its jar kept; this one is `speedrunimpostor-1.4.3.jar`. Remove the
