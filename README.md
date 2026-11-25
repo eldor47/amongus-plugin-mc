@@ -186,9 +186,14 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   one with the most is given the rest, in a village a smith's chest before another, and the
   console says which chest. A village without any chest gets a barrel beside its bell. A
   mineshaft that runs under the structure is not counted: its chests are not the structure's.
-- **A pool of lava.** `lava-pools` of them (1) are dug into level ground near the start: six
-  chunks out where there is room, never more than eight, closer on a small island. Each is
-  about seven blocks by six with 31 blocks of lava, and nothing that burns is left around it.
+  A ruined portal often sinks into the ground and takes its chest with it: that chest is dug
+  out, three blocks wide up to the open air, so that it can be seen and opened.
+- **A lava lake.** `lava-pools` of them (1) are made in level ground near the start: six
+  chunks out where there is room, never more than eight, closer on a small island. It is
+  shaped the way the game shapes its own lava lakes: an uneven hollow up to sixteen blocks
+  across, lined with stone, with 50 to 130 blocks of lava. Unlike the game's, it does not set
+  the woods on fire: nothing that burns is left within five blocks of it. Where no lake fits,
+  a plain pool with a stone rim is dug instead, and the console says so.
 - **Wood.** Where hardly a tree stands within 40 blocks of the start, on a bare beach, a
   small island or in a desert, four oaks are planted by it. `wood: false` leaves that out.
 - **Only match worlds.** The lobby never gets these structures, and neither does a match

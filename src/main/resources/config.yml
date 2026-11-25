@@ -69,8 +69,8 @@ world:
     # made, and the one with the most iron is given what is missing. 0 = whatever the game
     # put in them.
     iron: 4
-    # Pools of lava made in level ground near the start: six chunks out where there is room,
-    # never more than eight. 0 = none.
+    # Lava lakes made in level ground near the start, shaped and lined with stone like the
+    # game's own: six chunks out where there is room, never more than eight. 0 = none.
     lava-pools: 1
     # Four oaks are planted by the start when hardly a tree stands within 40 blocks of it: on
     # a bare beach, a small island, in a desert.

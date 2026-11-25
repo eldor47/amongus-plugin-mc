@@ -6,10 +6,12 @@ import com.eldor.speedrunimpostor.util.SafeLocations;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Bukkit;
+import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Barrel;
 import org.bukkit.block.Block;
@@ -87,8 +89,14 @@ public final class CustomGen implements Listener {
     /** Fewer columns than this ending in a tree within 40 blocks of the start, and trees are planted. */
     private static final int ENOUGH_CANOPY = 60;
     private static final int TREES = 4;
-    /** How far outside the space of a structure one of its chests may stand, in blocks. */
-    private static final int CHEST_MARGIN = 8;
+    /** How long after the world is made its structure's chests are looked into, in ticks. */
+    private static final long CHEST_DELAY = 60L;
+    /**
+     * How far outside the space of a structure one of its chests may stand, in blocks. The
+     * space the game notes for a ruined portal is eight blocks square, and its chest was found
+     * more than eight blocks outside it. What keeps other chests out is the name of their loot.
+     */
+    private static final int CHEST_MARGIN = 16;
 
     private final SpeedrunImpostorPlugin plugin;
     /**
@@ -350,6 +358,8 @@ public final class CustomGen implements Listener {
         /** Ingots still owed to the first chest that is opened in the structure. */
         int ironOwed;
         final List<Location> pools = new ArrayList<>();
+        /** True when a pool is the plain kind, not a lake as the game makes them. */
+        boolean dug;
         int trees;
 
         Site(SeedType type, String structure, BoundingBox box, Location centre, Location spawn) {
@@ -538,24 +548,30 @@ public final class CustomGen implements Listener {
             return;
         }
         Random random = new Random(world.getSeed() ^ 0x5eedL);
+        // Trees may stand among a village's houses. Lava may not.
         BoundingBox keepClear = site.type == SeedType.VILLAGE ? null : site.box;
         int wanted = plugin.settings().lavaPools;
         double first = random.nextDouble() * Math.PI * 2;
-        for (int d = 0; d < POOL_DISTANCES.length && site.pools.size() < wanted; d++) {
-            for (int step = 0; step < 10 && site.pools.size() < wanted; step++) {
-                double angle = first + Math.toRadians(36) * step;
-                int x = site.spawn.getBlockX() + (int) Math.round(Math.cos(angle) * POOL_DISTANCES[d]);
-                int z = site.spawn.getBlockZ() + (int) Math.round(Math.sin(angle) * POOL_DISTANCES[d]);
-                boolean near = false;
-                for (Location pool : site.pools) {
-                    near |= Math.hypot(pool.getX() - x, pool.getZ() - z) < 40;
-                }
-                if (near || Math.hypot(site.centre.getX() - x, site.centre.getZ() - z) < 20) {
-                    continue;
-                }
-                Integer level = Landscaping.ground(world, x, z) == null ? null : Landscaping.lavaPool(world, x, z, keepClear);
-                if (level != null) {
-                    site.pools.add(new Location(world, x, level, z));
+        // A lake as the game makes them, with its stone around it. Only where none fits anywhere
+        // near, on a small island for one, is a plain pool dug instead.
+        for (boolean lake : new boolean[] {true, false}) {
+            for (int d = 0; d < POOL_DISTANCES.length && site.pools.size() < wanted; d++) {
+                for (int step = 0; step < 10 && site.pools.size() < wanted; step++) {
+                    double angle = first + Math.toRadians(36) * step;
+                    int x = site.spawn.getBlockX() + (int) Math.round(Math.cos(angle) * POOL_DISTANCES[d]);
+                    int z = site.spawn.getBlockZ() + (int) Math.round(Math.sin(angle) * POOL_DISTANCES[d]);
+                    boolean near = false;
+                    for (Location pool : site.pools) {
+                        near |= Math.hypot(pool.getX() - x, pool.getZ() - z) < 40;
+                    }
+                    if (near || Math.hypot(site.centre.getX() - x, site.centre.getZ() - z) < 24 || Landscaping.ground(world, x, z) == null) {
+                        continue;
+                    }
+                    Integer level = lake ? Landscaping.lavaLake(world, x, z, site.box, random) : Landscaping.lavaPool(world, x, z, site.box);
+                    if (level != null) {
+                        site.pools.add(new Location(world, x, level, z));
+                        site.dug |= !lake;
+                    }
                 }
             }
         }
@@ -563,16 +579,36 @@ public final class CustomGen implements Listener {
             site.trees = Landscaping.plantTrees(world, site.spawn, TREES, keepClear, random).size();
         }
         if (site.ironOwed > 0) {
-            try {
-                checkIron(world, site, random);
-            } catch (RuntimeException e) {
-                // The first chest that is opened is still given the iron.
-                plugin.getLogger().log(Level.WARNING, "Seed type: " + site.type.display + ". Its chests could not be looked into.", e);
+            // Not yet. A chunk that was made while the world was created, put away and fetched
+            // again does not list its chests for a moment: a ruined portal by the middle of the
+            // world had none when it was looked at straight away, and its chest three seconds
+            // later. So the chunks are held and looked into then, well before anyone is there.
+            List<int[]> held = chunksToLoad(world);
+            for (int[] at : held) {
+                world.addPluginChunkTicket(at[0], at[1], plugin);
             }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (Bukkit.getWorld(world.getUID()) == null) {
+                    return;
+                }
+                try {
+                    if (sites.get(world.getName()) == site && site.ironOwed > 0) {
+                        checkIron(world, site, random);
+                    }
+                } catch (RuntimeException e) {
+                    // The first chest that is opened is still given the iron.
+                    plugin.getLogger().log(Level.WARNING, "Seed type: " + site.type.display + ". Its chests could not be looked into.", e);
+                } finally {
+                    for (int[] at : held) {
+                        world.removePluginChunkTicket(at[0], at[1], plugin);
+                    }
+                }
+            }, CHEST_DELAY);
         }
         StringBuilder said = new StringBuilder("Seed type: " + site.type.display + ".");
         if (wanted > 0) {
-            said.append(site.pools.isEmpty() ? " No level ground for a lava pool within 8 chunks of the start." : " Lava pool at");
+            said.append(site.pools.isEmpty() ? " No level ground for a lava pool within 8 chunks of the start."
+                    : site.dug ? " Lava pool (a plain one: no room for a lake here) at" : " Lava pool at");
             for (Location pool : site.pools) {
                 said.append(' ').append(pool.getBlockX()).append(", ").append(pool.getBlockY()).append(", ").append(pool.getBlockZ())
                         .append(" (").append(Math.round(distance(pool, site.spawn))).append(" blocks from the start)");
@@ -614,6 +650,7 @@ public final class CustomGen implements Listener {
         int chests = 0;
         int chunks = 0;
         int looked = 0;
+        List<String> others = new ArrayList<>();
         for (int[] at : chunksToLoad(world)) {
             chunks++;
             // Generated a moment ago, when the chunks around the start were loaded, but a chunk
@@ -630,6 +667,12 @@ public final class CustomGen implements Listener {
                     bell = state.getLocation();
                 }
                 if (!(state instanceof Lootable lootable) || !(state instanceof Container container) || !belongs(lootable.getLootTable(), site.type)) {
+                    // Named in the log when no chest of the structure turns up, to show what was there instead.
+                    if (state instanceof Container && others.size() < 4) {
+                        LootTable loot = state instanceof Lootable other ? other.getLootTable() : null;
+                        others.add(state.getType().name().toLowerCase(Locale.ROOT) + " at " + state.getX() + ", " + state.getY() + ", " + state.getZ()
+                                + (loot == null ? " without loot to roll" : " with " + loot.getKey().getKey()));
+                    }
                     continue;
                 }
                 LootTable table = lootable.getLootTable();
@@ -657,6 +700,7 @@ public final class CustomGen implements Listener {
                 plugin.getLogger().info(type + "None of its chests was found (" + looked + " of " + chunks + " chunks looked into, over "
                         + Math.round(site.box.getWidthX()) + " by " + Math.round(site.box.getWidthZ()) + " blocks at "
                         + Math.round(site.box.getMinX()) + ", " + Math.round(site.box.getMinZ())
+                        + (others.isEmpty() ? "" : "; there instead: " + String.join("; ", others))
                         + "), so the first one that is opened is given the iron.");
             }
             return;
@@ -664,6 +708,10 @@ public final class CustomGen implements Listener {
         // Decided here: the chest that is opened first is not given anything more.
         site.ironOwed = 0;
         String where = best.getX() + ", " + best.getY() + ", " + best.getZ();
+        // A ruined portal sinks into the ground until it stands firm, and its chest with it.
+        if (site.type == SeedType.RUINED_PORTAL && uncover(best)) {
+            where += " (it was buried, and has been dug out)";
+        }
         if (bestIron >= wanted) {
             plugin.getLogger().info(type + "Chests: " + chests + ". The one at " + where + " holds " + bestIron + " iron ingots.");
         } else if (best.getState() instanceof Container container) {
@@ -681,6 +729,33 @@ public final class CustomGen implements Listener {
      */
     private static boolean belongs(LootTable table, SeedType type) {
         return table != null && table.getKey().getKey().contains(type.prefix);
+    }
+
+    /**
+     * Takes away the ground over a chest, three blocks wide, up to the open air: earth, sand,
+     * stone, leaves and plants, and nothing a ruin is built of. True when the chest was covered.
+     */
+    private static boolean uncover(Block chest) {
+        World world = chest.getWorld();
+        boolean covered = false;
+        int top = Math.max(world.getHighestBlockYAt(chest.getX(), chest.getZ(), HeightMap.MOTION_BLOCKING), chest.getY() + 2);
+        for (int y = chest.getY() + 1; y <= top; y++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    Block block = world.getBlockAt(chest.getX() + dx, y, chest.getZ() + dz);
+                    Material type = block.getType();
+                    boolean ground = Tag.DIRT.isTagged(type) || Tag.SAND.isTagged(type) || Tag.BASE_STONE_OVERWORLD.isTagged(type)
+                            || Tag.LEAVES.isTagged(type) || Tag.SNOW.isTagged(type) || Tag.TERRACOTTA.isTagged(type)
+                            || type == Material.GRAVEL || type == Material.SANDSTONE || type == Material.RED_SANDSTONE || type == Material.CLAY;
+                    boolean plant = !type.isAir() && !type.isSolid() && !block.isLiquid() && type != Material.FIRE;
+                    if (ground || plant) {
+                        covered |= ground && dx == 0 && dz == 0 && y == chest.getY() + 1;
+                        block.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+        return covered;
     }
 
     private static int ingots(ItemStack[] items) {

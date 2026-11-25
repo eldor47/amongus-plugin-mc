@@ -4,6 +4,28 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.1.1
+
+A small one: from here on fixes and adjustments count up the fourth number, and the third
+only moves for something new. The jar is `speedrunimpostor-1.6.1.1.jar`; remove the older one
+from `plugins`. The datapack is the same as in 1.6.1, so one restart is enough if 1.6.1 was
+already running.
+
+### Changed
+- **The lava pool looks like one of the game's lava lakes.** It was a tidy oval level with
+  the ground. It is now made the way the game makes them: an uneven hollow up to sixteen
+  blocks across, lined with stone, holding 50 to 130 blocks of lava. Nothing that burns is
+  left within five blocks, so it does not set the woods on fire.
+
+### Fixed
+- **A ruined portal's chest could be buried.** The portal sinks into the ground until it
+  stands firm and takes its chest with it. The chest is now dug out, three blocks wide up to
+  the open air.
+- **A ruined portal's chest was sometimes not found at all**, so that it was only given its
+  iron when somebody opened it. A piece of the world that was made early, put away and
+  fetched again does not list its chests for a moment. The chests are now looked into three
+  seconds after the world is made.
+
 ## 2026-11-25: version 1.6.1
 
 Version 1.6.0 is tagged and its jar kept; this one is `speedrunimpostor-1.6.1.jar`. Remove the
