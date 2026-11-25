@@ -176,7 +176,10 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   structure on the nearest shore that way. Only where all twelve are in the sea does the
   match start at the nearest ordinary one instead, or, for a desert temple with no desert in
   reach, with another type from the list; the console says which. A shipwreck and a buried
-  treasure are where the seed has them, often around a thousand blocks from the middle.
+  treasure are where the seed has them, often around a thousand blocks from the middle. One
+  in the ice is passed over, a wreck under an ice sheet or a chest under a frozen beach, and
+  the next nearest is taken. Where a type has nothing to offer, the match starts at the
+  nearest structure of another type from the list.
   `/impostor seedtype <type>` picks the type for the next match; `seed-types: []` leaves the
   spawn where the seed puts it.
 - **Iron.** One chest of the structure holds at least `iron` ingots (4: three for a bucket,
@@ -187,7 +190,8 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   console says which chest. A village without any chest gets a barrel beside its bell. A
   mineshaft that runs under the structure is not counted: its chests are not the structure's.
   A ruined portal often sinks into the ground and takes its chest with it: that chest is dug
-  out, three blocks wide up to the open air, so that it can be seen and opened.
+  out, three blocks wide up to the open air, so that it can be seen and opened. A buried
+  treasure under more than four blocks of ground is brought up to two blocks under it.
 - **A lava lake.** `lava-pools` of them (1) are made in level ground near the start: six
   chunks out where there is room, never more than eight, closer on a small island. It is
   shaped the way the game shapes its own lava lakes: an uneven hollow up to sixteen blocks
@@ -196,6 +200,16 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   a plain pool with a stone rim is dug instead, and the console says so.
 - **Wood.** Where hardly a tree stands within 40 blocks of the start, on a bare beach, a
   small island or in a desert, four oaks are planted by it. `wood: false` leaves that out.
+- **The Nether.** A fortress and a bastion are built within 12 chunks of where a portal made
+  at the start comes out, which is the start divided by eight (`nether-structures`). The
+  datapack offers a place every few chunks there, nowhere in the basalt deltas, and the
+  plugin lets one of each be built, at least five chunks apart. The fortresses and bastions
+  the seed has anyway are there as well. The console says where both are.
+- **Not swallowed by rock.** The game builds those two where they fall, and much of one can
+  lie inside solid netherrack. Half of the parts that lie under rock get the rock around
+  them taken away, four blocks of room, so that the structure shows from a distance
+  (`nether-open`). It is done in the background once the match has started, and never next
+  to lava or below the lava sea.
 - **Only match worlds.** The lobby never gets these structures, and neither does a match
   made with the setting off. It needs `fresh-each-match`.
 - **Your own datapacks.** Put a datapack in `world/datapacks` as usual and list its namespace
@@ -1049,6 +1063,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `world.custom-generation.iron` | `4` | Iron ingots the first chest opened in that structure holds at least. |
 | `world.custom-generation.lava-pools` | `1` | Pools of lava made within eight chunks of the start. |
 | `world.custom-generation.wood` | `true` | Trees are planted by the start where there are none. |
+| `world.custom-generation.nether-structures` | `true` | A fortress and a bastion within 12 chunks of where the players come out in the Nether. |
+| `world.custom-generation.nether-open` | `true` | Half of what lies under rock of those two is opened up. |
 | `match.reset-advancements` | `true` | Every player's advancements are taken back when a match starts, so each run earns and announces them again. |
 | `roles.morphling.enabled` | `true` | Whether an impostor can be dealt the Morphling, who has the disguise. See [Morph](#morph). `morph.enabled` is no longer read. |
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |

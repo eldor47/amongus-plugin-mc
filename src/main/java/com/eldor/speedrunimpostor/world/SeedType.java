@@ -14,7 +14,7 @@ public enum SeedType {
     /** The nearest one the seed has, on a beach or in the sea close to land. */
     SHIPWRECK("shipwreck", "Shipwreck", "shipwreck", false, new int[] {16, 32, 48, 64, 88}, 4),
     /** The nearest one the seed has. Its grid is one chunk wide, so the reach is in chunks. */
-    BURIED_TREASURE("buried-treasure", "Buried treasure", "buried_treasure", false, new int[] {4, 8, 12, 20}, 64),
+    BURIED_TREASURE("buried-treasure", "Buried treasure", "buried_treasure", false, new int[] {4, 8, 12, 20}, 48),
     /** Built by the datapack near the middle of the world, always above ground. */
     RUINED_PORTAL("ruined-portal", "Ruined portal", "ruined_portal", true, new int[] {10, 16, 24, 32}, 2),
     /**

@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "type": "minecraft:concentric_rings",
+    "count": 280,
+    "distance": 1,
+    "preferred_biomes": "#speedrunimpostor:nether_open",
+    "salt": 20261128,
+    "spread": 5
+  },
+  "structures": [
+    {
+      "structure": "speedrunimpostor:fortress",
+      "weight": 1
+    }
+  ]
+}

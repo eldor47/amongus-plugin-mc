@@ -75,6 +75,14 @@ world:
     # Four oaks are planted by the start when hardly a tree stands within 40 blocks of it: on
     # a bare beach, a small island, in a desert.
     wood: true
+    # The Nether: a fortress and a bastion are built within 12 chunks of where a portal made
+    # at the start comes out, in the wide caves of the wastes or a soul sand valley where there
+    # are some. The fortresses and bastions the seed has anyway are there as well.
+    nether-structures: true
+    # Half of the parts of those two that lie inside solid netherrack get the rock around
+    # them taken away, so that they can be seen from a distance. Done in the background after
+    # the match has started.
+    nether-open: true
     # Your own datapacks: list their namespaces here and the STRUCTURES they add are built in
     # match worlds while "enabled" is true, and never in the lobby or in a plain match.
     # Whatever else a datapack changes (terrain, biomes, the game's own structures) cannot be

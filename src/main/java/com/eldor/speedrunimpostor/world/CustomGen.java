@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -85,10 +86,24 @@ public final class CustomGen implements Listener {
             Material.SAND, Material.RED_SAND, Material.SNOW_BLOCK, Material.STONE, Material.GRAVEL, Material.TERRACOTTA, Material.MOSS_BLOCK,
             Material.MUD, Material.MYCELIUM, Material.ROOTED_DIRT, Material.SANDSTONE, Material.RED_SANDSTONE);
     /** Where a lava pool is tried, in blocks from the start: six chunks out first, never more than eight. */
-    private static final int[] POOL_DISTANCES = {96, 72, 112, 48, 28};
+    private static final int[] POOL_DISTANCES = {96, 80, 112, 64, 124, 48, 32, 20};
+    /** How many directions are tried at each distance. */
+    private static final int POOL_TURNS = 16;
     /** Fewer columns than this ending in a tree within 40 blocks of the start, and trees are planted. */
     private static final int ENOUGH_CANOPY = 60;
     private static final int TREES = 4;
+    /** The datapack's two structures for the Nether, by the name they have there and in the game. */
+    private static final String FORTRESS = "fortress";
+    private static final String BASTION = "bastion_remnant";
+    /**
+     * How far from where the players come out the first building of a fortress or a bastion may
+     * stand, in blocks: nine and a half chunks, so that its middle is within twelve.
+     */
+    private static final int NETHER_REACH = 152;
+    /** How far apart the two are kept at the least, in chunks from first building to first building. */
+    private static final int NETHER_APART = 5;
+    /** A buried treasure under more ground than this is brought up, to two blocks under it. */
+    private static final int TREASURE_DEPTH = 4;
     /** How long after the world is made its structure's chests are looked into, in ticks. */
     private static final long CHEST_DELAY = 60L;
     /**
@@ -106,6 +121,8 @@ public final class CustomGen implements Listener {
     private final Map<String, Plan> worlds = new ConcurrentHashMap<>();
     /** What was found and built for each match Overworld, by name. */
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
+    /** The fortress and the bastion built for each match Nether, by its name, until they have been opened up. */
+    private final Map<String, Map<String, GeneratedStructure>> netherBuilt = new ConcurrentHashMap<>();
     /** An admin's choice for the next match, or null. */
     private SeedType forced;
     /** The datapack namespaces whose structures are switched per world. */
@@ -275,6 +292,50 @@ public final class CustomGen implements Listener {
             long here = ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
             return built.compareAndSet(NOWHERE, here) || built.get() == here;
         }
+
+        /**
+         * Where a portal at the match's start comes out in the Nether, block x and z. Null until
+         * the start is decided, which is after the Nether has been made: until then none of the
+         * datapack's places there is let through.
+         */
+        volatile int[] netherPoint;
+        /** For the log, when nothing could be built: how many places the game asked about, and when. */
+        final java.util.concurrent.atomic.AtomicInteger askedEarly = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger fortressNear = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger bastionNear = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicLong fortress = new AtomicLong(NOWHERE);
+        final AtomicLong bastion = new AtomicLong(NOWHERE);
+
+        /**
+         * One fortress and one bastion: each the first of its kind that is asked about within
+         * reach of where the players come out, and not within a few chunks of the other.
+         *
+         * <p>A place that is refused is gone for good: the game does not ask about a chunk
+         * twice. So nothing is refused that does not have to be. Keeping the two on opposite
+         * sides of a line through the spot was tried and threw half the places away: a seed
+         * with six places for a fortress in reach had all six on the bastion's side. One at a
+         * time, because two threads may be asking.
+         */
+        synchronized boolean mayBuildNether(boolean isFortress, int chunkX, int chunkZ) {
+            int[] point = netherPoint;
+            (point == null ? askedEarly : asked).incrementAndGet();
+            if (point == null || Math.hypot(chunkX * 16 + 8 - point[0], chunkZ * 16 + 8 - point[1]) > NETHER_REACH) {
+                return false;
+            }
+            (isFortress ? fortressNear : bastionNear).incrementAndGet();
+            AtomicLong mine = isFortress ? fortress : bastion;
+            long here = ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
+            if (mine.get() != NOWHERE) {
+                return mine.get() == here;
+            }
+            long other = (isFortress ? bastion : fortress).get();
+            if (other != NOWHERE && Math.hypot(chunkX - (int) (other >> 32), chunkZ - (int) other) < NETHER_APART) {
+                return false;
+            }
+            mine.set(here);
+            return true;
+        }
     }
 
     /**
@@ -309,6 +370,7 @@ public final class CustomGen implements Listener {
     public void forget(String worldName) {
         worlds.remove(worldName);
         sites.remove(worldName);
+        netherBuilt.remove(worldName);
     }
 
     /** True for a match world that was made with custom generation on. */
@@ -330,7 +392,12 @@ public final class CustomGen implements Listener {
         } else if (key.getNamespace().equals(NAMESPACE)) {
             // Of the plugin's own structures only those of the seed type this world was made for.
             SeedType type = plan.type();
-            if (type == null || !type.inDatapack || !key.getKey().startsWith(type.prefix)
+            boolean fortress = key.getKey().equals(FORTRESS);
+            if (fortress || key.getKey().equals(BASTION)) {
+                if (!plan.mayBuildNether(fortress, event.getChunkX(), event.getChunkZ())) {
+                    event.setCancelled(true);
+                }
+            } else if (type == null || !type.inDatapack || !key.getKey().startsWith(type.prefix)
                     || !plan.mayBuild(event.getChunkX(), event.getChunkZ())) {
                 event.setCancelled(true);
             }
@@ -382,20 +449,104 @@ public final class CustomGen implements Listener {
      */
     public void settle(World world) {
         Plan plan = worlds.get(world.getName());
-        if (plan == null || plan.type() == null) {
+        if (plan == null) {
             return;
         }
-        List<SeedType> order = new ArrayList<>(plugin.settings().seedTypes);
-        order.remove(plan.type());
-        Collections.shuffle(order);
-        order.add(0, plan.type());
-        for (SeedType type : order) {
-            Site site = find(world, type, type == plan.type());
-            if (site == null) {
-                plugin.getLogger().info("Seed type " + type.display + ": none in reach of the middle of " + world.getName()
-                        + " with ground to start on." + (type == order.get(order.size() - 1) ? " The spawn stays where it is." : " Trying another."));
+        if (plan.type() != null) {
+            settleStart(world, plan);
+        }
+        // Known before the Nether is made, and that matters: making a world asks about every
+        // structure within some eight chunks of its middle, which is where the players come
+        // out. Asked before this is known, all those places would be refused for good.
+        if (plugin.settings().netherStructures) {
+            Location start = world.getSpawnLocation();
+            plan.netherPoint = new int[] {Math.floorDiv(start.getBlockX(), 8), Math.floorDiv(start.getBlockZ(), 8)};
+        }
+    }
+
+    /**
+     * A fortress and a bastion near where the players come out of their portal, which is the
+     * start divided by eight. The datapack offers a place every few chunks, and the first of
+     * each kind that the game asks about within reach is let through: while the Nether is
+     * made, or here, when the game is asked for the nearest of each.
+     */
+    public void settleNether(World world, World nether) {
+        Plan plan = worlds.get(world.getName());
+        if (plan == null || plan.netherPoint == null || nether == null) {
+            return;
+        }
+        int x = plan.netherPoint[0];
+        int z = plan.netherPoint[1];
+        Location out = new Location(nether, x, 64, z);
+        StringBuilder said = new StringBuilder("Nether: a portal at the start comes out near " + x + ", " + z + ".");
+        Map<String, GeneratedStructure> built = new TreeMap<>();
+        for (String name : new String[] {FORTRESS, BASTION}) {
+            String label = name.equals(FORTRESS) ? "fortress" : "bastion";
+            Structure structure = structure(NAMESPACE, name);
+            StructureSearchResult found = structure == null ? null : nether.locateNearestStructure(out, structure, 0, false);
+            if (found == null) {
+                said.append(structure == null ? " The datapack's " + label + " is not loaded." : " No place for a " + label + " within reach of it"
+                        + " (the game asked about " + plan.asked.get() + " places; within reach were "
+                        + (name.equals(FORTRESS) ? plan.fortressNear : plan.bastionNear).get() + " for a " + label + ", each too close to the other structure; and about "
+                        + plan.askedEarly.get() + " before the start was known).");
                 continue;
             }
+            Location at = found.getLocation();
+            for (GeneratedStructure one : nether.getStructures(at.getBlockX() >> 4, at.getBlockZ() >> 4, structure)) {
+                built.put(label, one);
+                at = new Location(nether, one.getBoundingBox().getCenterX(), 64, one.getBoundingBox().getCenterZ());
+                break;
+            }
+            said.append(" A ").append(label).append(" at ").append(at.getBlockX()).append(", ").append(at.getBlockZ()).append(", ")
+                    .append(Math.round(distance(at, out))).append(" blocks from there.");
+        }
+        netherBuilt.put(nether.getName(), built);
+        plugin.getLogger().info(said.toString());
+    }
+
+    /**
+     * Opens up part of the fortress and the bastion where rock covers them, in the background.
+     * Called when the match world is ready; the work starts a little later, so that it does not
+     * take the server's attention while the players arrive in the Overworld.
+     */
+    public void openNether(World nether) {
+        Map<String, GeneratedStructure> built = netherBuilt.remove(nether.getName());
+        if (built == null || built.isEmpty() || !plugin.settings().netherOpen) {
+            return;
+        }
+        Random random = new Random(nether.getSeed() ^ 0x0be7L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (Bukkit.getWorld(nether.getUID()) == null) {
+                return;
+            }
+            for (Map.Entry<String, GeneratedStructure> one : built.entrySet()) {
+                try {
+                    NetherOpening.open(plugin, nether, one.getKey(), one.getValue(), random, line -> plugin.getLogger().info(line));
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(Level.WARNING, "Nether: the " + one.getKey() + " could not be opened up.", e);
+                }
+            }
+        }, 200L);
+    }
+
+    private void settleStart(World world, Plan plan) {
+        Location oldSpawn = world.getSpawnLocation();
+        Site site = find(world, plan.type(), true);
+        if (site == null) {
+            // Another type instead, and of those the one whose structure is nearest: an ordinary
+            // village a few hundred blocks off rather than a desert temple four thousand away.
+            for (SeedType type : plugin.settings().seedTypes) {
+                Site other = type == plan.type() ? null : find(world, type, false);
+                if (other != null && (site == null || distance(other.centre, oldSpawn) < distance(site.centre, oldSpawn))) {
+                    site = other;
+                }
+            }
+            plugin.getLogger().info("Seed type " + plan.type().display + ": none in reach of the middle of " + world.getName()
+                    + " with ground to start on." + (site == null ? " Nor any other type: the spawn stays where it is."
+                    : " The nearest other is a " + site.type.display.toLowerCase(Locale.ROOT) + "."));
+        }
+        if (site != null) {
+            SeedType type = site.type;
             sites.put(world.getName(), site);
             site.ironOwed = plugin.settings().seedIron;
             // Facing the structure.
@@ -408,7 +559,6 @@ public final class CustomGen implements Listener {
             plugin.getLogger().info("Seed type: " + type.display + ". " + site.structure + " at " + site.centre.getBlockX() + ", " + site.centre.getBlockZ()
                     + ", " + Math.round(Math.hypot(site.centre.getX(), site.centre.getZ())) + " blocks from the middle of the world" + why
                     + "; the match starts at " + site.spawn.getBlockX() + ", " + site.spawn.getBlockY() + ", " + site.spawn.getBlockZ() + ".");
-            return;
         }
     }
 
@@ -420,11 +570,31 @@ public final class CustomGen implements Listener {
         if (type.inDatapack && chosen) {
             candidates.addAll(locate(middle, structures(type, true), 0));
         }
+        boolean coast = type == SeedType.SHIPWRECK || type == SeedType.BURIED_TREASURE;
         if (candidates.isEmpty()) {
-            candidates.addAll(locate(oldSpawn, structures(type, false), type.reach));
+            List<Location> from = new ArrayList<>(List.of(oldSpawn));
+            if (coast) {
+                // One in the ice is passed over, so the nearest one is not enough: the game is
+                // asked from eight more places around the start as well.
+                for (int i = 0; i < 8; i++) {
+                    from.add(oldSpawn.clone().add(Math.cos(Math.toRadians(45 * i)) * 480, 0, Math.sin(Math.toRadians(45 * i)) * 480));
+                }
+            }
+            Set<String> seen = new HashSet<>();
+            for (Location origin : from) {
+                for (Found found : locate(origin, structures(type, false), type.reach)) {
+                    if (seen.add(found.at().getBlockX() + "," + found.at().getBlockZ())) {
+                        candidates.add(found);
+                    }
+                }
+            }
             candidates.sort(Comparator.comparingDouble(found -> Math.hypot(found.at().getX() - oldSpawn.getX(), found.at().getZ() - oldSpawn.getZ())));
         }
         for (Found found : candidates) {
+            // A wreck under an ice sheet or a chest under a frozen beach is no start for a run.
+            if (coast && icy(world, found.at().getBlockX(), found.at().getBlockZ())) {
+                continue;
+            }
             BoundingBox box = box(world, found);
             // A village is found by its first building, and that is its middle. The others by a corner.
             Location centre = type == SeedType.VILLAGE ? found.at().clone()
@@ -435,11 +605,17 @@ public final class CustomGen implements Listener {
                 continue;
             }
             Location spot = spotBeside(type, centre, box, oldSpawn);
-            if (spot != null) {
+            if (spot != null && !(coast && icy(world, spot.getBlockX(), spot.getBlockZ()))) {
                 return new Site(type, found.name(), box, centre, spot);
             }
         }
         return null;
+    }
+
+    /** True where the biome at sea level is one of ice and snow. Read from the seed: no chunk is loaded for it. */
+    private static boolean icy(World world, int x, int z) {
+        String biome = world.getBiome(x, 63, z).getKey().getKey();
+        return biome.contains("frozen") || biome.contains("snowy") || biome.contains("ice") || biome.equals("grove") || biome.equals("jagged_peaks");
     }
 
     /** The structures of this type: the plugin's datapack's, or the game's. */
@@ -554,10 +730,13 @@ public final class CustomGen implements Listener {
         double first = random.nextDouble() * Math.PI * 2;
         // A lake as the game makes them, with its stone around it. Only where none fits anywhere
         // near, on a small island for one, is a plain pool dug instead.
-        for (boolean lake : new boolean[] {true, false}) {
+        // Three goes: a lake, then a plain pool on level ground, then a plain pool wherever there
+        // is land at all, on a slope if it must be. A small island has little else.
+        for (int go = 0; go < 3; go++) {
+            boolean lake = go == 0;
             for (int d = 0; d < POOL_DISTANCES.length && site.pools.size() < wanted; d++) {
-                for (int step = 0; step < 10 && site.pools.size() < wanted; step++) {
-                    double angle = first + Math.toRadians(36) * step;
+                for (int step = 0; step < POOL_TURNS && site.pools.size() < wanted; step++) {
+                    double angle = first + Math.PI * 2 * step / POOL_TURNS;
                     int x = site.spawn.getBlockX() + (int) Math.round(Math.cos(angle) * POOL_DISTANCES[d]);
                     int z = site.spawn.getBlockZ() + (int) Math.round(Math.sin(angle) * POOL_DISTANCES[d]);
                     boolean near = false;
@@ -567,7 +746,8 @@ public final class CustomGen implements Listener {
                     if (near || Math.hypot(site.centre.getX() - x, site.centre.getZ() - z) < 24 || Landscaping.ground(world, x, z) == null) {
                         continue;
                     }
-                    Integer level = lake ? Landscaping.lavaLake(world, x, z, site.box, random) : Landscaping.lavaPool(world, x, z, site.box);
+                    Integer level = lake ? Landscaping.lavaLake(world, x, z, site.box, random)
+                            : Landscaping.lavaPool(world, x, z, site.box, go == 1 ? 3 : 8);
                     if (level != null) {
                         site.pools.add(new Location(world, x, level, z));
                         site.dug |= !lake;
@@ -707,9 +887,17 @@ public final class CustomGen implements Listener {
         }
         // Decided here: the chest that is opened first is not given anything more.
         site.ironOwed = 0;
+        int sky = plugin.meetings().roomFloor(world) - 2;
+        int lay = site.type == SeedType.BURIED_TREASURE ? cover(best, sky) : 0;
+        if (lay > TREASURE_DEPTH) {
+            best = raise(best, lay);
+        }
         String where = best.getX() + ", " + best.getY() + ", " + best.getZ();
+        if (lay > TREASURE_DEPTH) {
+            where += " (it lay under " + lay + " blocks and was brought up to under 2)";
+        }
         // A ruined portal sinks into the ground until it stands firm, and its chest with it.
-        if (site.type == SeedType.RUINED_PORTAL && uncover(best)) {
+        if (site.type == SeedType.RUINED_PORTAL && uncover(best, sky)) {
             where += " (it was buried, and has been dug out)";
         }
         if (bestIron >= wanted) {
@@ -732,13 +920,52 @@ public final class CustomGen implements Listener {
     }
 
     /**
+     * How many blocks of ground lie over this chest, water and trees not counted. Nothing at or
+     * above {@code sky} is ground: the meeting room hangs up there, right over a treasure that
+     * the match starts beside, and its floor was once taken for the ground the chest lay under.
+     */
+    private static int cover(Block chest, int sky) {
+        World world = chest.getWorld();
+        int top = Math.min(world.getHighestBlockYAt(chest.getX(), chest.getZ(), HeightMap.OCEAN_FLOOR), sky - 1);
+        for (; top > chest.getY(); top--) {
+            Material type = world.getBlockAt(chest.getX(), top, chest.getZ()).getType();
+            if (type.isSolid() && !Tag.LOGS.isTagged(type) && !Tag.LEAVES.isTagged(type)) {
+                break;
+            }
+        }
+        return top - chest.getY();
+    }
+
+    /**
+     * A buried treasure can lie a long way down where the ground rose over it. This moves the
+     * chest, with what is in it, up to two blocks under the ground, and puts stone where it was.
+     */
+    private static Block raise(Block chest, int lay) {
+        Block up = chest.getRelative(0, lay - 2, 0);
+        if (!(chest.getState() instanceof Container from)) {
+            return chest;
+        }
+        ItemStack[] contents = from.getSnapshotInventory().getContents();
+        org.bukkit.block.data.BlockData data = chest.getBlockData();
+        from.getSnapshotInventory().clear();
+        from.update(true, false);
+        chest.setType(Material.STONE, false);
+        up.setBlockData(data, false);
+        if (up.getState() instanceof Container to) {
+            to.getSnapshotInventory().setContents(contents);
+            to.update(true, false);
+        }
+        return up;
+    }
+
+    /**
      * Takes away the ground over a chest, three blocks wide, up to the open air: earth, sand,
      * stone, leaves and plants, and nothing a ruin is built of. True when the chest was covered.
      */
-    private static boolean uncover(Block chest) {
+    private static boolean uncover(Block chest, int sky) {
         World world = chest.getWorld();
         boolean covered = false;
-        int top = Math.max(world.getHighestBlockYAt(chest.getX(), chest.getZ(), HeightMap.MOTION_BLOCKING), chest.getY() + 2);
+        int top = Math.max(Math.min(world.getHighestBlockYAt(chest.getX(), chest.getZ(), HeightMap.MOTION_BLOCKING), sky - 1), chest.getY() + 2);
         for (int y = chest.getY() + 1; y <= top; y++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {

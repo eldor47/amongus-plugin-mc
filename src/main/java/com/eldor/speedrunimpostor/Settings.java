@@ -193,6 +193,10 @@ public final class Settings {
     public int lavaPools;
     /** Trees are planted by the start when there are none near. */
     public boolean seedWood;
+    /** A fortress and a bastion within twelve chunks of where the players come out in the Nether. */
+    public boolean netherStructures;
+    /** Half of what lies under rock of those two is opened up. */
+    public boolean netherOpen;
     /** Datapack namespaces, besides the plugin's own, whose structures are only built in custom match worlds. */
     public java.util.List<String> customNamespaces = java.util.List.of();
     /** Take the border away once the first eye of ender is crafted, so the stronghold can be reached. */
@@ -392,6 +396,8 @@ public final class Settings {
         seedIron = Math.max(0, c.getInt("world.custom-generation.iron", 4));
         lavaPools = Math.max(0, Math.min(4, c.getInt("world.custom-generation.lava-pools", 1)));
         seedWood = c.getBoolean("world.custom-generation.wood", true);
+        netherStructures = c.getBoolean("world.custom-generation.nether-structures", true);
+        netherOpen = c.getBoolean("world.custom-generation.nether-open", true);
         customNamespaces = c.getStringList("world.custom-generation.namespaces").stream()
                 .map(name -> name.trim().toLowerCase(java.util.Locale.ROOT)).filter(name -> !name.isEmpty()).toList();
         borderOpens = c.getBoolean("world.border-opens-for-stronghold", true);

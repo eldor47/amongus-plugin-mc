@@ -306,18 +306,21 @@ public final class MatchWorlds implements Listener {
         step(fail, () -> {
             made[0] = create(base + "_overworld", World.Environment.NORMAL, numeric);
             step(fail, () -> {
+                // The start first: where the players come out in the Nether follows from it,
+                // and the Nether is made knowing that. It moves the spawn too.
+                plugin.customGen().settle(made[0]);
                 made[1] = create(base + "_the_nether", World.Environment.NETHER, numeric);
                 step(fail, () -> {
                     made[2] = create(base + "_the_end", World.Environment.THE_END, numeric);
                     step(fail, () -> {
-                        // Moves the spawn, so before the chunks around it are loaded.
-                        plugin.customGen().settle(made[0]);
+                        plugin.customGen().settleNether(made[0], made[1]);
                         preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
                             try {
                                 plugin.customGen().finish(made[0]);
                             } catch (RuntimeException e) {
                                 plugin.getLogger().log(java.util.logging.Level.WARNING, "Custom world generation: the lava pool or the trees could not be made.", e);
                             }
+                            plugin.customGen().openNether(made[1]);
                             overworld = made[0];
                             nether = made[1];
                             end = made[2];

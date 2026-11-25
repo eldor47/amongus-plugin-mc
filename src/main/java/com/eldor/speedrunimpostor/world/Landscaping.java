@@ -24,8 +24,6 @@ final class Landscaping {
     /** Its deeper middle. */
     private static final double DEEP_X = 2.2;
     private static final double DEEP_Z = 1.6;
-    /** How uneven the ground under a pool may be, in blocks. */
-    private static final int POOL_SLOPE = 3;
     /** Nothing that burns is left this close to the lava, sideways and upwards. */
     private static final int FIRE_REACH = 5;
     /** A lake of the game's making counts when it holds at least this much lava: a portal takes ten. */
@@ -194,9 +192,10 @@ final class Landscaping {
      * A plain pool, for where a lake as the game makes them will not fit: lava in the ground
      * around this column, level with it, about seven blocks by six and two deep in the middle,
      * with a rim of stone. Returns the height of its surface, or null, with nothing changed,
-     * when the ground here is water, too uneven, or part of {@code avoid}.
+     * when the ground here is water, rises or falls more than {@code slope} blocks, or is part
+     * of {@code avoid}. It lies at the lowest of that ground; what stands higher is cut away.
      */
-    static Integer lavaPool(World world, int cx, int cz, BoundingBox avoid) {
+    static Integer lavaPool(World world, int cx, int cz, BoundingBox avoid, int slope) {
         if (avoid != null && avoid.clone().expand(12, 400, 12).contains(cx, avoid.getCenterY(), cz)) {
             return null;
         }
@@ -216,7 +215,7 @@ final class Landscaping {
                 highest = Math.max(highest, ground.getY());
             }
         }
-        if (highest - lowest > POOL_SLOPE || lowest <= world.getMinHeight() + 4) {
+        if (highest - lowest > slope || lowest <= world.getMinHeight() + 4) {
             return null;
         }
         int level = lowest;

@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "type": "minecraft:concentric_rings",
+    "count": 336,
+    "distance": 1,
+    "preferred_biomes": "#speedrunimpostor:nether_open",
+    "salt": 20261129,
+    "spread": 6
+  },
+  "structures": [
+    {
+      "structure": "speedrunimpostor:bastion_remnant",
+      "weight": 1
+    }
+  ]
+}

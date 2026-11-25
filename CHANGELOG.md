@@ -4,6 +4,38 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.3
+
+Version 1.6.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.3.jar`. Remove the
+older jar from `plugins` when you upload it. The datapack grew, so **restart the server
+twice**: the first start replaces the datapack, the second one loads it.
+
+### Added
+- **A fortress and a bastion near where you come out in the Nether.** Both are built within
+  12 chunks of where a portal made at the start comes out, at least five chunks apart and
+  never in the basalt deltas. The seed's own fortresses and bastions are there as well.
+  `world.custom-generation.nether-structures: false` leaves them out.
+- **They are not swallowed by rock.** Half of the parts of those two that lie inside solid
+  netherrack get the rock around them taken away, so that they show from a distance. It
+  happens in the background after the match has started. `nether-open: false` leaves it out.
+
+### Changed
+- **A shipwreck or a buried treasure in the ice is passed over.** A wreck under an ice sheet
+  or a chest under a frozen beach is no start for a run: the next nearest one is taken.
+- **A buried treasure that lies deep is brought up.** Under more than four blocks of ground,
+  the chest is moved, with what is in it, to two blocks under the ground.
+- **When a seed has nothing of the type that was picked**, the match starts at the nearest
+  structure of another type, not at whichever came up. It used to be able to pick a desert
+  temple four thousand blocks out over a village a few hundred away.
+- **A lava pool on a small island.** Where neither a lake nor a pool fits on level ground, a
+  pool is dug into uneven ground as a last resort, and more places are tried than before.
+
+### Worth knowing
+- The plugin's fortress and bastion are copies of the game's under the plugin's own name, so
+  that it can tell them from the seed's. The compass, the tasks and the objectives count
+  them. The game's two advancements for entering a fortress and a bastion look for the
+  game's own and will most likely not be given in these two.
+
 ## 2026-11-25: version 1.6.2
 
 Version 1.6.1.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.2.jar`. Remove
