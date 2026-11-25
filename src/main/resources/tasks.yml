@@ -28,7 +28,8 @@ swap:
   cooldown-seconds: 90            # the wait before the same player can swap again
 
 # A task that belongs to another dimension than the one its player is in is replaced by one
-# that fits, once the player has been away this long. 0 = tasks are only replaced by hand.
+# that fits, once the player has been away this long. One line in chat says so ("Tasks
+# refreshed for the Nether: 3 new."). 0 = tasks are only replaced by hand.
 out-of-place-seconds: 60
 
 # Tasks marked "nearby: true" are only dealt while what they need is close to the player.

@@ -735,7 +735,10 @@ public final class TaskManager implements Listener {
         return near;
     }
 
-    /** Takes a task away and deals another in its place. False, and nothing changes, when no other task fits. */
+    /**
+     * Takes a task away and deals another in its place. False, and nothing changes, when no
+     * other task fits. Without a message the player is not told: the caller does that.
+     */
     private boolean replace(PlayerData pd, Player player, PlayerTask task, String message) {
         TaskDef next = choose(pd, player, task.def.id);
         if (next == null) {
@@ -744,7 +747,9 @@ public final class TaskManager implements Listener {
         int slot = pd.tasks.indexOf(task);
         pd.tasks.set(slot, new PlayerTask(next));
         pd.taskHistory.add(next.id);
-        taskNote(player, message, "old", task.def.name, "task", next.name, "level", next.difficulty.display);
+        if (message != null) {
+            taskNote(player, message, "old", task.def.name, "task", next.name, "level", next.difficulty.display);
+        }
         return true;
     }
 
@@ -943,6 +948,7 @@ public final class TaskManager implements Listener {
                 continue;
             }
             World.Environment where = player.getWorld().getEnvironment();
+            int refreshed = 0;
             // A copy, because finishing or replacing a task changes the list.
             for (PlayerTask task : List.copyOf(pd.tasks)) {
                 if (task.def.type == TaskType.COLLECT) {
@@ -954,11 +960,20 @@ public final class TaskManager implements Listener {
                     continue;
                 }
                 task.away = task.def.stage.fits(where) ? 0 : task.away + 1;
-                if (awaySeconds > 0 && task.away >= awaySeconds
-                        && !replace(pd, player, task, "<gray>Out of reach from here: <white><old></white>. New task: <white><task></white> <dark_gray>(<level>)")) {
-                    // Nothing else fits right now; look again in a while.
-                    task.away = Math.max(0, awaySeconds - 15);
+                if (awaySeconds > 0 && task.away >= awaySeconds) {
+                    if (replace(pd, player, task, null)) {
+                        refreshed++;
+                    } else {
+                        // Nothing else fits right now; look again in a while.
+                        task.away = Math.max(0, awaySeconds - 15);
+                    }
                 }
+            }
+            // A player who has changed dimension loses all their tasks for the old one in the
+            // same second. One line in chat says so: a note on screen for each of them covered it.
+            if (refreshed > 0) {
+                player.sendMessage(Text.prefixed("<gray>Tasks refreshed for <white><where></white>: <white><n></white> new.",
+                        "where", dimensionName(player.getWorld()), "n", String.valueOf(refreshed)));
             }
             if (pd.tasks.size() < active && now % REFILL_EVERY == 0) {
                 fill(pd, player, true, null);

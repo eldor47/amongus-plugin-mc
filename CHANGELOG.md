@@ -4,6 +4,18 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.6
+
+Version 1.4.5 is tagged and its jar kept; this one is `speedrunimpostor-1.4.6.jar`. Remove the
+older jar from `plugins` when you upload it. Nothing to change in `config.yml` or `tasks.yml`.
+
+### Changed
+- **One line in chat when tasks change with the dimension.** A minute after a player enters
+  another dimension, the tasks they cannot do there are replaced. Each one came with a note
+  of its own on screen ("Out of reach from here: ... New task: ..."), all in the same second.
+  Now there is one line in chat and nothing on screen: "Tasks refreshed for the Nether: 3
+  new." The tablet and the sidebar show the new tasks as before.
+
 ## 2026-11-25: version 1.4.5
 
 Version 1.4.4 is tagged and its jar kept; this one is `speedrunimpostor-1.4.5.jar`. Remove the

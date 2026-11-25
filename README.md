@@ -534,7 +534,8 @@ Every player holds three tasks at a time. They are in a file of their own,
   task at once. You get no task twice in a match as long as there are others, and never one
   you would finish on the spot.
 - **They follow you.** A task for another dimension than the one you are in is replaced by
-  one that fits after 60 seconds there.
+  one that fits after 60 seconds there. One line in chat says so: "Tasks refreshed for the
+  Nether: 3 new."
 - **Swap one you do not want.** Click a task on the tablet to trade it for another. You can
   do that once every 90 seconds.
 - **The harder the task, the better the reward:**
