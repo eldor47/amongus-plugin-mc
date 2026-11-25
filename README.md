@@ -963,6 +963,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `meeting.skip-discussion` | `majority` | Who has to ask before the discussion is cut short: `majority` (more than half of the living), `all`, or `off`. |
 | `meeting.blindness-after-seconds` | `5` | Blindness for everyone when a meeting ends. `0` for none. |
 | `meeting.blind-impostors` | `true` | `false` lets the impostor see during that time. |
+| `meeting.reveal-role-on-eject` | `true` | A vote-out says "They were the Impostor" or "They were not the Impostor". `false` = "Their role remains a mystery": nothing is given away. |
+| `meeting.reveal-special-role-on-eject` | `false` | `true` = the voted-out player's role is named too: "They were the Impostor (Janitor)". Only together with `reveal-role-on-eject: true`. |
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
 | `structure-compass.enabled` | `false` | A compass for every player that points to the nearest structure. See [Structure compass](#structure-compass). |
 | `structure-compass.stronghold-after-blind` | `true` | The compass leaves the stronghold out until the crew has left the Nether for it. |

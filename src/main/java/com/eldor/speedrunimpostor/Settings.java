@@ -85,7 +85,10 @@ public final class Settings {
     public int votingSeconds;
     public int resultsSeconds;
     public boolean endVotingEarly;
+    /** A vote-out says whether the player was an impostor. */
     public boolean revealRole;
+    /** It also names their role (Janitor, Sheriff...). Only with revealRole. */
+    public boolean revealSpecialRole;
     public boolean showVotes;
     public boolean callAnywhere;
     public double buttonRadius;
@@ -281,6 +284,7 @@ public final class Settings {
         resultsSeconds = Math.max(2, c.getInt("meeting.results-seconds", 6));
         endVotingEarly = c.getBoolean("meeting.end-voting-when-all-voted", true);
         revealRole = c.getBoolean("meeting.reveal-role-on-eject", true);
+        revealSpecialRole = revealRole && c.getBoolean("meeting.reveal-special-role-on-eject", false);
         showVotes = c.getBoolean("meeting.show-individual-votes", false);
         callAnywhere = c.getBoolean("meeting.call-anywhere", false);
         buttonRadius = Math.max(1.0, c.getDouble("meeting.button-radius", 5.0));

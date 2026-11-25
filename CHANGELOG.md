@@ -4,6 +4,21 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.1
+
+Version 1.4.0 is tagged and its jar kept; this one is `speedrunimpostor-1.4.1.jar`. Remove the
+older jar from `plugins` when you upload it.
+
+### Added
+- **`meeting.reveal-special-role-on-eject`** (off by default): a vote-out also names the
+  player's role. "They were the Impostor (Janitor)." / "They were not the Impostor (Sheriff)."
+  A player without a role gets the line as before.
+
+### Unchanged, but worth knowing
+- **`meeting.reveal-role-on-eject: false`** already hides whether a voted-out player was an
+  impostor: everyone reads "Their role remains a mystery." With it off, the role is not named
+  either, whatever the new setting says.
+
 ## 2026-11-25: version 1.4.0
 
 Version 1.3.1 is tagged and its jar kept; this one is `speedrunimpostor-1.4.0.jar`. Remove the

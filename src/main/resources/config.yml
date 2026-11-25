@@ -112,7 +112,14 @@ meeting:
   voting-seconds: 20
   results-seconds: 6
   end-voting-when-all-voted: true
+  # What everyone is told about a player who is voted out.
+  #   reveal-role-on-eject: true           "They were the Impostor." / "They were not the Impostor."
+  #   reveal-role-on-eject: false          "Their role remains a mystery." Nothing is given away.
+  #   reveal-special-role-on-eject: true   their role is named as well: "They were the Impostor
+  #                                        (Janitor)." / "They were not the Impostor (Sheriff)."
+  #                                        Only together with reveal-role-on-eject: true.
   reveal-role-on-eject: true
+  reveal-special-role-on-eject: false
   show-individual-votes: false    # false = anonymous totals only
   call-anywhere: false            # only when calls-per-player is 0: true = the tablet bell and /meeting work anywhere
   button-radius: 5.0              # /meeting works this close to the emergency button

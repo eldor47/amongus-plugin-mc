@@ -956,6 +956,8 @@ public final class MeetingManager {
 
         if (ejected != null) {
             boolean wasImpostor = ejected.isImpostor();
+            // Read before the elimination, which is not to be relied on to leave the role in place.
+            String role = settings.revealSpecialRole && ejected.special != null ? " (" + ejected.special.display() + ")" : "";
             if (plugin.roles().isJester(ejected)) {
                 // The one player who wanted this. The match is theirs, whatever else was going on.
                 game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name), Text.mm("<light_purple>They were the Jester!"), 5);
@@ -965,7 +967,7 @@ public final class MeetingManager {
             }
             game.eliminate(ejected, Cause.EJECTED, ejected.returnLocation);
             String verdict = !settings.revealRole ? "Their role remains a mystery."
-                    : wasImpostor ? "They were the Impostor." : "They were not the Impostor.";
+                    : wasImpostor ? "They were the Impostor" + role + "." : "They were not the Impostor" + role + ".";
             if (settings.revealRole && wasImpostor) {
                 game.markImpostorsKnownGone();
             }
