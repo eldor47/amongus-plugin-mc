@@ -4,6 +4,34 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.1
+
+Version 1.6.0 is tagged and its jar kept; this one is `speedrunimpostor-1.6.1.jar`. Remove the
+older jar from `plugins` when you upload it. The datapack changed, so **restart the server
+twice** again: the first start replaces the datapack, the second one loads it.
+
+### Changed
+- **The chests are checked for iron when the world is made.** Until now the first chest
+  anyone opened was given the iron, whatever the others held. Now the structure's chests are
+  looked into: a village's, the four of a desert temple, a shipwreck's, the one of a ruined
+  portal or a buried treasure. Where one of them has 4 iron ingots nothing is changed; where
+  none has, the one with the most is given the rest, in a village a smith's chest first. The
+  console says which chest and what it holds.
+- **The desert temple is built by the datapack**, like the village and the ruined portal,
+  near the middle of the world. It no longer needs a desert, which one seed in three did not
+  have within 4000 blocks, and it is no longer thousands of blocks out. It stands on whatever
+  land is there, mostly not a desert.
+- **The datapack's structures are built in seeds whose middle is open sea too.** That is
+  about one seed in three, and they used to fall back to an ordinary structure far away. The
+  datapack now offers twelve places within about 500 blocks of the middle, and exactly one,
+  the first on land, is built.
+
+### Fixed
+- **Iron went into a mineshaft chest under a village.** Chests were told apart by where they
+  stand only. They are now told apart by their loot as well.
+- **A ruined portal could be picked on the sea floor**, with no land to start on beside it.
+  The datapack's portals stand on land only.
+
 ## 2026-11-25: version 1.6.0
 
 Version 1.5.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.0.jar`. Remove the

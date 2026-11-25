@@ -15,6 +15,7 @@ import org.bukkit.block.Barrel;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.Container;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.AsyncStructureSpawnEvent;
@@ -22,6 +23,8 @@ import org.bukkit.event.world.LootGenerateEvent;
 import org.bukkit.generator.structure.GeneratedStructure;
 import org.bukkit.generator.structure.Structure;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.LootContext;
+import org.bukkit.loot.LootTable;
 import org.bukkit.loot.Lootable;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.StructureSearchResult;
@@ -50,6 +53,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -83,6 +87,8 @@ public final class CustomGen implements Listener {
     /** Fewer columns than this ending in a tree within 40 blocks of the start, and trees are planted. */
     private static final int ENOUGH_CANOPY = 60;
     private static final int TREES = 4;
+    /** How far outside the space of a structure one of its chests may stand, in blocks. */
+    private static final int CHEST_MARGIN = 8;
 
     private final SpeedrunImpostorPlugin plugin;
     /**
@@ -238,7 +244,29 @@ public final class CustomGen implements Listener {
     // ------------------------------------------------------------------ which world gets what
 
     /** What a match world was made for. The type is null when no seed type is wanted. */
-    private record Plan(SeedType type) {
+    private static final class Plan {
+        private static final long NOWHERE = Long.MIN_VALUE;
+        final SeedType type;
+        /**
+         * The chunk in which the datapack's structure of that type was let through. The
+         * datapack offers twelve places for it and one is to be built: the first that is asked
+         * about. Set from the threads that generate chunks.
+         */
+        final AtomicLong built = new AtomicLong(NOWHERE);
+
+        Plan(SeedType type) {
+            this.type = type;
+        }
+
+        SeedType type() {
+            return type;
+        }
+
+        /** True for the first chunk that asks, and for that chunk ever after. */
+        boolean mayBuild(int chunkX, int chunkZ) {
+            long here = ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
+            return built.compareAndSet(NOWHERE, here) || built.get() == here;
+        }
     }
 
     /**
@@ -253,8 +281,9 @@ public final class CustomGen implements Listener {
         List<SeedType> types = plugin.settings().seedTypes;
         SeedType type = forced != null ? forced : types.isEmpty() ? null : types.get(ThreadLocalRandom.current().nextInt(types.size()));
         forced = null;
+        Plan plan = new Plan(type);
         for (String name : worldNames) {
-            worlds.put(name, new Plan(type));
+            worlds.put(name, plan);
         }
         return true;
     }
@@ -293,7 +322,8 @@ public final class CustomGen implements Listener {
         } else if (key.getNamespace().equals(NAMESPACE)) {
             // Of the plugin's own structures only those of the seed type this world was made for.
             SeedType type = plan.type();
-            if (type == null || !type.inDatapack || !key.getKey().startsWith(type.prefix)) {
+            if (type == null || !type.inDatapack || !key.getKey().startsWith(type.prefix)
+                    || !plan.mayBuild(event.getChunkX(), event.getChunkZ())) {
                 event.setCancelled(true);
             }
         }
@@ -480,10 +510,12 @@ public final class CustomGen implements Listener {
         if (site == null) {
             return chunks;
         }
-        int minX = (int) Math.floor(site.box.getMinX()) >> 4;
-        int maxX = (int) Math.floor(site.box.getMaxX()) >> 4;
-        int minZ = (int) Math.floor(site.box.getMinZ()) >> 4;
-        int maxZ = (int) Math.floor(site.box.getMaxZ()) >> 4;
+        // With some room around it: a ruined portal's chest can stand a few blocks outside what
+        // the game notes as the portal's space.
+        int minX = (int) Math.floor(site.box.getMinX() - CHEST_MARGIN) >> 4;
+        int maxX = (int) Math.floor(site.box.getMaxX() + CHEST_MARGIN) >> 4;
+        int minZ = (int) Math.floor(site.box.getMinZ() - CHEST_MARGIN) >> 4;
+        int maxZ = (int) Math.floor(site.box.getMaxZ() + CHEST_MARGIN) >> 4;
         // A village is the largest, at some ten chunks a side. More than that is not a structure to wait for.
         if ((maxX - minX + 1) * (maxZ - minZ + 1) > 196) {
             return chunks;
@@ -498,7 +530,7 @@ public final class CustomGen implements Listener {
 
     /**
      * Called when the chunks around the start are loaded: the lava pool, trees where there are
-     * none, and, in a village without a single chest, a barrel for the iron.
+     * none, and a look into the structure's chests for the iron.
      */
     public void finish(World world) {
         Site site = sites.get(world.getName());
@@ -530,8 +562,13 @@ public final class CustomGen implements Listener {
         if (plugin.settings().seedWood && Landscaping.canopy(world, site.spawn, 40) < ENOUGH_CANOPY) {
             site.trees = Landscaping.plantTrees(world, site.spawn, TREES, keepClear, random).size();
         }
-        if (site.type == SeedType.VILLAGE && site.ironOwed > 0) {
-            barrelIfNoChest(world, site);
+        if (site.ironOwed > 0) {
+            try {
+                checkIron(world, site, random);
+            } catch (RuntimeException e) {
+                // The first chest that is opened is still given the iron.
+                plugin.getLogger().log(Level.WARNING, "Seed type: " + site.type.display + ". Its chests could not be looked into.", e);
+            }
         }
         StringBuilder said = new StringBuilder("Seed type: " + site.type.display + ".");
         if (wanted > 0) {
@@ -561,26 +598,102 @@ public final class CustomGen implements Listener {
         return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ());
     }
 
-    /** A village can be without a chest. Then the iron goes into a barrel beside its bell. */
-    private void barrelIfNoChest(World world, Site site) {
+    /**
+     * The structure's chests are looked into when the world is made: each one's loot is rolled
+     * now instead of when somebody opens it, which is the only way to know what it holds. A
+     * village has many, and most hold bread; a desert temple has four. When none of them has
+     * the iron, the one that has the most is given the rest, in a village a smith's chest
+     * before another. A village without a single chest gets a barrel beside its bell.
+     */
+    private void checkIron(World world, Site site, Random random) {
+        int wanted = site.ironOwed;
         Location bell = null;
+        Block best = null;
+        int bestIron = -1;
+        boolean bestSmith = false;
+        int chests = 0;
+        int chunks = 0;
+        int looked = 0;
         for (int[] at : chunksToLoad(world)) {
-            if (!world.isChunkLoaded(at[0], at[1])) {
+            chunks++;
+            // Generated a moment ago, when the chunks around the start were loaded, but a chunk
+            // that nobody is near is put away again at once: so it is fetched, not asked for.
+            if (!world.isChunkGenerated(at[0], at[1])) {
                 continue;
             }
+            looked++;
             for (BlockState state : world.getChunkAt(at[0], at[1]).getTileEntities()) {
-                if (!over(site.box, state.getLocation(), 0)) {
+                if (!over(site.box, state.getLocation(), CHEST_MARGIN)) {
                     continue;
-                }
-                if (state instanceof Lootable lootable && lootable.getLootTable() != null) {
-                    return;
                 }
                 if (state.getType() == Material.BELL && (bell == null || distance(state.getLocation(), site.centre) < distance(bell, site.centre))) {
                     bell = state.getLocation();
                 }
+                if (!(state instanceof Lootable lootable) || !(state instanceof Container container) || !belongs(lootable.getLootTable(), site.type)) {
+                    continue;
+                }
+                LootTable table = lootable.getLootTable();
+                table.fillInventory(container.getSnapshotInventory(), random, new LootContext.Builder(state.getLocation()).build());
+                lootable.setLootTable(null);
+                state.update(true, false);
+                chests++;
+                int iron = ingots(container.getSnapshotInventory().getContents());
+                String name = table.getKey().getKey();
+                boolean smith = name.contains("smith") || name.contains("armorer");
+                if (iron > bestIron || (iron == bestIron && smith && !bestSmith)) {
+                    best = state.getBlock();
+                    bestIron = iron;
+                    bestSmith = smith;
+                }
             }
         }
-        Location beside = bell != null ? bell : site.centre;
+        String type = "Seed type: " + site.type.display + ". ";
+        if (best == null) {
+            if (site.type == SeedType.VILLAGE) {
+                site.ironOwed = 0;
+                barrel(world, site, bell != null ? bell : site.centre, wanted);
+            } else {
+                // Left owed: the first of its chests that is opened is given the iron then.
+                plugin.getLogger().info(type + "None of its chests was found (" + looked + " of " + chunks + " chunks looked into, over "
+                        + Math.round(site.box.getWidthX()) + " by " + Math.round(site.box.getWidthZ()) + " blocks at "
+                        + Math.round(site.box.getMinX()) + ", " + Math.round(site.box.getMinZ())
+                        + "), so the first one that is opened is given the iron.");
+            }
+            return;
+        }
+        // Decided here: the chest that is opened first is not given anything more.
+        site.ironOwed = 0;
+        String where = best.getX() + ", " + best.getY() + ", " + best.getZ();
+        if (bestIron >= wanted) {
+            plugin.getLogger().info(type + "Chests: " + chests + ". The one at " + where + " holds " + bestIron + " iron ingots.");
+        } else if (best.getState() instanceof Container container) {
+            container.getSnapshotInventory().addItem(new ItemStack(Material.IRON_INGOT, wanted - bestIron));
+            container.update(true, false);
+            plugin.getLogger().info(type + "Chests: " + chests + ". None held " + wanted + " iron ingots: the one at "
+                    + where + " had " + bestIron + " and was given " + (wanted - bestIron) + " more.");
+        }
+    }
+
+    /**
+     * True for the loot of a chest of this structure, going by its name ("chests/village/...",
+     * "chests/shipwreck_supply"). A mineshaft can run under a village, and its chests are not
+     * the village's.
+     */
+    private static boolean belongs(LootTable table, SeedType type) {
+        return table != null && table.getKey().getKey().contains(type.prefix);
+    }
+
+    private static int ingots(ItemStack[] items) {
+        int have = 0;
+        for (ItemStack item : items) {
+            if (item != null && item.getType() == Material.IRON_INGOT) {
+                have += item.getAmount();
+            }
+        }
+        return have;
+    }
+
+    private void barrel(World world, Site site, Location beside, int iron) {
         for (int[] offset : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {2, 0}, {0, 2}, {-2, 0}, {0, -2}}) {
             Block ground = Landscaping.ground(world, beside.getBlockX() + offset[0], beside.getBlockZ() + offset[1]);
             if (ground == null || !ground.getRelative(BlockFace.UP).getType().isAir()) {
@@ -589,33 +702,31 @@ public final class CustomGen implements Listener {
             Block block = ground.getRelative(BlockFace.UP);
             block.setType(Material.BARREL, false);
             if (block.getState() instanceof Barrel barrel) {
-                barrel.getInventory().addItem(new ItemStack(Material.IRON_INGOT, site.ironOwed));
-                plugin.getLogger().info("Seed type: Village. No chest in this village, so " + site.ironOwed + " iron ingots are in a barrel at "
+                barrel.getInventory().addItem(new ItemStack(Material.IRON_INGOT, iron));
+                plugin.getLogger().info("Seed type: Village. No chest in this village, so " + iron + " iron ingots are in a barrel at "
                         + block.getX() + ", " + block.getY() + ", " + block.getZ() + ".");
-                site.ironOwed = 0;
             }
             return;
         }
     }
 
-    /** The first chest opened in the structure holds at least the iron for a bucket and a flint and steel. */
+    /**
+     * Only where the structure's chests could not be looked into when the world was made: the
+     * first of them that is opened holds at least the iron for a bucket and a flint and steel.
+     */
     @EventHandler(ignoreCancelled = true)
     public void onLoot(LootGenerateEvent event) {
         Site site = sites.get(event.getWorld().getName());
-        if (site == null || site.ironOwed <= 0 || event.getInventoryHolder() == null) {
+        // Not the loot the plugin rolls itself, when it looks into a village's chests.
+        if (site == null || site.ironOwed <= 0 || event.getInventoryHolder() == null || event.isPlugin()) {
             return;
         }
         Location at = event.getLootContext().getLocation();
-        if (at == null || !over(site.box, at, 8)) {
+        if (at == null || !over(site.box, at, CHEST_MARGIN) || !belongs(event.getLootTable(), site.type)) {
             return;
         }
         List<ItemStack> loot = new ArrayList<>(event.getLoot());
-        int have = 0;
-        for (ItemStack item : loot) {
-            if (item != null && item.getType() == Material.IRON_INGOT) {
-                have += item.getAmount();
-            }
-        }
+        int have = ingots(loot.toArray(new ItemStack[0]));
         if (have < site.ironOwed) {
             loot.add(new ItemStack(Material.IRON_INGOT, site.ironOwed - have));
             event.setLoot(loot);

@@ -18,10 +18,12 @@ public enum SeedType {
     /** Built by the datapack near the middle of the world, always above ground. */
     RUINED_PORTAL("ruined-portal", "Ruined portal", "ruined_portal", true, new int[] {10, 16, 24, 32}, 2),
     /**
-     * The nearest one the seed has, which needs a desert. Half the seeds have none within 2000
-     * blocks, so this one is looked for twice as far out as the others.
+     * Built by the datapack near the middle of the world, on whatever land is there: a seed
+     * often has no desert for thousands of blocks, and one in three none within 4000. Where the
+     * datapack's cannot be used, the nearest one the seed has, looked for twice as far out as
+     * the others.
      */
-    DESERT_TEMPLE("desert-temple", "Desert temple", "desert_pyramid", false, new int[] {20, 28, 36}, 8);
+    DESERT_TEMPLE("desert-temple", "Desert temple", "desert_pyramid", true, new int[] {20, 28, 36}, 8);
 
     /** The name in config.yml and in commands. */
     public final String id;

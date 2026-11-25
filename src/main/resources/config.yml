@@ -55,15 +55,19 @@ world:
     enabled: true
     # What a match starts next to. One of these is picked at random for each match, and the
     # match spawn is moved beside it. [] = the spawn stays where the seed puts it.
-    #   village, ruined-portal   built by the datapack within about 200 blocks of the middle of
-    #                            the world, so they are there in every seed
-    #   shipwreck, buried-treasure, desert-temple
-    #                            the nearest one the seed has; a seed with none in reach
-    #                            (no desert, say) gets another type from this list instead
+    #   village, ruined-portal, desert-temple
+    #                            built by the datapack within about 500 blocks of the middle of
+    #                            the world, on the first land there is. The temple stands on
+    #                            whatever land that is, mostly not a desert.
+    #   shipwreck, buried-treasure
+    #                            the nearest one the seed has; a seed with none in reach gets
+    #                            another type from this list instead
     # /impostor seedtype <type> picks it for the next match.
     seed-types: [village, shipwreck, buried-treasure, ruined-portal, desert-temple]
-    # The first chest opened in that structure holds at least this many iron ingots: three for
-    # a bucket, one for a flint and steel. 0 = whatever the game put in it.
+    # One chest of that structure holds at least this many iron ingots: three for a bucket,
+    # one for a flint and steel. The structure's chests are looked into when the world is
+    # made, and the one with the most iron is given what is missing. 0 = whatever the game
+    # put in them.
     iron: 4
     # Pools of lava made in level ground near the start: six chunks out where there is room,
     # never more than eight. 0 = none.

@@ -1,11 +1,11 @@
 {
   "placement": {
     "type": "minecraft:concentric_rings",
-    "count": 1,
-    "distance": 1,
+    "count": 12,
+    "distance": 2,
     "preferred_biomes": "#speedrunimpostor:spawn_village/preferred",
     "salt": 20261126,
-    "spread": 1
+    "spread": 4
   },
   "structures": [
     {
@@ -26,10 +26,6 @@
     },
     {
       "structure": "speedrunimpostor:ruined_portal_mountain",
-      "weight": 100
-    },
-    {
-      "structure": "speedrunimpostor:ruined_portal_ocean",
       "weight": 100
     }
   ]

@@ -164,21 +164,28 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
 
   | Seed type | Where it comes from | Where the match starts |
   |---|---|---|
-  | `village` | The datapack builds one within about 200 blocks of the middle of the world, of the kind that suits the biome | At its edge, about 55 blocks from its first building |
+  | `village` | The datapack builds one within about 500 blocks of the middle of the world, of the kind that suits the biome | At its edge, about 55 blocks from its first building |
   | `ruined-portal` | The datapack builds one there too, always above the ground | 10 to 30 blocks from it |
+  | `desert-temple` | The datapack builds one there too, on whatever land is there: mostly not a desert | 20 to 40 blocks from it |
   | `shipwreck` | The nearest one the seed has, on a beach or in the sea close to land | On the nearest land, at most 90 blocks from it |
   | `buried-treasure` | The nearest one the seed has | A few blocks from the chest; the start line says within how many |
-  | `desert-temple` | The nearest one the seed has | 20 to 40 blocks from it |
 
-  The first two are there in every seed. The other three have to exist: a seed without a
-  desert within about 4000 blocks has no desert temple to start at, and the match gets
-  another type from the list instead, which the console notes. These three can put the start
-  a long way from the middle of the world, a desert temple often 3000 blocks or more.
+  For the first three the datapack offers twelve places around the middle of the world, four
+  about 130 blocks out and eight about 320, and exactly one is built: the first that is on
+  land. A world whose middle is open sea, which is about one seed in three, gets its
+  structure on the nearest shore that way. Only where all twelve are in the sea does the
+  match start at the nearest ordinary one instead, or, for a desert temple with no desert in
+  reach, with another type from the list; the console says which. A shipwreck and a buried
+  treasure are where the seed has them, often around a thousand blocks from the middle.
   `/impostor seedtype <type>` picks the type for the next match; `seed-types: []` leaves the
   spawn where the seed puts it.
-- **Iron.** The first chest opened in the structure holds at least `iron` ingots (4: three
-  for a bucket, one for a flint and steel). What the game put in it stays; ingots are added
-  when there are fewer. A village without any chest gets a barrel beside its bell.
+- **Iron.** One chest of the structure holds at least `iron` ingots (4: three for a bucket,
+  one for a flint and steel). The structure's chests are looked into when the world is made:
+  a village's, the four of a desert temple, a shipwreck's, the one of a ruined portal or a
+  buried treasure. Where one of them has the iron, nothing is changed. Where none has, the
+  one with the most is given the rest, in a village a smith's chest before another, and the
+  console says which chest. A village without any chest gets a barrel beside its bell. A
+  mineshaft that runs under the structure is not counted: its chests are not the structure's.
 - **A pool of lava.** `lava-pools` of them (1) are dug into level ground near the start: six
   chunks out where there is room, never more than eight, closer on a small island. Each is
   about seven blocks by six with 31 blocks of lava, and nothing that burns is left around it.
