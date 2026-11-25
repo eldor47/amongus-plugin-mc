@@ -456,7 +456,7 @@ Sniper the crossbow, so they have no button.
 | Role | Side | What it does |
 |---|---|---|
 | Janitor | impostor | Makes a body disappear: sneak and right-click it, or the button beside it. Nobody can find or report it; the victim is missed at the next meeting. Own cooldown, 60 seconds. After each kill the Janitor is reminded how, because a right-click without sneaking reports the body |
-| Sniper | impostor | Carries a crossbow that loads itself whenever their kill is ready. Its bolt kills a crewmate at any distance and flies on, so it can kill a second one standing behind. A bolt that misses stays stuck where it landed. A shot, hit or miss, costs 60 seconds; the ordinary kill shares that cooldown |
+| Sniper | impostor | Carries a crossbow that loads itself whenever their kill is ready; until their first shot, a line on screen says so and says how to shoot. Its bolt kills a crewmate at any distance and flies on, so it can kill a second one standing behind. A bolt that misses stays stuck where it landed. A shot, hit or miss, costs 60 seconds; the ordinary kill shares that cooldown |
 | Wraith | impostor | The button leaves their body standing where they are, and for 20 seconds they walk unseen, up to 40 blocks from it. A kill, the end of the time, straying too far or the button again puts them back in the body. The body cannot be hurt, but it stands there for anyone to notice |
 | Morphling | impostor | Wears another player's skin and name for 30 seconds, from the head button on the tablet. Not before minute 5; 3 minutes between morphs. See [Morph](#morph) |
 | Underdog | impostor | Once they are the last impostor alive, their kill cooldown is 20 seconds instead of 45. Only dealt when the match has two or more impostors |

@@ -140,6 +140,9 @@ public final class RoleManager implements Listener {
     private final Map<UUID, Shield> shields = new HashMap<>();
     /** Crewmates each Sniper bolt has killed. */
     private final Map<UUID, Integer> boltKills = new HashMap<>();
+    /** Snipers who have been told in chat how the crossbow works, and those who have fired it, in this match. */
+    private final Set<UUID> sniperTold = new HashSet<>();
+    private final Set<UUID> sniperFired = new HashSet<>();
     private boolean traitorUsed;
     private BukkitTask fast;
 
@@ -306,6 +309,8 @@ public final class RoleManager implements Listener {
     void reset() {
         startImpostors = 0;
         startRoles = List.of();
+        sniperTold.clear();
+        sniperFired.clear();
         for (UUID id : new ArrayList<>(walks.keySet())) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {
@@ -765,8 +770,29 @@ public final class RoleManager implements Listener {
             item.setItemMeta(meta);
             inventory.setItem(slot, item);
             if (ready) {
-                player.sendActionBar(Text.mm("<red>Your crossbow is loaded."));
+                crossbowLoaded(player);
             }
+        }
+    }
+
+    /**
+     * The crossbow has just loaded. Until the Sniper has fired it once this is said where it
+     * cannot be missed, with how to shoot: in a whole evening of matches no Sniper fired a bolt.
+     * After that a line above the hotbar is enough.
+     */
+    private void crossbowLoaded(Player player) {
+        if (sniperFired.contains(player.getUniqueId())) {
+            player.sendActionBar(Text.mm("<red>Your crossbow is loaded."));
+            return;
+        }
+        boolean inHand = isRoleItem(player.getInventory().getItemInMainHand());
+        player.showTitle(Title.title(Component.empty(), Text.mm(inHand ? "<red>Crossbow loaded: <white>right-click</white> to shoot"
+                : "<red>Crossbow loaded: <white>hold it and right-click</white> to shoot"),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(600))));
+        player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 0.8f, 1f);
+        if (sniperTold.add(player.getUniqueId())) {
+            player.sendMessage(Text.prefixed("<gold>Sniper: <gray>your crossbow is loaded. <white>Hold it and right-click</white> <gray>to shoot: "
+                    + "the bolt kills a crewmate at any distance. It loads again whenever your kill is ready."));
         }
     }
 
@@ -810,6 +836,7 @@ public final class RoleManager implements Listener {
             arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
         }
         pd.killReadyAt = game.elapsed() + settings().sniperCooldown;
+        sniperFired.add(sniper.getUniqueId());
         plugin.kills().answered(sniper);
         sniper.sendActionBar(Text.mm("<red>Bolt away. <gray>The next one loads in <time>.", "time", Text.time(settings().sniperCooldown)));
         if (settings().killLogAttempts) {

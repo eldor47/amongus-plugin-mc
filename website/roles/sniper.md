@@ -11,7 +11,9 @@ The Sniper carries a crossbow that kills a crewmate with one bolt, at any distan
 ## How to use it
 
 - The crossbow is put in the Sniper's inventory when the match starts. It **loads itself**
-  whenever their kill is ready, and a line above the hotbar says so.
+  whenever their kill is ready. Until the Sniper has fired their first bolt, a line in the
+  middle of the screen says so each time and says how to shoot ("Crossbow loaded: hold it and
+  right-click to shoot"); after that it is a line above the hotbar.
 - Aim and fire it like any crossbow. Arrows of your own do not go into it.
 - A shot costs the cooldown **whether it hits or not**, and the ordinary kill (sneak + F)
   shares that cooldown: use one and the other waits too.

@@ -4,6 +4,18 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.5
+
+Version 1.4.4 is tagged and its jar kept; this one is `speedrunimpostor-1.4.5.jar`. Remove the
+older jar from `plugins` when you upload it. Nothing to change in `config.yml`.
+
+### Changed
+- **The Sniper is shown how to shoot.** In an evening of six matches no Sniper fired a bolt.
+  When the crossbow loads, a line in the middle of the screen now says "Crossbow loaded: hold
+  it and right-click to shoot" (or just "right-click to shoot" when it is in their hand), with
+  the sound of a crossbow that only they hear, and chat explains it once a match. After their
+  first shot it is the line above the hotbar again, as before.
+
 ## 2026-11-25: version 1.4.4
 
 Version 1.4.3 is tagged and its jar kept; this one is `speedrunimpostor-1.4.4.jar`. Remove the
