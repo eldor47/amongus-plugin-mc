@@ -183,8 +183,14 @@ public final class Settings {
     public int borderChunks;
     /** Custom world generation: match worlds get the structures of the listed datapacks. Off = exactly what the seed gives. */
     public boolean customGen;
-    /** With custom generation: a village next to the match spawn. */
-    public boolean spawnVillage;
+    /** With custom generation: what a match may start next to. One is picked for each match. */
+    public java.util.List<com.eldor.speedrunimpostor.world.SeedType> seedTypes = java.util.List.of();
+    /** Iron ingots the first chest opened in that structure holds at least. */
+    public int seedIron;
+    /** Lava pools made within eight chunks of the start. */
+    public int lavaPools;
+    /** Trees are planted by the start when there are none near. */
+    public boolean seedWood;
     /** Datapack namespaces, besides the plugin's own, whose structures are only built in custom match worlds. */
     public java.util.List<String> customNamespaces = java.util.List.of();
     /** Take the border away once the first eye of ender is crafted, so the stronghold can be reached. */
@@ -365,7 +371,25 @@ public final class Settings {
         seedsRandomOrder = "random".equalsIgnoreCase(c.getString("world.seed-order", "cycle"));
         borderChunks = Math.max(0, c.getInt("world.border-size-chunks", 0));
         customGen = c.getBoolean("world.custom-generation.enabled", true);
-        spawnVillage = c.getBoolean("world.custom-generation.spawn-village", true);
+        // "spawn-village" came first and meant the one seed type there was.
+        java.util.List<com.eldor.speedrunimpostor.world.SeedType> types = new java.util.ArrayList<>();
+        if (c.isList("world.custom-generation.seed-types")) {
+            for (String name : c.getStringList("world.custom-generation.seed-types")) {
+                com.eldor.speedrunimpostor.world.SeedType type = com.eldor.speedrunimpostor.world.SeedType.byId(name);
+                if (type == null) {
+                    plugin.getLogger().warning("world.custom-generation.seed-types: '" + name + "' is not a seed type. They are: "
+                            + String.join(", ", com.eldor.speedrunimpostor.world.SeedType.ids()) + ".");
+                } else if (!types.contains(type)) {
+                    types.add(type);
+                }
+            }
+        } else if (c.getBoolean("world.custom-generation.spawn-village", true)) {
+            types.addAll(java.util.List.of(com.eldor.speedrunimpostor.world.SeedType.values()));
+        }
+        seedTypes = java.util.List.copyOf(types);
+        seedIron = Math.max(0, c.getInt("world.custom-generation.iron", 4));
+        lavaPools = Math.max(0, Math.min(4, c.getInt("world.custom-generation.lava-pools", 1)));
+        seedWood = c.getBoolean("world.custom-generation.wood", true);
         customNamespaces = c.getStringList("world.custom-generation.namespaces").stream()
                 .map(name -> name.trim().toLowerCase(java.util.Locale.ROOT)).filter(name -> !name.isEmpty()).toList();
         borderOpens = c.getBoolean("world.border-opens-for-stronghold", true);

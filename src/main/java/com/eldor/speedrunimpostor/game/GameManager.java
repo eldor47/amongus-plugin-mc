@@ -391,6 +391,10 @@ public final class GameManager {
         }
         broadcast(Text.prefixed("<green>The speedrun has begun! Defeat the Ender Dragon within <white><time></white>.",
                 "time", Text.time(plugin.settings().durationSeconds)));
+        String seedType = plugin.worlds().hasWorlds() ? plugin.customGen().startLine(plugin.worlds().overworld()) : null;
+        if (seedType != null) {
+            broadcast(Text.prefixed(seedType));
+        }
         plugin.roles().matchBegan();
         plugin.tablet().syncAll();
         plugin.compass().syncAll();

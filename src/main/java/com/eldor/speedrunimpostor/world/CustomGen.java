@@ -11,11 +11,19 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.World;
+import org.bukkit.block.Barrel;
+import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.AsyncStructureSpawnEvent;
+import org.bukkit.event.world.LootGenerateEvent;
+import org.bukkit.generator.structure.GeneratedStructure;
 import org.bukkit.generator.structure.Structure;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.Lootable;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.StructureSearchResult;
 
 import java.io.File;
@@ -30,13 +38,18 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -61,21 +74,26 @@ public final class CustomGen implements Listener {
     /** Kept in the installed folder: what the datapack in the jar looked like when it was copied. */
     private static final String MARK = "installed.sha256";
     private static final String IN_JAR = "datapack/";
-    /** How far from the village's first building the players start, in blocks. A village reaches about that far. */
-    private static final int SPAWN_DISTANCE = 56;
-    /** How far a village of the game's own may be for the spawn to be moved to it, in rings of the structure grid (about 500 blocks each). */
-    private static final int VANILLA_REACH = 3;
-    /** Ground that was there before any village: the players are not put on a roof when there is a choice. */
+    /** Ground that was there before any structure: the players are not put on a roof when there is a choice. */
     private static final Set<Material> NATURAL = EnumSet.of(Material.GRASS_BLOCK, Material.DIRT, Material.COARSE_DIRT, Material.PODZOL,
             Material.SAND, Material.RED_SAND, Material.SNOW_BLOCK, Material.STONE, Material.GRAVEL, Material.TERRACOTTA, Material.MOSS_BLOCK,
             Material.MUD, Material.MYCELIUM, Material.ROOTED_DIRT, Material.SANDSTONE, Material.RED_SANDSTONE);
+    /** Where a lava pool is tried, in blocks from the start: six chunks out first, never more than eight. */
+    private static final int[] POOL_DISTANCES = {96, 72, 112, 48, 28};
+    /** Fewer columns than this ending in a tree within 40 blocks of the start, and trees are planted. */
+    private static final int ENOUGH_CANOPY = 60;
+    private static final int TREES = 4;
 
     private final SpeedrunImpostorPlugin plugin;
     /**
-     * The match worlds made with custom generation on, by name, and whether each gets the
-     * village at spawn. Read from the threads that generate chunks.
+     * The match worlds made with custom generation on, by name, and the seed type each was
+     * made for. Read from the threads that generate chunks.
      */
-    private final Map<String, Boolean> worlds = new ConcurrentHashMap<>();
+    private final Map<String, Plan> worlds = new ConcurrentHashMap<>();
+    /** What was found and built for each match Overworld, by name. */
+    private final Map<String, Site> sites = new ConcurrentHashMap<>();
+    /** An admin's choice for the next match, or null. */
+    private SeedType forced;
     /** The datapack namespaces whose structures are switched per world. */
     private volatile Set<String> namespaces = Set.of(NAMESPACE);
     /** True when the server has loaded the plugin's datapack. */
@@ -219,22 +237,41 @@ public final class CustomGen implements Listener {
 
     // ------------------------------------------------------------------ which world gets what
 
+    /** What a match world was made for. The type is null when no seed type is wanted. */
+    private record Plan(SeedType type) {
+    }
+
     /**
-     * A match world is about to be created. With custom generation on, the structures of the
-     * listed datapacks may be built in it. Has to be called before the world exists: the chunks
-     * around its spawn are generated while it is being made.
+     * Match worlds are about to be created. With custom generation on, the structures of the
+     * listed datapacks may be built in them, and a seed type is picked. Has to be called before
+     * the worlds exist: the chunks around their spawn are generated while they are made.
      */
-    public boolean begin(String worldName) {
+    public boolean begin(List<String> worldNames) {
         if (!plugin.settings().customGen) {
             return false;
         }
-        worlds.put(worldName, plugin.settings().spawnVillage);
+        List<SeedType> types = plugin.settings().seedTypes;
+        SeedType type = forced != null ? forced : types.isEmpty() ? null : types.get(ThreadLocalRandom.current().nextInt(types.size()));
+        forced = null;
+        for (String name : worldNames) {
+            worlds.put(name, new Plan(type));
+        }
         return true;
+    }
+
+    /** The seed type of the next match, whatever the settings say. Null gives the choice back to them. */
+    public void forceNext(SeedType type) {
+        forced = type;
+    }
+
+    public SeedType forced() {
+        return forced;
     }
 
     /** The world is gone, or was never made. */
     public void forget(String worldName) {
         worlds.remove(worldName);
+        sites.remove(worldName);
     }
 
     /** True for a match world that was made with custom generation on. */
@@ -249,12 +286,16 @@ public final class CustomGen implements Listener {
         if (key == null || !namespaces.contains(key.getNamespace())) {
             return;
         }
-        Boolean village = worlds.get(event.getWorld().getName());
-        if (village == null) {
+        Plan plan = worlds.get(event.getWorld().getName());
+        if (plan == null) {
             // The lobby, or a match that is to be what its seed gives.
             event.setCancelled(true);
-        } else if (!village && key.getNamespace().equals(NAMESPACE) && key.getKey().startsWith("village_")) {
-            event.setCancelled(true);
+        } else if (key.getNamespace().equals(NAMESPACE)) {
+            // Of the plugin's own structures only those of the seed type this world was made for.
+            SeedType type = plan.type();
+            if (type == null || !type.inDatapack || !key.getKey().startsWith(type.prefix)) {
+                event.setCancelled(true);
+            }
         }
     }
 
@@ -267,93 +308,156 @@ public final class CustomGen implements Listener {
         return registry.get(new NamespacedKey(namespace, name));
     }
 
-    // ------------------------------------------------------------------ the village at spawn
+    // ------------------------------------------------------------------ the seed type
+
+    /** What a match starts next to, and what was built around it. */
+    private static final class Site {
+        final SeedType type;
+        final String structure;
+        final BoundingBox box;
+        final Location centre;
+        final Location spawn;
+        /** Ingots still owed to the first chest that is opened in the structure. */
+        int ironOwed;
+        final List<Location> pools = new ArrayList<>();
+        int trees;
+
+        Site(SeedType type, String structure, BoundingBox box, Location centre, Location spawn) {
+            this.type = type;
+            this.structure = structure;
+            this.box = box;
+            this.centre = centre;
+            this.spawn = spawn;
+        }
+    }
+
+    private record Found(Location at, Structure structure, String name) {
+    }
 
     /**
-     * Moves the world's spawn next to a village: the one the datapack puts near the middle of
-     * the world, or, where that one could not be built (open sea, or the datapack is not loaded
-     * yet), the nearest village of the game's own. Without any village in reach the spawn stays.
+     * Moves the world's spawn next to a structure of the seed type the world was made for. For
+     * a village and a ruined portal that is the one the datapack puts near the middle of the
+     * world; for the others, and where the datapack's could not be used, the nearest one the
+     * seed has. A type with nothing usable in reach gives way to another from the list.
      */
-    public void placeSpawn(World world) {
-        if (!Boolean.TRUE.equals(worlds.get(world.getName()))) {
+    public void settle(World world) {
+        Plan plan = worlds.get(world.getName());
+        if (plan == null || plan.type() == null) {
             return;
         }
+        List<SeedType> order = new ArrayList<>(plugin.settings().seedTypes);
+        order.remove(plan.type());
+        Collections.shuffle(order);
+        order.add(0, plan.type());
+        for (SeedType type : order) {
+            Site site = find(world, type, type == plan.type());
+            if (site == null) {
+                plugin.getLogger().info("Seed type " + type.display + ": none in reach of the middle of " + world.getName()
+                        + " with ground to start on." + (type == order.get(order.size() - 1) ? " The spawn stays where it is." : " Trying another."));
+                continue;
+            }
+            sites.put(world.getName(), site);
+            site.ironOwed = plugin.settings().seedIron;
+            // Facing the structure.
+            float yaw = (float) Math.toDegrees(Math.atan2(-(site.centre.getX() - site.spawn.getX()), site.centre.getZ() - site.spawn.getZ()));
+            world.setSpawnLocation(site.spawn.getBlockX(), site.spawn.getBlockY(), site.spawn.getBlockZ(), yaw);
+            String why = !type.inDatapack || site.structure.startsWith(NAMESPACE + ":") ? ""
+                    : type != plan.type() ? " (the nearest ordinary one: the world was made for a " + plan.type().display.toLowerCase(Locale.ROOT) + ")"
+                    : loaded ? " (the datapack's could not be built in this seed; this is the nearest ordinary one)"
+                    : " (the datapack is not loaded yet; this is the nearest ordinary one)";
+            plugin.getLogger().info("Seed type: " + type.display + ". " + site.structure + " at " + site.centre.getBlockX() + ", " + site.centre.getBlockZ()
+                    + ", " + Math.round(Math.hypot(site.centre.getX(), site.centre.getZ())) + " blocks from the middle of the world" + why
+                    + "; the match starts at " + site.spawn.getBlockX() + ", " + site.spawn.getBlockY() + ", " + site.spawn.getBlockZ() + ".");
+            return;
+        }
+    }
+
+    private Site find(World world, SeedType type, boolean chosen) {
         Location middle = new Location(world, 0, 64, 0);
-        Found village = nearest(middle, villages(true), 0);
-        // Said in the log, so that a village far out is not taken for the datapack's.
-        String which = "";
-        if (village == null) {
-            village = nearest(world.getSpawnLocation(), villages(false), VANILLA_REACH);
-            which = loaded ? "the datapack's village could not be built in this seed. Using the nearest ordinary one, "
-                    : "the datapack is not loaded yet. Using the nearest ordinary village, ";
+        Location oldSpawn = world.getSpawnLocation();
+        List<Found> candidates = new ArrayList<>();
+        // The datapack's is only there when the world was made for this type.
+        if (type.inDatapack && chosen) {
+            candidates.addAll(locate(middle, structures(type, true), 0));
         }
-        if (village == null) {
-            plugin.getLogger().info("Spawn village: no village in reach of the spawn of " + world.getName() + ". The spawn stays where it is.");
-            return;
+        if (candidates.isEmpty()) {
+            candidates.addAll(locate(oldSpawn, structures(type, false), type.reach));
+            candidates.sort(Comparator.comparingDouble(found -> Math.hypot(found.at().getX() - oldSpawn.getX(), found.at().getZ() - oldSpawn.getZ())));
         }
-        Location spot = spotBeside(village.at, world.getSpawnLocation());
-        if (spot == null) {
-            plugin.getLogger().info("Spawn village: no ground to stand on beside " + village.name + " at " + village.at.getBlockX() + ", "
-                    + village.at.getBlockZ() + ". The spawn stays where it is.");
-            return;
+        for (Found found : candidates) {
+            BoundingBox box = box(world, found);
+            // A village is found by its first building, and that is its middle. The others by a corner.
+            Location centre = type == SeedType.VILLAGE ? found.at().clone()
+                    : new Location(world, box.getCenterX(), box.getCenterY(), box.getCenterZ());
+            // Half of the game's own ruined portals are under the ground, where nobody would find them.
+            Block above = type == SeedType.RUINED_PORTAL ? Landscaping.ground(world, centre.getBlockX(), centre.getBlockZ()) : null;
+            if (above != null && box.getMaxY() < above.getY() - 2) {
+                continue;
+            }
+            Location spot = spotBeside(type, centre, box, oldSpawn);
+            if (spot != null) {
+                return new Site(type, found.name(), box, centre, spot);
+            }
         }
-        // Facing the village.
-        float yaw = (float) Math.toDegrees(Math.atan2(-(village.at.getX() - spot.getX()), village.at.getZ() - spot.getZ()));
-        world.setSpawnLocation(spot.getBlockX(), spot.getBlockY(), spot.getBlockZ(), yaw);
-        plugin.getLogger().info("Spawn village: " + which + village.name + " at " + village.at.getBlockX() + ", " + village.at.getBlockZ()
-                + ", " + Math.round(Math.hypot(village.at.getX(), village.at.getZ())) + " blocks from the middle of the world; the match starts at "
-                + spot.getBlockX() + ", " + spot.getBlockY() + ", " + spot.getBlockZ() + ".");
+        return null;
     }
 
-    private record Found(Location at, String name) {
-    }
-
-    /** The villages of the plugin's datapack, or those of the game. */
-    private static List<Structure> villages(boolean ours) {
+    /** The structures of this type: the plugin's datapack's, or the game's. */
+    private static List<Structure> structures(SeedType type, boolean ours) {
         List<Structure> found = new ArrayList<>();
-        for (Structure structure : TaskManager.structuresStartingWith("village")) {
+        for (Structure structure : TaskManager.structuresStartingWith(type.prefix)) {
             NamespacedKey key = key(structure);
-            if (key != null && key.getNamespace().equals(NAMESPACE) == ours && (ours || key.getNamespace().equals(NamespacedKey.MINECRAFT))) {
+            if (key == null || key.getKey().endsWith("_nether")) {
+                continue;
+            }
+            if (ours ? key.getNamespace().equals(NAMESPACE) : key.getNamespace().equals(NamespacedKey.MINECRAFT)) {
                 found.add(structure);
             }
         }
         return found;
     }
 
-    private static Found nearest(Location from, List<Structure> structures, int reach) {
-        Found best = null;
-        double bestDistance = Double.MAX_VALUE;
+    /** The nearest of each of these structures, where there is one in reach. */
+    private static List<Found> locate(Location from, List<Structure> structures, int reach) {
+        List<Found> all = new ArrayList<>();
         for (Structure structure : structures) {
             StructureSearchResult result = from.getWorld().locateNearestStructure(from, structure, reach, false);
-            if (result == null) {
-                continue;
-            }
-            Location at = result.getLocation();
-            double distance = Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ());
-            if (distance < bestDistance) {
-                bestDistance = distance;
+            if (result != null) {
                 NamespacedKey key = key(result.getStructure());
-                best = new Found(at, key == null ? "a village" : key.toString());
+                all.add(new Found(result.getLocation(), result.getStructure(), key == null ? "a structure" : key.toString()));
             }
         }
-        return best;
+        return all;
+    }
+
+    /** The space the structure takes up, or a chunk's worth around where it was found when the game does not say. */
+    private static BoundingBox box(World world, Found found) {
+        for (GeneratedStructure built : world.getStructures(found.at().getBlockX() >> 4, found.at().getBlockZ() >> 4, found.structure())) {
+            return built.getBoundingBox().clone();
+        }
+        return BoundingBox.of(found.at().clone().add(8, 0, 8), 8, 32, 8);
     }
 
     /**
-     * A place to stand a little outside the village, on the side the old spawn was on when
-     * there is ground there, otherwise further round. Natural ground is taken before a roof.
+     * A place to stand beside the structure: at the first of the type's distances that has
+     * ground, on the side the old spawn was on when there is ground there, otherwise further
+     * round. Natural ground is taken before a roof, and nothing inside the structure itself,
+     * except in a village, which is all around.
      */
-    private Location spotBeside(Location village, Location oldSpawn) {
-        World world = village.getWorld();
+    private Location spotBeside(SeedType type, Location centre, BoundingBox box, Location oldSpawn) {
+        World world = centre.getWorld();
         int ceiling = plugin.meetings().roomFloor(world) - 2;
-        double towards = Math.atan2(oldSpawn.getZ() - village.getZ(), oldSpawn.getX() - village.getX());
+        double towards = Math.atan2(oldSpawn.getZ() - centre.getZ(), oldSpawn.getX() - centre.getX());
         Location roof = null;
-        for (int distance : new int[] {SPAWN_DISTANCE, SPAWN_DISTANCE + 16, SPAWN_DISTANCE - 16}) {
+        for (int distance : type.spawnDistances) {
             for (int step = 0; step < 8; step++) {
                 // 0, +45, -45, +90, -90, ... degrees from the side the old spawn was on.
                 double angle = towards + Math.toRadians(45) * ((step + 1) / 2) * (step % 2 == 0 ? -1 : 1);
-                int x = (int) Math.floor(village.getX() + Math.cos(angle) * distance);
-                int z = (int) Math.floor(village.getZ() + Math.sin(angle) * distance);
+                int x = (int) Math.floor(centre.getX() + Math.cos(angle) * distance);
+                int z = (int) Math.floor(centre.getZ() + Math.sin(angle) * distance);
+                if (type != SeedType.VILLAGE && box.clone().expand(1, 400, 1).contains(x + 0.5, box.getCenterY(), z + 0.5)) {
+                    continue;
+                }
                 Location ground = SafeLocations.surface(world, x, z, ceiling);
                 if (ground == null) {
                     continue;
@@ -367,5 +471,177 @@ public final class CustomGen implements Listener {
             }
         }
         return roof;
+    }
+
+    /** The chunks the structure stands in, to be loaded before the match starts: {x, z} each. */
+    public List<int[]> chunksToLoad(World world) {
+        Site site = sites.get(world.getName());
+        List<int[]> chunks = new ArrayList<>();
+        if (site == null) {
+            return chunks;
+        }
+        int minX = (int) Math.floor(site.box.getMinX()) >> 4;
+        int maxX = (int) Math.floor(site.box.getMaxX()) >> 4;
+        int minZ = (int) Math.floor(site.box.getMinZ()) >> 4;
+        int maxZ = (int) Math.floor(site.box.getMaxZ()) >> 4;
+        // A village is the largest, at some ten chunks a side. More than that is not a structure to wait for.
+        if ((maxX - minX + 1) * (maxZ - minZ + 1) > 196) {
+            return chunks;
+        }
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                chunks.add(new int[] {x, z});
+            }
+        }
+        return chunks;
+    }
+
+    /**
+     * Called when the chunks around the start are loaded: the lava pool, trees where there are
+     * none, and, in a village without a single chest, a barrel for the iron.
+     */
+    public void finish(World world) {
+        Site site = sites.get(world.getName());
+        if (site == null) {
+            return;
+        }
+        Random random = new Random(world.getSeed() ^ 0x5eedL);
+        BoundingBox keepClear = site.type == SeedType.VILLAGE ? null : site.box;
+        int wanted = plugin.settings().lavaPools;
+        double first = random.nextDouble() * Math.PI * 2;
+        for (int d = 0; d < POOL_DISTANCES.length && site.pools.size() < wanted; d++) {
+            for (int step = 0; step < 10 && site.pools.size() < wanted; step++) {
+                double angle = first + Math.toRadians(36) * step;
+                int x = site.spawn.getBlockX() + (int) Math.round(Math.cos(angle) * POOL_DISTANCES[d]);
+                int z = site.spawn.getBlockZ() + (int) Math.round(Math.sin(angle) * POOL_DISTANCES[d]);
+                boolean near = false;
+                for (Location pool : site.pools) {
+                    near |= Math.hypot(pool.getX() - x, pool.getZ() - z) < 40;
+                }
+                if (near || Math.hypot(site.centre.getX() - x, site.centre.getZ() - z) < 20) {
+                    continue;
+                }
+                Integer level = Landscaping.ground(world, x, z) == null ? null : Landscaping.lavaPool(world, x, z, keepClear);
+                if (level != null) {
+                    site.pools.add(new Location(world, x, level, z));
+                }
+            }
+        }
+        if (plugin.settings().seedWood && Landscaping.canopy(world, site.spawn, 40) < ENOUGH_CANOPY) {
+            site.trees = Landscaping.plantTrees(world, site.spawn, TREES, keepClear, random).size();
+        }
+        if (site.type == SeedType.VILLAGE && site.ironOwed > 0) {
+            barrelIfNoChest(world, site);
+        }
+        StringBuilder said = new StringBuilder("Seed type: " + site.type.display + ".");
+        if (wanted > 0) {
+            said.append(site.pools.isEmpty() ? " No level ground for a lava pool within 8 chunks of the start." : " Lava pool at");
+            for (Location pool : site.pools) {
+                said.append(' ').append(pool.getBlockX()).append(", ").append(pool.getBlockY()).append(", ").append(pool.getBlockZ())
+                        .append(" (").append(Math.round(distance(pool, site.spawn))).append(" blocks from the start)");
+            }
+            said.append(site.pools.isEmpty() ? "" : ".");
+        }
+        if (site.trees > 0) {
+            said.append(" Trees planted by the start: ").append(site.trees).append('.');
+        }
+        plugin.getLogger().info(said.toString());
+    }
+
+    /**
+     * True for a place above, in or below the structure, with this much room around it. The
+     * height is left out: the game notes a buried treasure at a height its chest is not at.
+     */
+    private static boolean over(BoundingBox box, Location at, int margin) {
+        return at.getX() >= box.getMinX() - margin && at.getX() <= box.getMaxX() + margin
+                && at.getZ() >= box.getMinZ() - margin && at.getZ() <= box.getMaxZ() + margin;
+    }
+
+    private static double distance(Location a, Location b) {
+        return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ());
+    }
+
+    /** A village can be without a chest. Then the iron goes into a barrel beside its bell. */
+    private void barrelIfNoChest(World world, Site site) {
+        Location bell = null;
+        for (int[] at : chunksToLoad(world)) {
+            if (!world.isChunkLoaded(at[0], at[1])) {
+                continue;
+            }
+            for (BlockState state : world.getChunkAt(at[0], at[1]).getTileEntities()) {
+                if (!over(site.box, state.getLocation(), 0)) {
+                    continue;
+                }
+                if (state instanceof Lootable lootable && lootable.getLootTable() != null) {
+                    return;
+                }
+                if (state.getType() == Material.BELL && (bell == null || distance(state.getLocation(), site.centre) < distance(bell, site.centre))) {
+                    bell = state.getLocation();
+                }
+            }
+        }
+        Location beside = bell != null ? bell : site.centre;
+        for (int[] offset : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {2, 0}, {0, 2}, {-2, 0}, {0, -2}}) {
+            Block ground = Landscaping.ground(world, beside.getBlockX() + offset[0], beside.getBlockZ() + offset[1]);
+            if (ground == null || !ground.getRelative(BlockFace.UP).getType().isAir()) {
+                continue;
+            }
+            Block block = ground.getRelative(BlockFace.UP);
+            block.setType(Material.BARREL, false);
+            if (block.getState() instanceof Barrel barrel) {
+                barrel.getInventory().addItem(new ItemStack(Material.IRON_INGOT, site.ironOwed));
+                plugin.getLogger().info("Seed type: Village. No chest in this village, so " + site.ironOwed + " iron ingots are in a barrel at "
+                        + block.getX() + ", " + block.getY() + ", " + block.getZ() + ".");
+                site.ironOwed = 0;
+            }
+            return;
+        }
+    }
+
+    /** The first chest opened in the structure holds at least the iron for a bucket and a flint and steel. */
+    @EventHandler(ignoreCancelled = true)
+    public void onLoot(LootGenerateEvent event) {
+        Site site = sites.get(event.getWorld().getName());
+        if (site == null || site.ironOwed <= 0 || event.getInventoryHolder() == null) {
+            return;
+        }
+        Location at = event.getLootContext().getLocation();
+        if (at == null || !over(site.box, at, 8)) {
+            return;
+        }
+        List<ItemStack> loot = new ArrayList<>(event.getLoot());
+        int have = 0;
+        for (ItemStack item : loot) {
+            if (item != null && item.getType() == Material.IRON_INGOT) {
+                have += item.getAmount();
+            }
+        }
+        if (have < site.ironOwed) {
+            loot.add(new ItemStack(Material.IRON_INGOT, site.ironOwed - have));
+            event.setLoot(loot);
+        }
+        plugin.getLogger().info("Seed type: " + site.type.display + ". The chest at " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ()
+                + " had " + have + " iron ingot(s)" + (have < site.ironOwed ? " and was given " + (site.ironOwed - have) + " more." : "."));
+        site.ironOwed = 0;
+    }
+
+    /** One line for everyone when the match begins, or null without a seed type. */
+    public String startLine(World world) {
+        Site site = world == null ? null : sites.get(world.getName());
+        if (site == null) {
+            return null;
+        }
+        String line = "<gold>Seed type: <white>" + site.type.display + "</white>.";
+        if (site.type == SeedType.BURIED_TREASURE) {
+            line += " <gray>It is buried within <white>" + (int) (Math.ceil(distance(site.centre, site.spawn)) + 2) + "</white> blocks of here.";
+        }
+        if (!site.pools.isEmpty()) {
+            double nearest = Double.MAX_VALUE;
+            for (Location pool : site.pools) {
+                nearest = Math.min(nearest, distance(pool, site.spawn));
+            }
+            line += " <gray>A lava pool is within <white>" + (int) (Math.ceil(nearest / 10) * 10) + "</white> blocks.";
+        }
+        return line;
     }
 }

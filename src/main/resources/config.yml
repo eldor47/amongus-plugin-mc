@@ -53,10 +53,24 @@ world:
   # then match worlds are plain ones.
   custom-generation:
     enabled: true
-    # A village next to where the match starts. The datapack puts one within about 200 blocks
-    # of the middle of the world, in every seed, and the match spawn is moved to its edge.
-    # Where it could not be built (open sea), the spawn moves to the nearest ordinary village.
-    spawn-village: true
+    # What a match starts next to. One of these is picked at random for each match, and the
+    # match spawn is moved beside it. [] = the spawn stays where the seed puts it.
+    #   village, ruined-portal   built by the datapack within about 200 blocks of the middle of
+    #                            the world, so they are there in every seed
+    #   shipwreck, buried-treasure, desert-temple
+    #                            the nearest one the seed has; a seed with none in reach
+    #                            (no desert, say) gets another type from this list instead
+    # /impostor seedtype <type> picks it for the next match.
+    seed-types: [village, shipwreck, buried-treasure, ruined-portal, desert-temple]
+    # The first chest opened in that structure holds at least this many iron ingots: three for
+    # a bucket, one for a flint and steel. 0 = whatever the game put in it.
+    iron: 4
+    # Pools of lava made in level ground near the start: six chunks out where there is room,
+    # never more than eight. 0 = none.
+    lava-pools: 1
+    # Four oaks are planted by the start when hardly a tree stands within 40 blocks of it: on
+    # a bare beach, a small island, in a desert.
+    wood: true
     # Your own datapacks: list their namespaces here and the STRUCTURES they add are built in
     # match worlds while "enabled" is true, and never in the lobby or in a plain match.
     # Whatever else a datapack changes (terrain, biomes, the game's own structures) cannot be

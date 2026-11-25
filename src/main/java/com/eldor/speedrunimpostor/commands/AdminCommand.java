@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "trades", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "reload", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -92,6 +92,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 }
             }
             case "seed" -> seed(sender, args, label);
+            case "seedtype" -> seedType(sender, args, label);
             case "trades" -> trades(sender, args, label);
             case "reload" -> {
                 if (game.isActive()) {
@@ -105,6 +106,35 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             default -> help(sender, label);
         }
         return true;
+    }
+
+    /** What the next match starts next to, whatever the list in the settings says. */
+    private void seedType(CommandSender sender, String[] args, String label) {
+        com.eldor.speedrunimpostor.world.CustomGen gen = plugin.customGen();
+        String types = String.join(", ", com.eldor.speedrunimpostor.world.SeedType.ids());
+        if (args.length < 2) {
+            List<String> listed = new ArrayList<>();
+            plugin.settings().seedTypes.forEach(type -> listed.add(type.id));
+            sender.sendMessage(Text.prefixed("<yellow>Seed types in the settings: <white><list></white>. <gray>The next match gets <white><next></white>.",
+                    "list", listed.isEmpty() ? "none" : String.join(", ", listed), "next", gen.forced() != null ? gen.forced().id : "one of them, at random"));
+            sender.sendMessage(Text.mm("<gray>/" + label + " seedtype <" + types.replace(", ", "|") + "|random> picks it for the next match."));
+            return;
+        }
+        if (args[1].equalsIgnoreCase("random")) {
+            gen.forceNext(null);
+            sender.sendMessage(Text.prefixed("<green>The next match gets a seed type from the settings, at random."));
+            return;
+        }
+        com.eldor.speedrunimpostor.world.SeedType type = com.eldor.speedrunimpostor.world.SeedType.byId(args[1]);
+        if (type == null) {
+            sender.sendMessage(Text.prefixed("<red>No such seed type. <gray>They are: <white><types></white>.", "types", types));
+            return;
+        }
+        gen.forceNext(type);
+        sender.sendMessage(Text.prefixed("<green>The next match starts next to a <white><type></white>.", "type", type.display.toLowerCase(Locale.ROOT)));
+        if (!plugin.settings().customGen || !plugin.settings().freshWorld) {
+            sender.sendMessage(Text.mm("<yellow>That needs <white>world.custom-generation.enabled</white> and <white>world.fresh-each-match</white>, and one of them is off."));
+        }
     }
 
     private void status(CommandSender sender) {
@@ -323,6 +353,10 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 case "set", "unset" -> options.addAll(LOCATIONS);
                 case "sabotage" -> options.addAll(SabotageType.commands());
                 case "seed" -> options.addAll(List.of("list", "add", "remove", "next"));
+                case "seedtype" -> {
+                    options.addAll(com.eldor.speedrunimpostor.world.SeedType.ids());
+                    options.add("random");
+                }
                 case "trades" -> options.addAll(List.of("reset", "10000"));
                 case "picks" -> options.add("reset");
                 case "assign", "role" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));

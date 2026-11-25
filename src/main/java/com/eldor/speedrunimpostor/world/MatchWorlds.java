@@ -280,10 +280,7 @@ public final class MatchWorlds implements Listener {
         plugin.game().broadcast(Text.prefixed("<yellow>Generating a new world for this match. This takes a few seconds..."));
         // Before the worlds exist: the chunks around their spawn are generated while they are made.
         List<String> names = List.of(base + "_overworld", base + "_the_nether", base + "_the_end");
-        boolean custom = false;
-        for (String name : names) {
-            custom = plugin.customGen().begin(name);
-        }
+        boolean custom = plugin.customGen().begin(names);
         String notice = plugin.customGen().notice();
         if (notice != null) {
             sender.sendMessage(Text.prefixed(notice));
@@ -314,8 +311,13 @@ public final class MatchWorlds implements Listener {
                     made[2] = create(base + "_the_end", World.Environment.THE_END, numeric);
                     step(fail, () -> {
                         // Moves the spawn, so before the chunks around it are loaded.
-                        plugin.customGen().placeSpawn(made[0]);
+                        plugin.customGen().settle(made[0]);
                         preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                            try {
+                                plugin.customGen().finish(made[0]);
+                            } catch (RuntimeException e) {
+                                plugin.getLogger().log(java.util.logging.Level.WARNING, "Custom world generation: the lava pool or the trees could not be made.", e);
+                            }
                             overworld = made[0];
                             nether = made[1];
                             end = made[2];
@@ -363,6 +365,10 @@ public final class MatchWorlds implements Listener {
             for (int dz = -PRELOAD_RADIUS; dz <= PRELOAD_RADIUS; dz++) {
                 loading.add(world.getChunkAtAsync(cx + dx, cz + dz));
             }
+        }
+        // The structure the match starts next to, so that it stands complete when the players arrive.
+        for (int[] at : plugin.customGen().chunksToLoad(world)) {
+            loading.add(world.getChunkAtAsync(at[0], at[1]));
         }
         return CompletableFuture.allOf(loading.toArray(new CompletableFuture[0]));
     }

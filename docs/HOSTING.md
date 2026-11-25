@@ -31,7 +31,7 @@ No other plugin is required. A proximity voice chat mod is a good fit but is sep
    | `worlds.yml` | The plugin's own notes on match worlds and the seed list position. Leave it alone |
 
 4. **Restart the server once more.** On its first start the plugin also puts a datapack in
-   `world/datapacks/speedrunimpostor`, which gives match worlds a village at spawn. A server
+   `world/datapacks/speedrunimpostor`, which the seed types of match worlds need. A server
    reads datapacks only when it starts, so it is the second start that loads it; the console
    says "restart it once" until then. Skip this if you set
    `world.custom-generation.enabled: false`.

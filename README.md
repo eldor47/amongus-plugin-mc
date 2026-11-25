@@ -144,8 +144,9 @@ The border needs `fresh-each-match`; in the server's own world use `/worldborder
 
 ### Custom world generation
 
-Match worlds can be more than what their seed gives. The first thing built on this is **a
-village next to where the match starts**, in every seed.
+Match worlds can be more than what their seed gives. Every match gets a **seed type**: a
+structure to start next to that gets the run into the Nether, the way speedrunners pick their
+seeds. With it come the iron for a bucket and a flint and steel, a pool of lava, and wood.
 
 - **The plain game is one setting away.** `world.custom-generation.enabled: false` makes
   every match world exactly what its seed gives in the plain game, block for block, with the
@@ -156,12 +157,33 @@ village next to where the match starts**, in every seed.
   when it starts, so after the plugin is installed, or updated to a version with a newer
   datapack, the server has to be restarted once more. The console says so, and so does
   `/impostor start`. Until then match worlds are plain ones.
-- **The village.** The datapack puts one village within about 200 blocks of the middle of
-  the world: a plains, desert, savanna, snowy or taiga village, whichever suits the biome it
-  lands in. The match spawn is moved to its edge, about 55 blocks from its first building,
-  and everyone starts there facing it. Where that village could not be built, on open sea
-  for one, the spawn is moved to the nearest ordinary village within about 1500 blocks
-  instead. `world.custom-generation.spawn-village: false` leaves it out.
+- **Seed types.** One is picked at random for each match from
+  `world.custom-generation.seed-types`, the match spawn is moved beside its structure, and
+  everyone is told when the match begins: "Seed type: Shipwreck. A lava pool is within 100
+  blocks."
+
+  | Seed type | Where it comes from | Where the match starts |
+  |---|---|---|
+  | `village` | The datapack builds one within about 200 blocks of the middle of the world, of the kind that suits the biome | At its edge, about 55 blocks from its first building |
+  | `ruined-portal` | The datapack builds one there too, always above the ground | 10 to 30 blocks from it |
+  | `shipwreck` | The nearest one the seed has, on a beach or in the sea close to land | On the nearest land, at most 90 blocks from it |
+  | `buried-treasure` | The nearest one the seed has | A few blocks from the chest; the start line says within how many |
+  | `desert-temple` | The nearest one the seed has | 20 to 40 blocks from it |
+
+  The first two are there in every seed. The other three have to exist: a seed without a
+  desert within about 4000 blocks has no desert temple to start at, and the match gets
+  another type from the list instead, which the console notes. These three can put the start
+  a long way from the middle of the world, a desert temple often 3000 blocks or more.
+  `/impostor seedtype <type>` picks the type for the next match; `seed-types: []` leaves the
+  spawn where the seed puts it.
+- **Iron.** The first chest opened in the structure holds at least `iron` ingots (4: three
+  for a bucket, one for a flint and steel). What the game put in it stays; ingots are added
+  when there are fewer. A village without any chest gets a barrel beside its bell.
+- **A pool of lava.** `lava-pools` of them (1) are dug into level ground near the start: six
+  chunks out where there is room, never more than eight, closer on a small island. Each is
+  about seven blocks by six with 31 blocks of lava, and nothing that burns is left around it.
+- **Wood.** Where hardly a tree stands within 40 blocks of the start, on a bare beach, a
+  small island or in a desert, four oaks are planted by it. `wood: false` leaves that out.
 - **Only match worlds.** The lobby never gets these structures, and neither does a match
   made with the setting off. It needs `fresh-each-match`.
 - **Your own datapacks.** Put a datapack in `world/datapacks` as usual and list its namespace
@@ -171,7 +193,8 @@ village next to where the match starts**, in every seed.
   game's own structures are, applies to every world on the server for as long as the
   datapack is installed, plain matches included.
 
-The structure compass and the tasks about villages count the datapack's village as a village.
+The structure compass and the tasks about villages and ruined portals count the datapack's
+as such.
 
 ### Portals out of the Nether
 
@@ -518,6 +541,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor stop` | admin | End the match with no winner |
 | `/impostor reset` | admin | Stop, return everyone to the lobby in survival, delete the match world |
 | `/impostor seed [list\|add\|remove\|next]` | admin | The world seeds matches are played on |
+| `/impostor seedtype [type\|random]` | admin | What the next match starts next to: `village`, `shipwreck`, `buried-treasure`, `ruined-portal` or `desert-temple`. Without a type it shows the list in the settings |
 | `/impostor trades [number\|reset]` | admin | What piglins give and how often; `reset` restores the 1.16.1 table |
 | `/impostor status` | admin | Match state, without roles. An admin who is still playing gets the same "Alive" count as their screen shows |
 | `/impostor picks [reset]` | admin | How often each player has been the impostor; `reset` clears it. Hidden during a match |
@@ -984,7 +1008,10 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
 | `world.custom-generation.enabled` | `true` | `false` = every match world is exactly what its seed gives in the plain game. Read when a match world is made. See [Custom world generation](#custom-world-generation). |
-| `world.custom-generation.spawn-village` | `true` | A village next to where the match starts. |
+| `world.custom-generation.seed-types` | all five | What a match may start next to: `village`, `shipwreck`, `buried-treasure`, `ruined-portal`, `desert-temple`. One is picked for each match. `[]` = none. |
+| `world.custom-generation.iron` | `4` | Iron ingots the first chest opened in that structure holds at least. |
+| `world.custom-generation.lava-pools` | `1` | Pools of lava made within eight chunks of the start. |
+| `world.custom-generation.wood` | `true` | Trees are planted by the start where there are none. |
 | `match.reset-advancements` | `true` | Every player's advancements are taken back when a match starts, so each run earns and announces them again. |
 | `roles.morphling.enabled` | `true` | Whether an impostor can be dealt the Morphling, who has the disguise. See [Morph](#morph). `morph.enabled` is no longer read. |
 | `sabotage.abilities.scramble.enabled` | `false` | The Identity Scramble sabotage. |

@@ -4,6 +4,38 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.0
+
+Version 1.5.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.0.jar`. Remove the
+older jar from `plugins` when you upload it. The datapack grew, so **restart the server
+twice** again: the first start replaces the datapack, the second one loads it.
+
+### Added
+- **Seed types.** Each match starts next to one of five structures, picked at random:
+  **village, shipwreck, buried treasure, ruined portal or desert temple**. Everyone is told
+  which when the match begins. The village and the ruined portal are built by the datapack
+  near the middle of the world, so every seed has them, and the portal always stands above
+  the ground. The other three are the nearest ones the seed has, and the match spawn is moved
+  to them; a seed without one in reach gets another type instead.
+- **Iron for a bucket and a flint and steel.** The first chest opened in that structure
+  holds at least 4 iron ingots. A village without a chest gets a barrel beside its bell.
+- **A pool of lava near the start.** One is dug into level ground six chunks from the start,
+  never more than eight, with 31 blocks of lava. The start line says within how many blocks.
+- **Wood.** Four oaks are planted by the start where hardly a tree stands within 40 blocks:
+  on a bare beach, a small island, in a desert.
+- **`/impostor seedtype <type>`** picks the seed type of the next match.
+- Settings, all under `world.custom-generation`: `seed-types` (the list to pick from), `iron`
+  (4), `lava-pools` (1) and `wood` (true).
+
+### Changed
+- **`spawn-village` has become `seed-types`.** A `config.yml` that still has
+  `spawn-village: false` and no `seed-types` gets no seed type, as before.
+
+### Worth knowing
+- A shipwreck, a buried treasure and above all a desert temple can be far from the middle of
+  the world, the temple often 3000 blocks or more. The strongholds are where they always are,
+  so the way to one is longer or shorter than usual from there.
+
 ## 2026-11-25: version 1.5.1
 
 Version 1.5.0 is tagged and its jar kept; this one is `speedrunimpostor-1.5.1.jar`. Remove the
