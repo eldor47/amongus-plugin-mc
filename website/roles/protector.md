@@ -27,7 +27,7 @@ The Protector cannot pick themselves.
 
 ## What a protection does
 
-- It lasts **15 seconds**.
+- It lasts **5 minutes**, or until it stops a kill.
 - The next kill aimed at the protected player fails: an impostor's kill, a
   [Sniper](/roles/sniper)'s bolt, or a [Sheriff](/roles/sheriff)'s shot.
 - The killer's cooldown is **spent all the same**, and the killer is told the player was
@@ -47,8 +47,9 @@ the protected player is not told either.
 
 ## Playing against a Protector
 
-- After the announcement, a kill in the next 15 seconds may be wasted. Waiting it out costs
-  nothing but time.
+- After the announcement, a kill in the next 5 minutes may be wasted, and the Protector can
+  move the protection to another player once a minute. So somebody is protected for most of
+  the match: the way through is to make the protection stop a kill, or to guess who has it.
 - A kill that fails tells the victim that someone tried, and they will look at who is
   standing next to them.
 - Eliminating the Protector does not end it. A ghost can follow you around and see who you
@@ -60,7 +61,7 @@ the protected player is not told either.
 roles:
   protector:
     enabled: true
-    seconds: 15                # how long a protection lasts
+    seconds: 300               # how long a protection lasts
     cooldown-seconds: 60       # from one cast to the next
     while-alive: true          # false = only once the Protector has been eliminated
     announce: true             # everyone is told a guardian angel has acted

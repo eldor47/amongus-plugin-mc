@@ -870,6 +870,10 @@ public final class TaskManager implements Listener {
         return specialDone.contains(def.id);
     }
 
+    public boolean objectiveDone(String id) {
+        return specialDone.contains(id);
+    }
+
     /**
      * Whether the objective completed as number {@code completion} (1 for the first) names
      * three players ({@link #threeNames()}). These are spread over the run and lean late: with

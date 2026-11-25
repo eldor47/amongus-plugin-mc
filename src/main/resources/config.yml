@@ -5,6 +5,7 @@ match:
   duration-seconds: 2400          # 40 minutes
   min-players: 4                  # "/impostor start force" bypasses this for testing
   impostor-count: 1
+  announce-impostor-count: true   # everyone is told at the start how many impostors the match has; /roles repeats it
   # true = the crew wins as soon as no impostor is left in the match: the last one voted out,
   # or gone for good after a disconnect. false = the crew still has to kill the dragon in time.
   crew-wins-when-impostors-gone: false
@@ -67,6 +68,9 @@ checkpoints:
   # as a spectator held in place, before respawning. 0 = no wait. Without keep-inventory
   # there is never a wait.
   respawn-countdown-seconds: 30
+  # While they wait they can see the spot they will come back to. true = everyone there sees
+  # them too: a figure of the player stands at the spot with "Respawning in 12" above it.
+  show-respawning: true
   # A "Go to the checkpoint" button on the tablet, so nobody has to die to catch up with the
   # group. false = no button.
   tablet-button: true
@@ -200,7 +204,7 @@ sabotage:
     need-for-speed:               # anyone who stands still explodes
       enabled: true
       unlock-seconds: 540
-      duration-seconds: 60
+      duration-seconds: 15
       stand-still-seconds: 3      # how long a player may stay within a block and a half of one spot
       affect-impostor: true
     # Every living player takes the skin and name of another one, on name tags, in chat and in
@@ -263,7 +267,7 @@ roles:
   # the match is over there (match.crew-wins-when-impostors-gone) or goes on with no impostor.
   traitor:
     enabled: true
-    until-minute: 25
+    until-minute: 25              # minutes played, not what the clock shows: in a 40 minute match, until the clock reads 15:00
     min-crew: 4
     grace-seconds: 30             # before the Traitor's first kill
     announce: true                # everyone is told that someone has turned, not who
@@ -285,7 +289,7 @@ roles:
   # /ability, because a ghost has no tablet.
   protector:
     enabled: true
-    seconds: 15                   # how long a protection lasts
+    seconds: 300                  # how long a protection lasts, unless it stops a kill first
     cooldown-seconds: 60          # from one cast to the next
     while-alive: true             # false = only once the Protector has been eliminated
     announce: true                # everyone is told "A guardian angel has cast a protection", not who or on whom
@@ -444,10 +448,18 @@ structure-compass:
   # "structure" is the start of a structure id: village, ruined_portal, shipwreck, pillager_outpost,
   # desert_pyramid, stronghold, bastion, fortress... A dimension with an empty list has nothing
   # to point to. Take the stronghold line out if the crew should find it with eyes of ender.
+  # The stronghold is left out until the blind: the moment a player leaves the Nether with the
+  # fortress and the bastion objectives done. Every compass turns to it then. false = it is
+  # there from the first minute.
+  stronghold-after-blind: true
   targets:
     overworld:
       - {name: Village, structure: village}
       - {name: Ruined portal, structure: ruined_portal}
+      - {name: Shipwreck, structure: shipwreck}
+      - {name: Buried treasure, structure: buried_treasure}
+      - {name: Desert temple, structure: desert_pyramid}
+      - {name: Pillager outpost, structure: pillager_outpost}
       - {name: Stronghold, structure: stronghold}
     nether:
       - {name: Bastion, structure: bastion}

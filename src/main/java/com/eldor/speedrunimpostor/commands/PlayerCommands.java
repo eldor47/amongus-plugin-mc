@@ -44,6 +44,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
         GameManager game = plugin.game();
         switch (command.getName().toLowerCase(Locale.ROOT)) {
             case "eliminate" -> plugin.kills().attempt(player);
+            case "roles" -> plugin.roles().tellMatch(player, true);
             case "ability" -> plugin.roles().ability(player, args);
             case "track" -> plugin.roles().track(player, args);
             case "morph" -> {

@@ -7,14 +7,21 @@ import com.eldor.speedrunimpostor.game.TaskManager.TaskDef;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Text;
 import com.eldor.speedrunimpostor.util.Teleports;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -48,6 +55,10 @@ public final class CheckpointManager implements Listener {
         /** What the place is called when it is the checkpoint, otherwise null. */
         final String place;
         int secondsLeft;
+        /** What everyone else sees meanwhile: where it stands, the figure and the line above it. */
+        Location spot;
+        Mannequin figure;
+        TextDisplay sign;
 
         Wait(Location target, String place, int secondsLeft) {
             this.target = target;
@@ -64,6 +75,8 @@ public final class CheckpointManager implements Listener {
     private String label = "";
     private boolean endReached;
     private boolean blindReached;
+    /** The crew has left the Nether with the fortress and the bastion done, whether or not that moves the checkpoint. */
+    private boolean leftForBlind;
     /** Match second from which each player may use the tablet's checkpoint button again. */
     private final Map<UUID, Integer> teleportReadyAt = new HashMap<>();
     private final Map<UUID, Wait> waiting = new HashMap<>();
@@ -81,6 +94,7 @@ public final class CheckpointManager implements Listener {
         label = "";
         endReached = false;
         blindReached = false;
+        leftForBlind = false;
         teleportReadyAt.clear();
     }
 
@@ -134,9 +148,6 @@ public final class CheckpointManager implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {
-        if (endReached || !plugin.settings().checkpointsEnabled) {
-            return;
-        }
         GameManager game = plugin.game();
         Player player = event.getPlayer();
         Location to = event.getTo();
@@ -145,6 +156,14 @@ public final class CheckpointManager implements Listener {
         }
         World.Environment from = event.getFrom().getWorld().getEnvironment();
         World.Environment into = to.getWorld().getEnvironment();
+        if (!leftForBlind && event.getCause() == TeleportCause.NETHER_PORTAL && from == World.Environment.NETHER
+                && into == World.Environment.NORMAL && plugin.tasks().readyForBlind()) {
+            leftForBlind = true;
+            plugin.compass().strongholdOpened();
+        }
+        if (endReached || !plugin.settings().checkpointsEnabled) {
+            return;
+        }
         if (event.getCause() == TeleportCause.END_PORTAL && into == World.Environment.THE_END && from != World.Environment.THE_END) {
             // Beside the portal rather than in it: the frame and the floor around it are safe to stand on.
             Location beside = SafeLocations.findNear(event.getFrom(), 4, 2);
@@ -165,6 +184,14 @@ public final class CheckpointManager implements Listener {
                 set(beside != null ? beside : player.getLocation(), "the blind");
             });
         }
+    }
+
+    /**
+     * True once the run is past the blind: the crew left the Nether with the fortress and the
+     * bastion done, or is further on than that (the stronghold found, the End entered).
+     */
+    public boolean pastBlind() {
+        return leftForBlind || endReached || plugin.tasks().objectiveDone("stronghold");
     }
 
     private Location destination() {
@@ -259,6 +286,7 @@ public final class CheckpointManager implements Listener {
         player.setGameMode(GameMode.SPECTATOR);
         isolate(player);
         showCount(player, wait);
+        showFigure(player, wait);
         if (countdown == null) {
             countdown = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         }
@@ -270,18 +298,114 @@ public final class CheckpointManager implements Listener {
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(1300), Duration.ofMillis(200))));
     }
 
+    /**
+     * A waiting player is a spectator, whom the living cannot see, and they are watching the spot
+     * they will come back to. So that nobody there is watched without knowing it, everyone else
+     * sees a figure of them standing at that spot, with the count above it.
+     */
+    private void showFigure(Player player, Wait wait) {
+        if (!plugin.settings().showRespawning) {
+            return;
+        }
+        Location spot = figureSpot(wait);
+        wait.spot = spot;
+        World world = spot.getWorld();
+        wait.figure = world.spawn(spot, Mannequin.class, entity -> {
+            entity.setProfile(ResolvableProfile.resolvableProfile(player.getPlayerProfile()));
+            entity.setDescription(Component.empty());
+            entity.setCustomNameVisible(false);
+            entity.setImmovable(true);
+            entity.setInvulnerable(true);
+            entity.setGravity(false);
+            entity.setSilent(true);
+            entity.setCollidable(false);
+            entity.setBodyYaw(spot.getYaw());
+            // Never saved with the chunk, so one cannot be left standing after a crash.
+            entity.setPersistent(false);
+            plugin.tag(entity);
+        });
+        wait.sign = world.spawn(spot.clone().add(0, 2.3, 0), TextDisplay.class, entity -> {
+            entity.text(signText(player, wait));
+            entity.setBillboard(Display.Billboard.CENTER);
+            entity.setShadowed(true);
+            entity.setBrightness(new Display.Brightness(15, 15));
+            entity.setPersistent(false);
+            plugin.tag(entity);
+        });
+        // They are standing in it.
+        player.hideEntity(plugin, wait.figure);
+        player.hideEntity(plugin, wait.sign);
+    }
+
+    /**
+     * Where the figure stands: the spot the player comes back to, or beside it when someone
+     * else's figure is standing there already, as after a sabotage that killed several at once.
+     */
+    private Location figureSpot(Wait wait) {
+        for (int slot = 0; slot <= 16; slot++) {
+            Location spot = wait.target.clone();
+            if (slot > 0) {
+                double radius = slot <= 8 ? 1.3 : 2.5;
+                double angle = Math.toRadians(slot * 45.0 + (slot > 8 ? 22.5 : 0.0));
+                spot.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                if (!spot.getBlock().isPassable() || !spot.clone().add(0, 1, 0).getBlock().isPassable()
+                        || spot.clone().add(0, -1, 0).getBlock().isPassable()) {
+                    continue;
+                }
+            }
+            boolean taken = false;
+            for (Wait other : waiting.values()) {
+                taken |= other != wait && other.spot != null && other.spot.getWorld() == spot.getWorld()
+                        && other.spot.distanceSquared(spot) < 1.0;
+            }
+            if (!taken) {
+                return spot;
+            }
+        }
+        return wait.target.clone();
+    }
+
+    /** The name is left out while name tags are hidden; the figure wears the skin either way, as the player would. */
+    private Component signText(Player player, Wait wait) {
+        Component count = Text.mm("<yellow>Respawning in <white><n>", "n", String.valueOf(wait.secondsLeft));
+        return plugin.hud().nametagsHidden() ? count
+                : Component.text(player.getName(), NamedTextColor.WHITE).append(Component.newline()).append(count);
+    }
+
+    private void updateFigure(Player player, Wait wait) {
+        if (wait.sign != null && wait.sign.isValid()) {
+            wait.sign.text(signText(player, wait));
+        }
+        if (wait.spot != null) {
+            wait.spot.getWorld().spawnParticle(Particle.PORTAL, wait.spot.clone().add(0, 1.0, 0), 14, 0.25, 0.5, 0.25, 0.3);
+        }
+    }
+
+    private void removeFigure(Wait wait) {
+        if (wait.figure != null) {
+            wait.figure.remove();
+            wait.figure = null;
+        }
+        if (wait.sign != null) {
+            wait.sign.remove();
+            wait.sign = null;
+        }
+        wait.spot = null;
+    }
+
     private void tick() {
         for (UUID id : new ArrayList<>(waiting.keySet())) {
             Wait wait = waiting.get(id);
             Player player = Bukkit.getPlayer(id);
             if (player == null) {
-                waiting.remove(id);
+                removeFigure(waiting.remove(id));
             } else if (--wait.secondsLeft <= 0) {
                 release(player);
             } else {
                 // Again each second: someone may have been eliminated, or have joined, meanwhile.
                 isolate(player);
                 showCount(player, wait);
+                updateFigure(player, wait);
             }
         }
         if (waiting.isEmpty() && countdown != null) {
@@ -297,6 +421,7 @@ public final class CheckpointManager implements Listener {
         if (wait == null) {
             return;
         }
+        removeFigure(wait);
         endIsolation(player);
         PlayerData pd = plugin.game().get(player);
         if (pd != null && !pd.alive) {
@@ -312,7 +437,8 @@ public final class CheckpointManager implements Listener {
         if (pd != null) {
             pd.protectedUntil = System.currentTimeMillis() + plugin.settings().returnProtection * 1000L;
         }
-        player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.7f, 1.2f);
+        // For everyone near, like the figure was: somebody has just appeared here.
+        player.getWorld().playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.7f, 1.2f);
     }
 
     /**
@@ -353,6 +479,7 @@ public final class CheckpointManager implements Listener {
                 release(player);
             }
         }
+        waiting.values().forEach(this::removeFigure);
         waiting.clear();
         if (countdown != null) {
             countdown.cancel();

@@ -99,6 +99,11 @@ public final class HudManager {
         render(player);
     }
 
+    /** True while nobody's name tag is shown: the Hidden Names sabotage, or the setting. */
+    public boolean nametagsHidden() {
+        return namesHidden || plugin.settings().hideNametags;
+    }
+
     /** Switches every participant's name tag off for everyone, or back to what the config says. */
     public void hideNametags(boolean hide) {
         namesHidden = hide;

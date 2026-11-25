@@ -195,7 +195,8 @@ public final class TaskMenu implements ClickMenu {
         }
 
         menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.LEFT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
-                Icons.item(Material.NAME_TAG, Icons.line("<yellow>My role"), Icons.lines("<gray>Privately shows your role again.")),
+                Icons.item(Material.NAME_TAG, Icons.line("<yellow>My role"), Icons.lines("<gray>Privately shows your role again, and",
+                        "<gray>which roles are in this match.")),
                 hasPack, () -> {
                     player.closeInventory();
                     if (plugin.game().get(player) == pd && plugin.game().isActive()) {

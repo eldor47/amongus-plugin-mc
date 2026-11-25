@@ -248,31 +248,64 @@ public final class RoleManager implements Listener {
         }
     }
 
-    /** The countdown is over. Everyone hears which roles are about, never who has them. */
+    /** How many impostors the match began with, and the roles that were dealt, for {@link #matchSummary()}. */
+    private int startImpostors;
+    private List<String> startRoles = List.of();
+
+    /** The countdown is over. Everyone hears how many impostors there are and which roles are about, never who has them. */
     void matchBegan() {
         if (fast == null) {
             fast = Bukkit.getScheduler().runTaskTimer(plugin, this::fastTick, FAST_PERIOD, FAST_PERIOD);
         }
-        if (!settings().rolesAnnounce) {
-            return;
-        }
+        // Kept as they are now: /roles repeats this line, and must not give away what happens later
+        // (an impostor voted out, a crewmate turning Traitor).
+        startImpostors = plugin.game().impostors().size();
         List<String> names = new ArrayList<>();
-        for (SpecialRole role : SpecialRole.values()) {
-            for (PlayerData pd : plugin.game().participants()) {
-                if (pd.special == role) {
-                    names.add(role.display());
-                    break;
+        if (settings().rolesAnnounce) {
+            for (SpecialRole role : SpecialRole.values()) {
+                for (PlayerData pd : plugin.game().participants()) {
+                    if (pd.special == role) {
+                        names.add(role.display());
+                        break;
+                    }
                 }
             }
         }
-        if (!names.isEmpty()) {
-            plugin.game().broadcast(Text.prefixed("<gold>Roles in this match: <white><names></white>. <gray>/role shows yours.",
-                    "names", String.join(", ", names)));
+        startRoles = names;
+        String summary = matchSummary();
+        if (summary != null) {
+            plugin.game().broadcast(Text.prefixed(summary + " <gray>/roles shows this again" + (names.isEmpty() ? "." : ", /role yours.")));
+        }
+    }
+
+    /**
+     * What everyone was told when the match began, as MiniMessage: how many impostors there are
+     * and which roles are about, never who has them. Null when neither is told.
+     */
+    public String matchSummary() {
+        boolean count = settings().announceImpostors && startImpostors > 0;
+        if (!count && startRoles.isEmpty()) {
+            return null;
+        }
+        String impostors = "<gold>This match has <red>" + startImpostors + (startImpostors == 1 ? " impostor" : " impostors") + "</red>.";
+        String roles = "<gold>Roles in this match: <white>" + String.join(", ", startRoles) + "</white>.";
+        return count && !startRoles.isEmpty() ? impostors + " " + roles : count ? impostors : roles;
+    }
+
+    /** /roles, and the end of /role. */
+    public void tellMatch(Player player, boolean asked) {
+        String summary = plugin.game().isActive() ? matchSummary() : null;
+        if (summary != null) {
+            player.sendMessage(Text.prefixed(summary));
+        } else if (asked) {
+            player.sendMessage(Text.prefixed(plugin.game().isActive() ? "<gray>Nothing was announced about this match." : "<gray>No match is running."));
         }
     }
 
     /** Puts everything back: at the start of a match and when one ends. */
     void reset() {
+        startImpostors = 0;
+        startRoles = List.of();
         for (UUID id : new ArrayList<>(walks.keySet())) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {
@@ -435,6 +468,18 @@ public final class RoleManager implements Listener {
     void afterKill(Player killer) {
         if (walks.containsKey(killer.getUniqueId())) {
             endWalk(killer, "<gray>You are back in your body.");
+        }
+        // A Janitor who right-clicks the body the ordinary way reports their own kill. Said at the
+        // moment it matters, because the line from the start of the match is long forgotten by then.
+        PlayerData pd = plugin.game().get(killer);
+        if (pd != null && pd.alive && pd.special == SpecialRole.JANITOR) {
+            int wait = pd.abilityReadyAt - plugin.game().elapsed();
+            killer.sendMessage(Text.prefixed("<gold>Janitor: <white>sneak + right-click</white> <gray>the body to make it disappear"
+                    + (wait > 0 ? " <gray>(ready in <white>" + Text.time(wait) + "</white>)" : "")
+                    + "<gray>. <red>A right-click without sneaking reports it."));
+            killer.showTitle(Title.title(Component.empty(), Text.mm(wait > 0 ? "<gold>Clean-up ready in <white>" + Text.time(wait)
+                    : "<gold>Sneak + right-click <gray>the body to clean it up"),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(600))));
         }
     }
 

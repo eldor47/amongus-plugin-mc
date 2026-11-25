@@ -51,7 +51,7 @@ import java.util.UUID;
 public final class StructureCompass implements Listener {
 
     /** One kind of structure the compass can point to. */
-    private record Kind(String name, List<Structure> structures) {
+    private record Kind(String name, List<Structure> structures, boolean stronghold) {
     }
 
     /** What one player's compass is doing. */
@@ -112,7 +112,7 @@ public final class StructureCompass implements Listener {
             if (found.isEmpty()) {
                 plugin.getLogger().warning("structure-compass: no structure id starts with '" + prefix + "', so '" + label + "' is left out.");
             } else {
-                list.add(new Kind(String.valueOf(label), found));
+                list.add(new Kind(String.valueOf(label), found, String.valueOf(prefix).toLowerCase(Locale.ROOT).startsWith("stronghold")));
             }
         }
         kinds.put(environment, list);
@@ -223,10 +223,44 @@ public final class StructureCompass implements Listener {
         }
     }
 
+    /** The kind this player's compass is on: the one chosen, or the next after it that can be pointed to right now. */
     private Kind kind(Player player, Tracking mine) {
         World.Environment environment = player.getWorld().getEnvironment();
         List<Kind> list = kinds.getOrDefault(environment, List.of());
-        return list.isEmpty() ? null : list.get(Math.floorMod(mine.choice[environment.ordinal()], list.size()));
+        for (int step = 0; step < list.size(); step++) {
+            int index = Math.floorMod(mine.choice[environment.ordinal()] + step, list.size());
+            if (open(list.get(index))) {
+                // Stays where it landed, so the compass does not jump back when the stronghold opens.
+                mine.choice[environment.ordinal()] = index;
+                return list.get(index);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The stronghold is left out until the crew is past the blind: with it on the compass from
+     * the first minute, the place of the last stop is known before the run has begun.
+     */
+    private boolean open(Kind kind) {
+        return !kind.stronghold() || !plugin.settings().compassStrongholdAfterBlind || plugin.checkpoints().pastBlind();
+    }
+
+    /** The crew has just left the Nether for the stronghold: every compass turns to it, and everyone is told. */
+    public void strongholdOpened() {
+        if (!plugin.settings().compassEnabled || !plugin.settings().compassStrongholdAfterBlind) {
+            return;
+        }
+        List<Kind> list = kinds.getOrDefault(World.Environment.NORMAL, List.of());
+        for (int index = 0; index < list.size(); index++) {
+            if (list.get(index).stronghold()) {
+                for (Player player : plugin.game().onlineLiving()) {
+                    tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking()).choice[World.Environment.NORMAL.ordinal()] = index;
+                }
+                plugin.game().broadcast(Text.prefixed("<gold>The structure compass points to the <white>stronghold</white> now."));
+                return;
+            }
+        }
     }
 
     private static Location sameWorld(Location target, Player player) {

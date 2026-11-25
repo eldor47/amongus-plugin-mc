@@ -19,6 +19,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -216,12 +217,17 @@ public final class Tablet implements Listener {
         if (!involved) {
             return;
         }
-        // Inside the player's own inventory screen the tablet may be moved between slots, nothing else.
+        // It may be moved between the player's own slots, whatever screen is open (their inventory,
+        // a crafting table, a chest), and nothing else: not into the other half of the screen, not
+        // out of the window.
         boolean ownScreen = event.getView().getTopInventory().getType() == InventoryType.CRAFTING;
         boolean ownSlot = event.getClickedInventory() == inventory
                 && (event.getSlotType() == InventoryType.SlotType.CONTAINER || event.getSlotType() == InventoryType.SlotType.QUICKBAR);
         boolean dropping = event.getClick() == ClickType.DROP || event.getClick() == ClickType.CONTROL_DROP;
-        if (!ownScreen || !ownSlot || dropping) {
+        // A shift-click sends the item to the other half of the screen. With the player's own
+        // inventory open that is still one of their slots; with a chest or a table open it is not.
+        boolean leaving = !ownScreen && event.getClick().isShiftClick();
+        if (!ownSlot || dropping || leaving) {
             event.setCancelled(true);
         }
     }
@@ -232,9 +238,22 @@ public final class Tablet implements Listener {
             return;
         }
         int topSize = event.getView().getTopInventory().getSize();
-        boolean ownScreen = event.getView().getTopInventory().getType() == InventoryType.CRAFTING;
-        if (!ownScreen || event.getRawSlots().stream().anyMatch(slot -> slot < topSize)) {
+        if (event.getRawSlots().stream().anyMatch(slot -> slot < topSize)) {
             event.setCancelled(true);
+        }
+    }
+
+    /**
+     * The recipe book fills a crafting grid without a click, and a compass is an ingredient (of a
+     * map). Nothing can be made out of one of these: the grid hands it back when the screen closes.
+     */
+    @EventHandler
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        for (ItemStack item : event.getInventory().getMatrix()) {
+            if (locked(item)) {
+                event.getInventory().setResult(null);
+                return;
+            }
         }
     }
 

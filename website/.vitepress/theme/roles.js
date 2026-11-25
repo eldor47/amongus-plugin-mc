@@ -74,7 +74,7 @@ export const ROLES = [
     tagline: 'A guardian angel: the next kill aimed at the player they pick fails. Still there after death.',
     facts: [
       ['Use', 'The tablet\'s ability button; /ability once eliminated'],
-      ['Lasts', '15 seconds, or until it stops a kill'],
+      ['Lasts', '5 minutes, or until it stops a kill'],
       ['Cooldown', '60 seconds'],
       ['Dealt', 'In every match'],
       ['Setting', 'roles.protector'],

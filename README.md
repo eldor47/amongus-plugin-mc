@@ -310,7 +310,7 @@ told when one is used, never by whom. A meeting ends whichever one is running.
 | Hot Potato | 6:00 | A potato in everyone's hand. Drop it within 5 seconds, or it blows up |
 | Sniper! Get Down! | 7:00 | Anyone not crouching 2 seconds later is sniped |
 | Chaos | 8:00 | Teleports every living player 6-16 blocks in a random direction |
-| Need for Speed | 9:00 | For a minute, anyone who stands still for 3 seconds explodes |
+| Need for Speed | 9:00 | For 15 seconds, anyone who stands still for 3 seconds explodes |
 | Identity Scramble | 10:00 | Every living player wears another one's skin and name for 30 seconds. **Off by default** |
 | Resource Crisis | 10:00 | No task progress is recorded for 60 seconds |
 
@@ -433,8 +433,12 @@ What server owners should know about Morph and Identity Scramble:
 ## Roles
 
 A role is something a player is on top of being a crewmate or an impostor. At the start of a
-match everyone is told which roles are in it, never who has them (`roles.announce`), and each
-player is told their own; `/role` repeats it.
+match everyone is told how many impostors there are (`match.announce-impostor-count`) and
+which roles are in the match, never who has them (`roles.announce`): "This match has 2
+impostors. Roles in this match: Janitor, Sheriff, Protector, Jester." Each player is told
+their own role. Later in the match `/roles` repeats that line, and `/role` (or "My role" on
+the tablet) repeats the player's own role and ends with it. The count is the one the match
+began with, so it does not give away that an impostor is out.
 
 **Using a role.** A role that has something to press has a button on the
 [tablet](#tablet-and-menus), on the row of the objectives: the Janitor's clean, the Wraith's
@@ -447,7 +451,7 @@ Sniper the crossbow, so they have no button.
 
 | Role | Side | What it does |
 |---|---|---|
-| Janitor | impostor | Makes a body disappear: sneak and right-click it, or the button beside it. Nobody can find or report it; the victim is missed at the next meeting. Own cooldown, 60 seconds |
+| Janitor | impostor | Makes a body disappear: sneak and right-click it, or the button beside it. Nobody can find or report it; the victim is missed at the next meeting. Own cooldown, 60 seconds. After each kill the Janitor is reminded how, because a right-click without sneaking reports the body |
 | Sniper | impostor | Carries a crossbow that loads itself whenever their kill is ready. Its bolt kills a crewmate at any distance and flies on, so it can kill a second one standing behind. A bolt that misses stays stuck where it landed. A shot, hit or miss, costs 60 seconds; the ordinary kill shares that cooldown |
 | Wraith | impostor | The button leaves their body standing where they are, and for 20 seconds they walk unseen, up to 40 blocks from it. A kill, the end of the time, straying too far or the button again puts them back in the body. The body cannot be hurt, but it stands there for anyone to notice |
 | Morphling | impostor | Wears another player's skin and name for 30 seconds, from the head button on the tablet. Not before minute 5; 3 minutes between morphs. See [Morph](#morph) |
@@ -455,7 +459,7 @@ Sniper the crossbow, so they have no button.
 | Traitor | impostor | Not dealt at the start. When no impostor is left before minute 25 and at least 4 crewmates are alive, one crewmate becomes an impostor, once per match. Everyone is told that someone has turned, not who |
 | Sheriff | crew | Has the kill key (sneak + F, or `/eliminate`) and can aim it at anyone. An impostor dies. If the Sheriff shoots a crewmate, the Sheriff dies instead |
 | Tracker | crew | Picks a player, and a line at the top of their screen has an arrow to that player and the distance. It knows where the player was a few seconds ago, and keeps showing the last place if they die. Another player can be picked after a minute |
-| Protector | crew | Picks a player, and for 15 seconds the next kill aimed at that player fails: an impostor's kill, a Sniper's bolt or a Sheriff's shot. The killer's cooldown is spent all the same, and the killer is told the player was protected. A kill it stops uses the protection up; the Protector and the player it saved are told. One cast a minute. Everyone is told "A guardian angel has cast a protection on someone", never who cast it or on whom. **Eliminated, the Protector keeps going:** `/ability` lists the living players as buttons in chat, and while they are watching a player (left-click them) it protects that one. It does not stop a vote or an ordinary death. The Protector cannot pick themselves, and the player they pick is not told |
+| Protector | crew | Picks a player, and for 5 minutes the next kill aimed at that player fails: an impostor's kill, a Sniper's bolt or a Sheriff's shot. The killer's cooldown is spent all the same, and the killer is told the player was protected. A kill it stops uses the protection up; the Protector and the player it saved are told. One cast a minute. Everyone is told "A guardian angel has cast a protection on someone", never who cast it or on whom. **Eliminated, the Protector keeps going:** `/ability` lists the living players as buttons in chat, and while they are watching a player (left-click them) it protects that one. It does not stop a vote or an ordinary death. The Protector cannot pick themselves, and the player they pick is not told |
 | Jester | alone | Plays as a crewmate and wins alone, ending the match, if the crew votes them out. The impostors can kill them, and a Sheriff who shoots them does not die |
 
 **Who gets one.** Every impostor is dealt one of the impostor roles (`roles.impostor-role-chance`),
@@ -498,6 +502,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/ready` (`/skipdiscussion`) | players | Say you are ready to vote; enough of them cut the discussion short |
 | `/vote [player\|skip]` | players | Vote, or reopen the menu |
 | `/tasks`, `/role` | players | Open the tasks menu / show your role again |
+| `/roles` | players | How many impostors the match began with and which roles are in it |
 | `/ability [player]` | players with a role | What the tablet's ability button does: the Janitor's clean, the Wraith's walk, the Tracker's and the Protector's pick (with no name, the screen of heads) |
 | `/track [player]` | Tracker | Follow that player; with no name, the screen of heads |
 | `/intel` | players | Read what the crew has learned so far: the clues and the pointers |
@@ -673,7 +678,8 @@ Sneaking while right-clicking presses the role's button without opening the tabl
 player with no such button the tablet opens as usual.
 
 The tablet cannot be dropped, put in a container, crafted with or lost on death, it is not
-dropped when a player is eliminated, and it is removed when the match ends. Settings are
+dropped when a player is eliminated, and it is removed when the match ends. It can be moved
+between the player's own slots, also while a crafting table or a chest is open. Settings are
 under `tablet:` in `config.yml` (`enabled`, `hotbar-slot`, `name`).
 
 The menus are ordinary chest menus underneath. With the resource pack, the menu title paints
@@ -815,6 +821,10 @@ is set, later trips through a portal do not move it.
   the player waits `checkpoints.respawn-countdown-seconds` (30) as a spectator held in place,
   with a countdown on screen, and then plays on. A meeting called during the wait ends it.
   With keep-inventory off there is no wait.
+- **Everyone can see who is waiting.** The waiting player is looking at the spot they will
+  come back to, so the others there are shown a figure of them standing on it, with their
+  name and "Respawning in 12" above it. Several at once stand side by side. The name is left
+  out while name tags are hidden. `checkpoints.show-respawning: false` turns the figures off.
 - **Waiting players and the eliminated are kept apart.** Both are spectators for the moment,
   and a proximity voice mod lets spectators talk to each other. So that a waiting player
   cannot hear from the dead who killed them, the two are hidden from each other for the
@@ -840,22 +850,33 @@ and is named, so it is not mistaken for an ordinary compass.
 - **Hold it** to see what it points to and how far away that is: `Bastion | 143 blocks`, or
   `right here` once you are within about 30 blocks.
 - **Right-click** to move on to the next kind of structure. In the overworld that is Village,
-  Ruined portal, Stronghold; in the Nether, Bastion, Fortress. It remembers the choice for each
-  dimension. Right-clicking a chest or a door with it in hand still opens the chest or door.
+  Ruined portal, Shipwreck, Buried treasure, Desert temple, Pillager outpost and, later,
+  Stronghold; in the Nether, Bastion, Fortress. It remembers the choice for each dimension.
+  Right-clicking a chest or a door with it in hand still opens the chest or door.
+- **The stronghold comes after the blind.** It is left out until a player leaves the Nether
+  through a portal with the fortress and the bastion objectives done (or the stronghold has
+  been found another way). Everyone is told at that moment, and every compass turns to it.
+  `structure-compass.stronghold-after-blind: false` has it there from the first minute.
 - If there is none of that kind in reach the needle spins and it says `none found nearby`.
-- It cannot be dropped, put in a chest or lost on death, like the tablet.
+- It cannot be dropped, put in a chest, crafted with or lost on death, like the tablet.
 
 The kinds are a list in `config.yml`, per dimension, so you decide what it can find. Take the
-Stronghold line out if the crew should find it with eyes of ender:
+Stronghold line out if the crew should find it with eyes of ender. Indent the lines with
+spaces: a tab anywhere in `config.yml` makes the server ignore the whole file.
 
 ```yaml
 structure-compass:
   hotbar-slot: 8
   show-distance: true          # false = no number of blocks
+  stronghold-after-blind: true # false = the stronghold is on the compass from the start
   targets:
     overworld:
       - {name: Village, structure: village}
       - {name: Ruined portal, structure: ruined_portal}
+      - {name: Shipwreck, structure: shipwreck}
+      - {name: Buried treasure, structure: buried_treasure}
+      - {name: Desert temple, structure: desert_pyramid}
+      - {name: Pillager outpost, structure: pillager_outpost}
       - {name: Stronghold, structure: stronghold}
     nether:
       - {name: Bastion, structure: bastion}
@@ -944,11 +965,14 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `meeting.blind-impostors` | `true` | `false` lets the impostor see during that time. |
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
 | `structure-compass.enabled` | `false` | A compass for every player that points to the nearest structure. See [Structure compass](#structure-compass). |
+| `structure-compass.stronghold-after-blind` | `true` | The compass leaves the stronghold out until the crew has left the Nether for it. |
+| `match.announce-impostor-count` | `true` | Everyone is told at the start how many impostors the match has; `/roles` repeats it. |
 | `meeting.pause-match-timer` | `true` | Meetings do not eat into the 40 minutes. |
 | `meeting.freeze-world` | `true` | Mobs, furnaces and the dragon stop while everyone is away. |
 | `meeting.pause-potion-effects` | `true` | Potion effects have as much time left after a meeting as before it. |
 | `meeting.bring-spectators` | `true` | Eliminated players are brought to the meeting room to listen, then put back. |
 | `checkpoints.respawn-countdown-seconds` | `30` | The wait before respawning when keep-inventory is on. `0` for none. |
+| `checkpoints.show-respawning` | `true` | Everyone sees a figure of a player who is waiting to respawn, where they will come back. |
 | `checkpoints.teleport-cooldown-seconds` | `120` | How often a player may use the tablet's checkpoint button. |
 | `resource-pack.sounds` | `true` | Sound files in `plugins/SpeedrunImpostor/sounds` replace the Minecraft sounds for players with the pack. |
 | `kill.cooldown-seconds` | `45` | Raise it if the impostor wins too often. |

@@ -65,7 +65,7 @@ public final class SabotageManager {
                 "Crouch before the shot, or be sniped."),
         CHAOS("chaos", "chaos", "Chaos", "Chaos", Material.ENDER_PEARL, 480, 0, true, true, true,
                 "Scatters every living player a short distance."),
-        SPEED("need-for-speed", "speed", "Need for Speed", "Speed", Material.SUGAR, 540, 60, false, true, true,
+        SPEED("need-for-speed", "speed", "Need for Speed", "Speed", Material.SUGAR, 540, 15, false, true, true,
                 "Anyone who stands still explodes."),
         SCRAMBLE("scramble", "scramble", "Identity Scramble", "Scramble", Material.ARMOR_STAND, 600, 30, false, true, false,
                 "Everyone swaps skins and name tags."),

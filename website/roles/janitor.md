@@ -17,7 +17,8 @@ reports it, and no meeting starts because of it.
   sneak + right-click with the tablet in your hand).
 
 The Janitor can clean their own kill straight away. The clean has its own 60 second
-cooldown, separate from the kill.
+cooldown, separate from the kill. After every kill the Janitor is reminded of all this, in
+chat and in the middle of the screen.
 
 ## What happens to the victim
 

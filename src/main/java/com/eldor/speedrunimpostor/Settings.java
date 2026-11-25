@@ -34,6 +34,8 @@ public final class Settings {
     public int durationSeconds;
     public int minPlayers;
     public int impostorCount;
+    /** Everyone is told at the start how many impostors the match has. */
+    public boolean announceImpostors;
     /** How much each earlier turn as impostor cuts a player's chance of the next. 1 = plain chance. */
     public double impostorRepeatWeight;
     public int startCountdown;
@@ -102,6 +104,8 @@ public final class Settings {
     public boolean checkpointOverridesBeds;
     /** Seconds a player waits to respawn when deaths cost no items. 0 = no wait. */
     public int respawnCountdown;
+    /** Everyone else sees a figure of a player who is waiting to respawn, where they will come back. */
+    public boolean showRespawning;
     /** Leaving the Nether after its objectives moves the checkpoint to the portal's overworld side. */
     public boolean blindCheckpoint;
     /** "auto" (only when keep-inventory is off), "true" or "false". */
@@ -164,6 +168,8 @@ public final class Settings {
     public int compassSlot;
     public String compassName;
     public boolean compassDistance;
+    /** The compass leaves the stronghold out until the crew has left the Nether for it. */
+    public boolean compassStrongholdAfterBlind;
 
     /** Each match gets a newly generated world, deleted afterwards. */
     public boolean freshWorld;
@@ -231,6 +237,7 @@ public final class Settings {
         durationSeconds = Math.max(60, c.getInt("match.duration-seconds", 2400));
         minPlayers = Math.max(2, c.getInt("match.min-players", 4));
         impostorCount = Math.max(1, c.getInt("match.impostor-count", 1));
+        announceImpostors = c.getBoolean("match.announce-impostor-count", true);
         impostorRepeatWeight = Math.max(0.0, Math.min(1.0, c.getDouble("match.impostor-repeat-weight", 0.35)));
         startCountdown = Math.max(0, c.getInt("match.start-countdown-seconds", 10));
         preparePlayers = c.getBoolean("match.prepare-players", true);
@@ -288,6 +295,7 @@ public final class Settings {
         checkpointsEnabled = c.getBoolean("checkpoints.enabled", true);
         checkpointOverridesBeds = c.getBoolean("checkpoints.override-beds", true);
         respawnCountdown = Math.max(0, c.getInt("checkpoints.respawn-countdown-seconds", 30));
+        showRespawning = c.getBoolean("checkpoints.show-respawning", true);
         blindCheckpoint = c.getBoolean("checkpoints.blind", true);
         // Anything but false shows it, including "auto" from configs written when it depended on keep-inventory.
         checkpointButton = !"false".equalsIgnoreCase(String.valueOf(c.get("checkpoints.tablet-button", "true")).trim());
@@ -367,7 +375,7 @@ public final class Settings {
         sheriffCooldown = Math.max(0, c.getInt("roles.sheriff.cooldown-seconds", 45));
         trackerUpdate = Math.max(1, c.getInt("roles.tracker.update-seconds", 5));
         trackerSwitch = Math.max(0, c.getInt("roles.tracker.switch-cooldown-seconds", 60));
-        protectorSeconds = Math.max(1, c.getInt("roles.protector.seconds", 15));
+        protectorSeconds = Math.max(1, c.getInt("roles.protector.seconds", 300));
         protectorCooldown = Math.max(0, c.getInt("roles.protector.cooldown-seconds", 60));
         protectorAlive = c.getBoolean("roles.protector.while-alive", true);
         protectorAnnounce = c.getBoolean("roles.protector.announce", true);
@@ -410,6 +418,7 @@ public final class Settings {
         compassSlot = Math.max(1, Math.min(9, c.getInt("structure-compass.hotbar-slot", 8))) - 1;
         compassName = c.getString("structure-compass.name", "Structure Compass");
         compassDistance = c.getBoolean("structure-compass.show-distance", true);
+        compassStrongholdAfterBlind = c.getBoolean("structure-compass.stronghold-after-blind", true);
 
         packEnabled = c.getBoolean("resource-pack.enabled", true);
         packRequired = c.getBoolean("resource-pack.required", false);

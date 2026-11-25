@@ -442,6 +442,10 @@ public final class GameManager {
                     ? "<gray> - Emergency meetings: the <white>bell</white> on your tablet or <white>/meeting</white>."
                     : "<gray> - Emergency meetings: <white>/meeting</white> at the button."));
         }
+        if (!withTitle) {
+            // Asked for in the middle of a match: what everyone was told at the start comes with it.
+            plugin.roles().tellMatch(player, false);
+        }
     }
 
     private static String trimmed(double value) {

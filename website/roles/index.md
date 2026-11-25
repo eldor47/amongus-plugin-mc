@@ -6,8 +6,9 @@ outline: [2, 3]
 # Roles
 
 A role is something a player is **on top of** being a crewmate or an impostor. When the
-match starts everyone is told which roles are in it, never who has them, and each player is
-told their own. `/role` shows yours again.
+match starts everyone is told how many impostors there are and which roles are in the match,
+never who has them, and each player is told their own. `/role` shows yours again, and
+`/roles` repeats what everyone was told.
 
 <RoleGrid />
 

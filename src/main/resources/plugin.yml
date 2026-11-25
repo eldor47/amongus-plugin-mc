@@ -62,6 +62,10 @@ commands:
     description: Privately show your role again
     usage: /role
     permission: speedrunimpostor.play
+  roles:
+    description: How many impostors this match has and which roles are in it
+    usage: /roles
+    permission: speedrunimpostor.play
   ability:
     description: Use what your special role can do
     usage: /ability [player]

@@ -4,6 +4,43 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.0
+
+Version 1.3.1 is tagged and its jar kept; this one is `speedrunimpostor-1.4.0.jar`. Remove the
+older jar from `plugins` when you upload it.
+
+### Added
+- **A player waiting to respawn is shown to everyone.** They are looking at the spot they
+  will come back to, so the others there see a figure of them standing on it, with their name
+  and "Respawning in 12" above it. `checkpoints.show-respawning: false` turns it off.
+- **Everyone is told at the start how many impostors there are**, in one line with the roles:
+  "This match has 2 impostors. Roles in this match: Janitor, Sheriff, Protector, Jester."
+  `match.announce-impostor-count: false` leaves the count out.
+- **`/roles`** repeats that line in the middle of a match. `/role`, and "My role" on the
+  tablet, end with it too. It is the count the match began with.
+- **The Janitor is reminded how to clean up after each kill**, in chat and in the middle of
+  the screen: sneak + right-click the body. A right-click without sneaking reports it.
+- **More structures on the compass** in the Overworld: Shipwreck, Buried treasure, Desert
+  temple and Pillager outpost, beside Village and Ruined portal.
+
+### Changed
+- **The compass leaves the stronghold out until the blind**: the moment a player leaves the
+  Nether through a portal with the fortress and the bastion objectives done. Everyone is told,
+  and every compass turns to it. `structure-compass.stronghold-after-blind: false` has it there
+  from the start.
+- **A protection lasts 5 minutes** instead of 15 seconds (`roles.protector.seconds`).
+- **Need for Speed lasts 15 seconds** instead of a minute.
+- **The tablet and the compass can be moved between your own slots while a crafting table, a
+  chest or any other screen is open.** They still cannot be put into it, shift-clicked across
+  or dropped, and nothing can be crafted out of them.
+
+### On a server that already has a `config.yml`
+- The new settings are on without an edit. The changed numbers are not: set
+  `roles.protector.seconds: 300` and, under `need-for-speed`, `duration-seconds: 15`.
+- A compass list of your own keeps its lines: add the new structures if you want them.
+- Indent with spaces. A tab anywhere in `config.yml` makes the server ignore the whole file
+  and run on the plugin's defaults.
+
 ## 2026-11-24: version 1.3.1
 
 Version 1.3.0 is tagged and its jar kept; this one is `speedrunimpostor-1.3.1.jar`. Remove the
