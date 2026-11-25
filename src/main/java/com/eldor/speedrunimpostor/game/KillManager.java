@@ -121,7 +121,7 @@ public final class KillManager {
         killer.sendMessage(Text.prefixed("<red>You " + how + " <name>.", "name", victim.name));
         Sfx.KILL.play(plugin, killer);
         if (plugin.settings().killLogAttempts) {
-            plugin.getLogger().info("Kill by " + killer.getName() + ": " + victim.name + (how.equals("eliminated") ? "" : " (" + how + ")"));
+            plugin.getLogger().info("Kill by " + plugin.disguises().realName(killer) + ": " + victim.name + (how.equals("eliminated") ? "" : " (" + how + ")"));
         }
         game.eliminate(victim, Cause.KILLED, where);
         plugin.disguises().killed(killer);
@@ -150,10 +150,10 @@ public final class KillManager {
             refuse(killer, "<red>No " + noun + " anywhere near.", "no " + noun + " in this dimension");
         } else if (distance <= settings.killRange) {
             refuse(killer, "<red>A " + noun + " is within reach, but not in sight.",
-                    nearest.getName() + " is " + String.format("%.1f", distance) + " blocks away but not in sight");
+                    plugin.disguises().realName(nearest) + " is " + String.format("%.1f", distance) + " blocks away but not in sight");
         } else {
             refuse(killer, "<red>No " + noun + " within " + range + " blocks. <gray>The nearest is " + Math.round(distance) + " blocks away.",
-                    "the nearest " + noun + ", " + nearest.getName() + ", is " + String.format("%.1f", distance) + " blocks away (range " + range + ")");
+                    "the nearest " + noun + ", " + plugin.disguises().realName(nearest) + ", is " + String.format("%.1f", distance) + " blocks away (range " + range + ")");
         }
     }
 
@@ -167,7 +167,7 @@ public final class KillManager {
         Integer logged = loggedAt.get(player.getUniqueId());
         if (plugin.settings().killLogAttempts && (logged == null || now - logged >= 20)) {
             loggedAt.put(player.getUniqueId(), now);
-            plugin.getLogger().info("Kill by " + player.getName() + " failed: " + forConsole);
+            plugin.getLogger().info("Kill by " + plugin.disguises().realName(player) + " failed: " + forConsole);
         }
     }
 

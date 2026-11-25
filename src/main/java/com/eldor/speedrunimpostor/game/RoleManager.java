@@ -526,7 +526,7 @@ public final class RoleManager implements Listener {
         pd.killReadyAt = game.elapsed() + settings().sheriffCooldown;
         boolean guilty = shot.isImpostor() || shot.special == SpecialRole.JESTER;
         if (settings().killLogAttempts) {
-            plugin.getLogger().info("Sheriff " + sheriff.getName() + " shot " + shot.name + ": " + (guilty ? "hit" : "a crewmate, so the Sheriff dies"));
+            plugin.getLogger().info("Sheriff " + plugin.disguises().realName(sheriff) + " shot " + shot.name + ": " + (guilty ? "hit" : "a crewmate, so the Sheriff dies"));
         }
         // A crewmate was never going to die of this shot, so a protection on one is left alone.
         if (guilty && blocked(sheriff, shot)) {
@@ -629,7 +629,7 @@ public final class RoleManager implements Listener {
         player.sendMessage(Text.prefixed("<red>You cleaned up <name>'s body. <gray>Nobody will find it; they are missed at the next meeting.", "name", found.name));
         player.playSound(player.getLocation(), Sound.ITEM_BRUSH_BRUSHING_GENERIC, 0.5f, 0.8f);
         if (settings().killLogAttempts) {
-            plugin.getLogger().info("Janitor " + player.getName() + " cleaned up " + found.name + "'s body");
+            plugin.getLogger().info("Janitor " + plugin.disguises().realName(player) + " cleaned up " + found.name + "'s body");
         }
     }
 
@@ -671,7 +671,7 @@ public final class RoleManager implements Listener {
         player.sendMessage(Text.prefixed("<dark_purple>You have left your body. <gray>Nobody sees you for <white><time></white>. Kill, or type <white>/ability</white>, to go back early. Stay within <white><range></white> blocks.",
                 "time", Text.time(settings().wraithSeconds), "range", String.valueOf((int) settings().wraithRange)));
         if (settings().killLogAttempts) {
-            plugin.getLogger().info("Wraith " + player.getName() + " left their body");
+            plugin.getLogger().info("Wraith " + plugin.disguises().realName(player) + " left their body");
         }
     }
 
@@ -813,7 +813,7 @@ public final class RoleManager implements Listener {
         plugin.kills().answered(sniper);
         sniper.sendActionBar(Text.mm("<red>Bolt away. <gray>The next one loads in <time>.", "time", Text.time(settings().sniperCooldown)));
         if (settings().killLogAttempts) {
-            plugin.getLogger().info("Sniper " + sniper.getName() + " fired a bolt");
+            plugin.getLogger().info("Sniper " + plugin.disguises().realName(sniper) + " fired a bolt");
         }
     }
 
@@ -949,6 +949,7 @@ public final class RoleManager implements Listener {
             player.showBossBar(track.bar);
         }
         track.bar.name(trackLine(player, track));
+        plugin.getLogger().info("Tracker " + pd.name + " tracks " + target.name);
         player.sendMessage(Text.prefixed("<aqua>You are tracking <white><name></white>. <gray>The arrow at the top of your screen shows where they were a few seconds ago.",
                 "name", target.name));
     }
@@ -1131,7 +1132,7 @@ public final class RoleManager implements Listener {
             }
             killer.playSound(killer.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 0.8f);
             if (settings().killLogAttempts) {
-                plugin.getLogger().info("Kill by " + killer.getName() + " failed: " + victim.name + " was protected"
+                plugin.getLogger().info("Kill by " + plugin.disguises().realName(killer) + " failed: " + victim.name + " was protected"
                         + (protector != null ? " by " + protector.name : ""));
             }
             return true;

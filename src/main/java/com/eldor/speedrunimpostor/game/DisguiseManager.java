@@ -312,6 +312,7 @@ public final class DisguiseManager implements Listener {
         wear(player, realProfile(look));
         morphUntil.put(player.getUniqueId(), now + settings.morphDuration);
         morphReadyAt.put(player.getUniqueId(), now + settings.morphDuration + settings.morphCooldown);
+        plugin.getLogger().info("Morphling " + realName(player) + " looks like " + target.name);
         player.sendMessage(Text.prefixed("<red>You look like <white><name></white> for <white><time></white>. "
                 + "<gray>Use the tablet's Morph button to change back sooner.", "name", target.name, "time", Text.time(settings.morphDuration)));
     }

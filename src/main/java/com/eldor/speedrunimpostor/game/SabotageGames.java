@@ -212,7 +212,7 @@ public final class SabotageGames implements Listener {
         deathLines.put(player.getUniqueId(), line);
         player.setHealth(0);
         if (plugin.settings().killLogAttempts) {
-            plugin.getLogger().info("Sabotage death: " + player.getName());
+            plugin.getLogger().info("Sabotage death: " + plugin.disguises().realName(player));
         }
     }
 

@@ -979,7 +979,9 @@ public final class MeetingManager {
                 game.broadcast(Text.prefixed("<green>The impostor is gone, but the run is not over: you still have to kill the dragon in time."));
             }
         } else {
-            String why = tie ? "The vote was tied." : topVotes == 0 && skips == 0 ? "Nobody voted." : "The vote was skipped.";
+            // A tie is two players level at the top with no more votes to skip than they have.
+            String why = topVotes == 0 && skips == 0 ? "Nobody voted."
+                    : tie && skips <= topVotes ? "The vote was tied." : "The vote was skipped.";
             game.broadcastTitle(Text.mm("<white>No one was ejected"), Text.mm("<gray><why>", "why", why), 5);
             game.broadcast(Text.prefixed("<white>No one was ejected. <gray><why>", "why", why));
         }

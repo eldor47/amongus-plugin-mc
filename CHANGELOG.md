@@ -4,6 +4,26 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.4.3
+
+Version 1.4.2 is tagged and its jar kept; this one is `speedrunimpostor-1.4.3.jar`. Remove the
+older jar from `plugins` when you upload it. Nothing to change in `config.yml`. Both fixes come
+from reading the server log of an evening of six matches.
+
+### Fixed
+- **"The vote was tied" when it was skipped.** With two players level on one vote each and
+  eleven votes to skip, the meeting said the vote was tied. It says that now only when the
+  players level at the top have at least as many votes as skip has.
+- **The server log named the wrong player while a look was borrowed.** A Morphling who killed
+  in someone else's shape, and anyone pressing the kill key during Identity Scramble, was
+  written to the log under the name they carried at that moment. The log lines about kills,
+  the roles and sabotage deaths now carry the player's own name. What players see in the game
+  is unchanged.
+
+### Added
+- **Two more lines in the server log**, so that a log shows how every role was used:
+  "Morphling A looks like B" and "Tracker A tracks B".
+
 ## 2026-11-25: version 1.4.2
 
 Version 1.4.1 is tagged and its jar kept; this one is `speedrunimpostor-1.4.2.jar`. Remove the
