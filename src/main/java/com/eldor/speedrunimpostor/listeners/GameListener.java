@@ -80,6 +80,7 @@ public final class GameListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         plugin.game().handleJoin(event.getPlayer());
         plugin.pack().send(event.getPlayer());
+        plugin.faces().joined(event.getPlayer());
         // Removes a tablet left over from a match that ended while this player was away.
         plugin.tablet().sync(event.getPlayer());
         plugin.compass().sync(event.getPlayer());

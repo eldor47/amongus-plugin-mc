@@ -151,6 +151,8 @@ public final class Settings {
     public int disconnectGrace;
     public final List<String> ghostBlockedCommands = new ArrayList<>();
     public String hudTitle;
+    /** The players' faces on the locator bar in place of its coloured dots. */
+    public boolean locatorHeads;
     /** When a kill lowers the count everyone sees: "found", "meeting" or "instant". */
     public String aliveCount;
     /** The compact strip at the top of the screen. */
@@ -436,6 +438,7 @@ public final class Settings {
             ghostBlockedCommands.add(command.toLowerCase(Locale.ROOT));
         }
         hudTitle = c.getString("hud.title", "SPEEDRUN IMPOSTOR");
+        locatorHeads = c.getBoolean("hud.locator-heads", true);
         // A config from before hud.alive-count existed may still say hide-unreported-deaths: true,
         // which was what "meeting" is now. Only a value the server's own file gives counts here.
         String count = c.contains("hud.alive-count", true) ? String.valueOf(c.get("hud.alive-count"))

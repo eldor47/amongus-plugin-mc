@@ -831,6 +831,31 @@ and players who have the pack hear it instead of the Minecraft sound.
 - **Rights.** The files stay on your server and are not part of the plugin. If they come
   from a game or another creator, keep them to private matches and do not publish the pack.
 
+### Faces on the locator bar
+
+The locator bar, the strip above the hotbar that shows where the other players are, draws
+each player's **face** in place of a coloured dot (`hud.locator-heads`, on by default).
+
+- **Where the faces come from.** A resource pack cannot look a skin up, so the plugin makes a
+  second small pack out of the players' skins. The first time a player joins, the server
+  fetches their skin from `textures.minecraft.net`, where the game gets it too, cuts the face
+  out and keeps it in `plugins/SpeedrunImpostor/faces`. A player it cannot fetch a skin for
+  gets a simple drawn face in a colour of their own.
+- **When the pack is sent.** Together with the HUD pack when a player joins. When somebody new
+  joins, the pack has a new face in it and everyone loads it again, which takes a second or
+  two; during a match that waits until `/impostor reset`, and the newcomer is a plain dot
+  until then.
+- **It shows the look, not the player.** A Morphling in someone's shape shows that player's
+  face, and Identity Scramble swaps the faces along with the skins.
+- **Ghosts are not on the bar.** Neither is a Wraith who has left their body: the body is,
+  with the face the Wraith showed.
+- **No name tags, no faces.** While name tags are hidden, by the Hidden Names sabotage or by
+  `match.hide-nametags`, everyone is the same white dot.
+- **What it needs.** `resource-pack.enabled` and the plugin's own pack server. With
+  `resource-pack.url` set the bar keeps its coloured dots, because the faces pack changes
+  whenever somebody new joins and cannot be uploaded by hand. A player who turned the pack
+  down sees plain dots.
+
 ## Emergency meetings
 
 Each player may call `meeting.calls-per-player` emergency meetings per match (default 1),
@@ -1033,6 +1058,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `sabotage.ghost-cooldown-seconds` | `75` | The eliminated impostors' own wait between two of their sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |
+| `hud.locator-heads` | `true` | The players' faces on the locator bar in place of coloured dots. See [Faces on the locator bar](#faces-on-the-locator-bar). |
 | `hud.notices` | `screen` | Where clues, structure pointers and "new task" notes are shown: `screen` (a line near the top for a few seconds), `chat` or `both`. The tablet's intel log keeps them either way. |
 | `hud.notice-seconds` | `10` | How long such a line stays on the screen. |
 | `hud.alive-count` | `found` | When a kill lowers the "Alive" count: `found` (a crewmate is near the body, or a meeting), `meeting` (only at a meeting) or `instant`. |

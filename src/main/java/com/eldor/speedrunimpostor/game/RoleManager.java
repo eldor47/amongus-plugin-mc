@@ -673,6 +673,10 @@ public final class RoleManager implements Listener {
         }
         player.setCollidable(false);
         walks.put(player.getUniqueId(), walk);
+        // On the locator bar the body stays where it is, and the Wraith is gone from it.
+        if (Bukkit.getEntity(walk.decoy) instanceof org.bukkit.entity.LivingEntity body) {
+            plugin.faces().leftBody(player, body);
+        }
         player.sendMessage(Text.prefixed("<dark_purple>You have left your body. <gray>Nobody sees you for <white><time></white>. Kill, or type <white>/ability</white>, to go back early. Stay within <white><range></white> blocks.",
                 "time", Text.time(settings().wraithSeconds), "range", String.valueOf((int) settings().wraithRange)));
         if (settings().killLogAttempts) {
@@ -711,6 +715,7 @@ public final class RoleManager implements Listener {
                 other.unlistPlayer(player);
             }
         }
+        plugin.faces().refresh(player);
         PlayerData pd = game.get(player);
         if (pd != null) {
             pd.abilityReadyAt = game.elapsed() + settings().wraithCooldown;
@@ -721,6 +726,11 @@ public final class RoleManager implements Listener {
     }
 
     // ------------------------------------------------------------------ Sniper
+
+    /** True for a Wraith who is walking unseen, away from the body they left. */
+    public boolean outOfBody(Player player) {
+        return walks.containsKey(player.getUniqueId());
+    }
 
     public boolean isRoleItem(ItemStack item) {
         return item != null && item.getType() == Material.CROSSBOW && item.hasItemMeta()

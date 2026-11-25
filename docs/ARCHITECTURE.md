@@ -43,7 +43,8 @@ speedrunimpostor
   listeners/GameListener   the Bukkit events that are not owned by one manager
   game/                    the rules: one manager per part of the game
   world/MatchWorlds        a fresh overworld, Nether and End for every match
-  world/CustomGen          the datapack in the jar, which worlds its structures are built in, the village at spawn
+  world/CustomGen          the datapack in the jar, which worlds its structures are built in, the seed types
+  hud/LocatorFaces         the players' faces on the locator bar: a pack made from their skins, and who shows which
   world/PortalSites        where a portal out of the Nether is built: stronghold, else surface
   gui/                     the tablet item and the chest menus
   hud/                     the on-screen strip, the resource pack, the sound effects

@@ -454,6 +454,14 @@ hud:
   # both     strip and sidebar together; /hud closes the sidebar
   style: strip
   title: "SPEEDRUN IMPOSTOR"      # heading of the detailed sidebar
+  # The locator bar (the strip above the hotbar that shows where the others are) draws each
+  # player's face in place of a coloured dot. The faces come in a second small resource pack
+  # that the plugin makes from the players' skins, so this needs resource-pack.enabled and
+  # the plugin's own pack server (not resource-pack.url). The server fetches each skin once
+  # from textures.minecraft.net, where the game gets them too.
+  #   A disguise shows the face of the disguise. Ghosts are not on the bar. While name tags
+  #   are hidden (the sabotage, or match.hide-nametags) everyone is the same white dot.
+  locator-heads: true
   # When a kill lowers the "Alive" count that everyone sees.
   #   found    when a living crewmate comes within kill.body-found-range of the body, or at the
   #            next meeting. Watching the count no longer tells anyone that a kill just happened.

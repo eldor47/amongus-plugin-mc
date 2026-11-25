@@ -52,6 +52,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private MeetingManager meetings;
     private HudManager hud;
     private HudPack pack;
+    private com.eldor.speedrunimpostor.hud.LocatorFaces faces;
     private Tablet tablet;
     private StructureCompass compass;
     private MatchWorlds worlds;
@@ -79,6 +80,8 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         hud = new HudManager(this);
         pack = new HudPack(this);
         pack.enable();
+        faces = new com.eldor.speedrunimpostor.hud.LocatorFaces(this);
+        faces.enable();
         tablet = new Tablet(this);
         compass = new StructureCompass(this);
         worlds = new MatchWorlds(this);
@@ -209,6 +212,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     public void reload() {
         settings.load();
         customGen.loadSettings();
+        faces.refreshAll();
         tasks.loadDefinitions();
         barter.load();
         compass.load();
@@ -271,6 +275,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public HudPack pack() {
         return pack;
+    }
+
+    public com.eldor.speedrunimpostor.hud.LocatorFaces faces() {
+        return faces;
     }
 
     public Tablet tablet() {

@@ -27,6 +27,7 @@ No other plugin is required. A proximity voice chat mod is a good fit but is sep
    | `tasks.yml` | The personal tasks, their rewards and the clues. Same: edit, then reload |
    | `shipped-files.yml` | The plugin's own note on which version of `tasks.yml` it wrote. Leave it alone |
    | `hud-pack.zip` | The resource pack, rebuilt at every start |
+   | `faces/`, `faces-pack.zip` | The players' faces for the locator bar, and the pack made of them. The plugin's own; leave them alone |
    | `sounds/` | Put your own sound effects here (see below) |
    | `worlds.yml` | The plugin's own notes on match worlds and the seed list position. Leave it alone |
 

@@ -120,6 +120,8 @@ public final class DisguiseManager implements Listener {
         }
         player.displayName(name == null ? null : Component.text(name));
         player.playerListName(name == null ? null : Component.text(name));
+        // The locator bar shows the face of the look, not of the player.
+        plugin.faces().refresh(player);
     }
 
     /** Gives the player their own skin and name back. Does nothing when they are not disguised. */

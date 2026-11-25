@@ -391,6 +391,7 @@ public final class GameManager {
         }
         broadcast(Text.prefixed("<green>The speedrun has begun! Defeat the Ender Dragon within <white><time></white>.",
                 "time", Text.time(plugin.settings().durationSeconds)));
+        plugin.faces().refreshAll();
         String seedType = plugin.worlds().hasWorlds() ? plugin.customGen().startLine(plugin.worlds().overworld()) : null;
         if (seedType != null) {
             broadcast(Text.prefixed(seedType));
@@ -737,6 +738,8 @@ public final class GameManager {
         }
         boolean hadWorld = plugin.worlds().hasWorlds();
         plugin.worlds().discardCurrent();
+        // Ghosts are back on the locator bar, and a pack with a new face goes out now.
+        plugin.faces().matchOver();
         sender.sendMessage(Text.prefixed("<green>Reset complete. Restored <white><n></white> spectating player(s).<world>",
                 "n", String.valueOf(restored), "world", hadWorld ? " Everyone is back in the lobby and the match world was deleted." : ""));
     }

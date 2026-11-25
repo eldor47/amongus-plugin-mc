@@ -101,14 +101,20 @@ public final class HudPack implements Listener {
                     } else if (!exchange.getRequestURI().getPath().endsWith(".zip")) {
                         exchange.sendResponseHeaders(404, -1);
                     } else {
+                        // Two packs come from here: the HUD's, and the one with the players' faces.
+                        byte[] pack = exchange.getRequestURI().getPath().contains("-faces-") ? plugin.faces().zip() : zip;
+                        if (pack == null) {
+                            exchange.sendResponseHeaders(404, -1);
+                            return;
+                        }
                         exchange.getResponseHeaders().set("Content-Type", "application/zip");
                         if (head) {
-                            exchange.getResponseHeaders().set("Content-Length", String.valueOf(zip.length));
+                            exchange.getResponseHeaders().set("Content-Length", String.valueOf(pack.length));
                             exchange.sendResponseHeaders(200, -1);
                         } else {
-                            exchange.sendResponseHeaders(200, zip.length);
+                            exchange.sendResponseHeaders(200, pack.length);
                             try (OutputStream body = exchange.getResponseBody()) {
-                                body.write(zip);
+                                body.write(pack);
                             }
                         }
                     }
@@ -170,8 +176,10 @@ public final class HudPack implements Listener {
         }
         try {
             ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url), sha1);
+            // Together with the faces for the locator bar, so that the game loads its packs once.
+            ResourcePackInfo faces = plugin.faces().info(player);
             player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
-                    .packs(info)
+                    .packs(faces == null ? java.util.List.of(info) : java.util.List.of(info, faces))
                     .replace(false)
                     .required(settings.packRequired)
                     .prompt(Text.mm(settings.packPrompt))
@@ -179,6 +187,17 @@ public final class HudPack implements Listener {
         } catch (IllegalArgumentException e) {
             plugin.getLogger().warning("The HUD resource pack address is not valid: " + url);
         }
+    }
+
+    /** True when the plugin hands its packs out itself. */
+    public boolean serving() {
+        return server != null;
+    }
+
+    /** Where this player reaches the plugin's pack server ("http://host:port"), or null. */
+    public String address(Player player) {
+        String host = server == null ? null : hostFor(player);
+        return host == null ? null : "http://" + host + ":" + plugin.settings().packPort;
     }
 
     /** The address the player typed into their server list, which is also where they can reach the pack. */

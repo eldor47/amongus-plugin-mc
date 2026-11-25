@@ -110,6 +110,8 @@ public final class HudManager {
         for (Scoreboard board : boards.values()) {
             applyNametags(board, hide || plugin.settings().hideNametags);
         }
+        // Without name tags the locator bar does not tell anyone apart either.
+        plugin.faces().refreshAll();
     }
 
     /** Name tags are hidden by a team on the viewer's own scoreboard that holds every participant's name. */

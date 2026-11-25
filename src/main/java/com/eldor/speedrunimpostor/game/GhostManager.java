@@ -79,18 +79,22 @@ public final class GhostManager {
         if (cause == Cause.KILLED) {
             Sfx.KILLED.play(plugin, player);
         }
+        // A ghost is not on anybody's locator bar.
+        plugin.faces().refresh(player);
     }
 
     /** Someone who joined mid-match and is not part of it: they may only watch. */
     public void makeObserver(Player player) {
         flag(player);
         player.setGameMode(GameMode.SPECTATOR);
+        plugin.faces().refresh(player);
         player.sendMessage(Text.prefixed("<gray>A match is in progress. You are spectating until it ends. <white>/spectate</white> jumps to a player."));
     }
 
     /** Puts a ghost back into survival at world spawn. */
     public void restore(Player player) {
         clearFlag(player);
+        plugin.faces().refresh(player);
         if (player.getGameMode() == GameMode.SPECTATOR) {
             player.setSpectatorTarget(null);
             Teleports.go(plugin, player, plugin.worlds().spawnPoint(plugin.worlds().lobby()));

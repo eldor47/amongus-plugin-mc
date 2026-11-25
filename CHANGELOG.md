@@ -4,6 +4,31 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.2
+
+Version 1.6.1.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.2.jar`. Remove
+the older jar from `plugins` when you upload it. The datapack is unchanged: one restart.
+
+### Added
+- **Faces on the locator bar.** The bar above the hotbar shows each player's face in place of
+  a coloured dot. The plugin makes a second small resource pack from the players' skins and
+  sends it along with the HUD pack; the server fetches each skin once from
+  `textures.minecraft.net`. `hud.locator-heads: false` turns it off.
+- **The face is that of the look.** A Morphling shows the face of the player they copied, and
+  Identity Scramble swaps the faces along with the skins.
+- **While name tags are hidden**, by the sabotage or by `match.hide-nametags`, everyone is
+  the same white dot.
+
+### Changed
+- **Ghosts are not on the locator bar**, for anyone.
+- **A Wraith out of their body is not on the bar either**; the body they left is. Until now
+  the bar showed where the Wraith really was.
+
+### Worth knowing
+- When somebody joins whose face the server does not have yet, everyone loads the faces pack
+  again, a pause of a second or two. During a match that waits until `/impostor reset`.
+- It needs the plugin's own pack server. With `resource-pack.url` set the bar keeps its dots.
+
 ## 2026-11-25: version 1.6.1.1
 
 A small one: from here on fixes and adjustments count up the fourth number, and the third
