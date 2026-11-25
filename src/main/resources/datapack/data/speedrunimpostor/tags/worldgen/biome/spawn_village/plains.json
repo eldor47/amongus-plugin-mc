@@ -19,6 +19,11 @@
     "minecraft:stony_peaks",
     "minecraft:beach",
     "minecraft:stony_shore",
-    "minecraft:mushroom_fields"
+    "minecraft:mushroom_fields",
+    "minecraft:river",
+    "minecraft:lush_caves",
+    "minecraft:dripstone_caves",
+    "minecraft:sulfur_caves",
+    "minecraft:deep_dark"
   ]
 }

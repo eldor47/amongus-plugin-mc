@@ -4,6 +4,25 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.5.1
+
+Version 1.5.0 is tagged and its jar kept; this one is `speedrunimpostor-1.5.1.jar`. Remove the
+older jar from `plugins` when you upload it. The datapack changed, so **restart the server
+twice** again: the first start replaces the datapack, the second one loads it.
+
+### Fixed
+- **The village at spawn was missing in some seeds.** Where the village's first building
+  came to stand on a river, the village was not built at all, and the match started at an
+  ordinary village that could be more than a thousand blocks away. A river counts as ground
+  for it now, as it does for the game's own villages once they have started.
+
+### Changed
+- **The log says which village the spawn was moved to**, and how far it is from the middle of
+  the world: "Spawn village: speedrunimpostor:village_plains at 32, 48, 58 blocks from the
+  middle of the world". When it is an ordinary village instead, the line begins with why:
+  "the datapack's village could not be built in this seed" or "the datapack is not loaded
+  yet".
+
 ## 2026-11-25: version 1.5.0
 
 Version 1.4.6 is tagged and its jar kept; this one is `speedrunimpostor-1.5.0.jar`. Remove the

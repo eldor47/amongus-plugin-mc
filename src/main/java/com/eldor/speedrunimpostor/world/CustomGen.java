@@ -280,8 +280,12 @@ public final class CustomGen implements Listener {
         }
         Location middle = new Location(world, 0, 64, 0);
         Found village = nearest(middle, villages(true), 0);
+        // Said in the log, so that a village far out is not taken for the datapack's.
+        String which = "";
         if (village == null) {
             village = nearest(world.getSpawnLocation(), villages(false), VANILLA_REACH);
+            which = loaded ? "the datapack's village could not be built in this seed. Using the nearest ordinary one, "
+                    : "the datapack is not loaded yet. Using the nearest ordinary village, ";
         }
         if (village == null) {
             plugin.getLogger().info("Spawn village: no village in reach of the spawn of " + world.getName() + ". The spawn stays where it is.");
@@ -296,8 +300,9 @@ public final class CustomGen implements Listener {
         // Facing the village.
         float yaw = (float) Math.toDegrees(Math.atan2(-(village.at.getX() - spot.getX()), village.at.getZ() - spot.getZ()));
         world.setSpawnLocation(spot.getBlockX(), spot.getBlockY(), spot.getBlockZ(), yaw);
-        plugin.getLogger().info("Spawn village: " + village.name + " at " + village.at.getBlockX() + ", " + village.at.getBlockZ()
-                + "; the match starts at " + spot.getBlockX() + ", " + spot.getBlockY() + ", " + spot.getBlockZ() + ".");
+        plugin.getLogger().info("Spawn village: " + which + village.name + " at " + village.at.getBlockX() + ", " + village.at.getBlockZ()
+                + ", " + Math.round(Math.hypot(village.at.getX(), village.at.getZ())) + " blocks from the middle of the world; the match starts at "
+                + spot.getBlockX() + ", " + spot.getBlockY() + ", " + spot.getBlockZ() + ".");
     }
 
     private record Found(Location at, String name) {
