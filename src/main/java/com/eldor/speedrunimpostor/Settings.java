@@ -193,6 +193,8 @@ public final class Settings {
     public int lavaPools;
     /** Trees are planted by the start when there are none near. */
     public boolean seedWood;
+    /** How far from a village, ruined portal or desert temple the match may start, in blocks; 0 = right beside it. */
+    public int structureDistance;
     /** A fortress and a bastion within twelve chunks of where the players come out in the Nether. */
     public boolean netherStructures;
     /** Half of what lies under rock of those two is opened up. */
@@ -396,6 +398,7 @@ public final class Settings {
         seedIron = Math.max(0, c.getInt("world.custom-generation.iron", 4));
         lavaPools = Math.max(0, Math.min(4, c.getInt("world.custom-generation.lava-pools", 1)));
         seedWood = c.getBoolean("world.custom-generation.wood", true);
+        structureDistance = Math.max(0, Math.min(160, c.getInt("world.custom-generation.structure-distance", 100)));
         netherStructures = c.getBoolean("world.custom-generation.nether-structures", true);
         netherOpen = c.getBoolean("world.custom-generation.nether-open", true);
         customNamespaces = c.getStringList("world.custom-generation.namespaces").stream()

@@ -158,15 +158,15 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   datapack, the server has to be restarted once more. The console says so, and so does
   `/impostor start`. Until then match worlds are plain ones.
 - **Seed types.** One is picked at random for each match from
-  `world.custom-generation.seed-types`, the match spawn is moved beside its structure, and
-  everyone is told when the match begins: "Seed type: Shipwreck. A lava pool is within 100
-  blocks."
+  `world.custom-generation.seed-types` and the match spawn is moved to its structure. While
+  the match counts down the type stands in the middle of everyone's screen, and when it
+  begins chat says it once more: "Seed type: Shipwreck. A lava pool is within 100 blocks."
 
   | Seed type | Where it comes from | Where the match starts |
   |---|---|---|
-  | `village` | The datapack builds one within about 500 blocks of the middle of the world, of the kind that suits the biome | At its edge, about 55 blocks from its first building |
-  | `ruined-portal` | The datapack builds one there too, always above the ground | 10 to 30 blocks from it |
-  | `desert-temple` | The datapack builds one there too, on whatever land is there: mostly not a desert | 20 to 40 blocks from it |
+  | `village` | The datapack builds one within about 500 blocks of the middle of the world, of the kind that suits the biome | Between its edge and 100 blocks away, facing it |
+  | `ruined-portal` | The datapack builds one there too, always above the ground | Between 10 and 100 blocks away, facing it |
+  | `desert-temple` | The datapack builds one there too, on whatever land is there: mostly not a desert | Between 20 and 100 blocks away, facing it |
   | `shipwreck` | The nearest one the seed has, on a beach or in the sea close to land | On the nearest land, at most 90 blocks from it |
   | `buried-treasure` | The nearest one the seed has | A few blocks from the chest; the start line says within how many |
 
@@ -181,7 +181,9 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   the next nearest is taken. Where a type has nothing to offer, the match starts at the
   nearest structure of another type from the list.
   `/impostor seedtype <type>` picks the type for the next match; `seed-types: []` leaves the
-  spawn where the seed puts it.
+  spawn where the seed puts it. For the three the datapack builds, how far the match starts
+  from the structure is different in every seed, up to `structure-distance` blocks (100): it
+  is there to be found, not to be stood in. `structure-distance: 0` starts right beside it.
 - **Iron.** One chest of the structure holds at least `iron` ingots (4: three for a bucket,
   one for a flint and steel). The structure's chests are looked into when the world is made:
   a village's, the four of a desert temple, a shipwreck's, the one of a ruined portal or a
@@ -1060,6 +1062,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
 | `world.custom-generation.enabled` | `true` | `false` = every match world is exactly what its seed gives in the plain game. Read when a match world is made. See [Custom world generation](#custom-world-generation). |
 | `world.custom-generation.seed-types` | all five | What a match may start next to: `village`, `shipwreck`, `buried-treasure`, `ruined-portal`, `desert-temple`. One is picked for each match. `[]` = none. |
+| `world.custom-generation.structure-distance` | `100` | How far from a village, ruined portal or desert temple the match may start. `0` = right beside it. |
 | `world.custom-generation.iron` | `4` | Iron ingots the first chest opened in that structure holds at least. |
 | `world.custom-generation.lava-pools` | `1` | Pools of lava made within eight chunks of the start. |
 | `world.custom-generation.wood` | `true` | Trees are planted by the start where there are none. |

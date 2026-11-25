@@ -64,6 +64,11 @@ world:
     #                            another type from this list instead
     # /impostor seedtype <type> picks it for the next match.
     seed-types: [village, shipwreck, buried-treasure, ruined-portal, desert-temple]
+    # A village, a ruined portal and a desert temple are not right beside the start: the match
+    # starts somewhere between beside it and this many blocks away, a different distance in
+    # every seed, facing it. 0 = always right beside it. A shipwreck and a buried treasure are
+    # always close, since they are hard enough to find.
+    structure-distance: 100
     # One chest of that structure holds at least this many iron ingots: three for a bucket,
     # one for a flint and steel. The structure's chests are looked into when the world is
     # made, and the one with the most iron is given what is missing. 0 = whatever the game

@@ -296,6 +296,11 @@ public final class GameManager {
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         broadcast(Text.prefixed("<yellow>A match is starting with <white><count></white> <players><test>.",
                 "count", String.valueOf(candidates.size()), "players", candidates.size() == 1 ? "player" : "players", "test", testMode ? " (test mode: too few players for the last-crewmate rule)" : ""));
+        // The seed type, where nobody can miss it, while the match counts down.
+        String[] seedType = plugin.worlds().hasWorlds() ? plugin.customGen().startTitle(plugin.worlds().overworld()) : null;
+        if (seedType != null) {
+            broadcastTitle(Text.mm(seedType[0]), Text.mm(seedType[1]), Math.max(4, Math.min(8, countdown)));
+        }
         if (border > 0) {
             broadcast(Text.prefixed("<yellow>This match has a world border: <white><size></white> blocks across, centred on spawn.<opens>",
                     "size", String.valueOf(border),

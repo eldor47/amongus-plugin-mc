@@ -665,7 +665,7 @@ public final class CustomGen implements Listener {
         int ceiling = plugin.meetings().roomFloor(world) - 2;
         double towards = Math.atan2(oldSpawn.getZ() - centre.getZ(), oldSpawn.getX() - centre.getX());
         Location roof = null;
-        for (int distance : type.spawnDistances) {
+        for (int distance : startDistances(type, world)) {
             for (int step = 0; step < 8; step++) {
                 // 0, +45, -45, +90, -90, ... degrees from the side the old spawn was on.
                 double angle = towards + Math.toRadians(45) * ((step + 1) / 2) * (step % 2 == 0 ? -1 : 1);
@@ -687,6 +687,35 @@ public final class CustomGen implements Listener {
             }
         }
         return roof;
+    }
+
+    /**
+     * How far from the structure the start is looked for, nearest choice first. A village, a
+     * ruined portal and a desert temple are built wherever the plugin wants them, and right
+     * beside the start they are found before anyone has looked: so the start is put somewhere
+     * between beside it and world.custom-generation.structure-distance blocks away, a distance
+     * of its own for every seed. A shipwreck and a buried treasure stay where they are found.
+     */
+    private int[] startDistances(SeedType type, World world) {
+        int near = type.spawnDistances[0];
+        int far = plugin.settings().structureDistance;
+        if (!type.inDatapack || far <= near) {
+            return type.spawnDistances;
+        }
+        int picked = near + new Random(world.getSeed() ^ 0xd157L).nextInt(far - near + 1);
+        List<Integer> tried = new ArrayList<>(List.of(picked));
+        for (int step = 12; step <= far - near; step += 12) {
+            if (picked - step >= near) {
+                tried.add(picked - step);
+            }
+            if (picked + step <= far) {
+                tried.add(picked + step);
+            }
+        }
+        for (int distance : type.spawnDistances) {
+            tried.add(distance);
+        }
+        return tried.stream().mapToInt(Integer::intValue).toArray();
     }
 
     /** The chunks the structure stands in, to be loaded before the match starts: {x, z} each. */
@@ -1036,6 +1065,21 @@ public final class CustomGen implements Listener {
         plugin.getLogger().info("Seed type: " + site.type.display + ". The chest at " + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ()
                 + " had " + have + " iron ingot(s)" + (have < site.ironOwed ? " and was given " + (site.ironOwed - have) + " more." : "."));
         site.ironOwed = 0;
+    }
+
+    /**
+     * What everyone is shown in the middle of the screen while the match counts down: the seed
+     * type, large, and a line under it. Null without a seed type.
+     */
+    public String[] startTitle(World world) {
+        Site site = world == null ? null : sites.get(world.getName());
+        if (site == null) {
+            return null;
+        }
+        String under = site.type == SeedType.BURIED_TREASURE
+                ? "<gray>Seed type <dark_gray>· <white>buried within " + (int) (Math.ceil(distance(site.centre, site.spawn)) + 2) + " blocks of here"
+                : "<gray>Seed type";
+        return new String[] {"<gold><bold>" + site.type.display.toUpperCase(Locale.ROOT), under};
     }
 
     /** One line for everyone when the match begins, or null without a seed type. */

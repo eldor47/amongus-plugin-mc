@@ -4,6 +4,20 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.3.1
+
+The jar is `speedrunimpostor-1.6.3.1.jar`; remove the older one from `plugins`. The datapack
+is the same as in 1.6.3, so one restart is enough if 1.6.3 was already running.
+
+### Changed
+- **The seed type is shown on screen.** While the match counts down it stands in the middle
+  of everyone's screen ("VILLAGE", with "Seed type" under it). Chat still says it when the
+  match begins.
+- **A village, a ruined portal or a desert temple is no longer right beside the start.** The
+  match starts somewhere between beside it and 100 blocks away, a different distance in
+  every seed, facing it. `world.custom-generation.structure-distance` sets how far at most;
+  `0` is as before. A shipwreck and a buried treasure stay close.
+
 ## 2026-11-25: version 1.6.3
 
 Version 1.6.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.3.jar`. Remove the
