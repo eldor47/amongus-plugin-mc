@@ -827,6 +827,27 @@ public final class RoleManager implements Listener {
         }
     }
 
+    /**
+     * The advancements a crossbow and its bolt earn. The game tells everyone who got one, and
+     * "Ol' Betsy" in the chat a moment after a bolt flew names the Sniper.
+     */
+    private static final Set<String> SHOOTING_ADVANCEMENTS = Set.of("adventure/ol_betsy", "adventure/shoot_arrow",
+            "adventure/whos_the_pillager_now", "adventure/two_birds_one_arrow", "adventure/arbalistic", "adventure/sniper_duel",
+            "adventure/bullseye");
+
+    /** A Sniper earns none of them while the match is on: not the entry in the chat, and not the progress either. */
+    @EventHandler(ignoreCancelled = true)
+    public void onShootingAdvancement(com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent event) {
+        NamespacedKey key = event.getAdvancement().getKey();
+        if (!key.getNamespace().equals(NamespacedKey.MINECRAFT) || !SHOOTING_ADVANCEMENTS.contains(key.getKey()) || !plugin.game().isActive()) {
+            return;
+        }
+        PlayerData pd = plugin.game().get(event.getPlayer());
+        if (pd != null && pd.isImpostor() && pd.special == SpecialRole.SNIPER) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onShoot(EntityShootBowEvent event) {
         if (!isRoleItem(event.getBow())) {

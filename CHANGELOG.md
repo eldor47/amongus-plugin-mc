@@ -4,6 +4,18 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.5.1
+
+Version 1.6.5 is tagged and its jar kept; this one is `speedrunimpostor-1.6.5.1.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Fixed
+- **The Sniper's first shot was announced.** Firing the crossbow earned the game's "Ol' Betsy"
+  advancement, and the game told everyone who had made it: the Sniper, by name. A Sniper no
+  longer earns that one, or any other advancement a crossbow or its bolt can earn (Take Aim,
+  Two Birds One Arrow, Arbalistic, Who's the Pillager Now?, Sniper Duel, Bullseye), while the
+  match is on.
+
 ## 2026-11-25: version 1.6.5
 
 Version 1.6.4 is tagged and its jar kept; this one is `speedrunimpostor-1.6.5.jar`. Remove
