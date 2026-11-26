@@ -26,6 +26,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.generator.structure.Structure;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.CompassMeta;
@@ -34,6 +35,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,15 +45,60 @@ import java.util.UUID;
 /**
  * An optional compass (structure-compass.enabled) that every living player carries. Its needle
  * points to the nearest structure of one kind, such as a bastion; holding it shows which kind
- * and how far, and a right-click moves on to the next kind for the dimension the player is in.
+ * and how far. A right-click opens a screen with the kinds for the dimension the player is in,
+ * to pick one from; sneaking with it, or with structure-compass.menu off, a right-click moves on
+ * to the next kind.
  *
  * <p>It is an ordinary compass given a lodestone position, which is what makes the needle work in
  * the Nether too, and which also gives it the enchanted look that tells it apart.
  */
 public final class StructureCompass implements Listener {
 
-    /** One kind of structure the compass can point to. */
-    private record Kind(String name, List<Structure> structures, boolean stronghold) {
+    /** One kind of structure the compass can point to. The icon is what stands for it on the screen. */
+    private record Kind(String name, List<Structure> structures, boolean stronghold, Material icon) {
+    }
+
+    /** The screen a right-click opens: a tile for each kind of structure in the dimension. */
+    private static final class Menu implements ClickMenu {
+        private Inventory inventory;
+        private final Map<Integer, Runnable> actions = new HashMap<>();
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+
+        @Override
+        public Runnable actionAt(int slot) {
+            return actions.get(slot);
+        }
+    }
+
+    /** What stands for a kind on the screen when the config names no icon: by the start of the structure id. */
+    private static final Map<String, Material> ICONS = new LinkedHashMap<>();
+
+    static {
+        ICONS.put("village", Material.BELL);
+        ICONS.put("ruined_portal", Material.CRYING_OBSIDIAN);
+        ICONS.put("shipwreck", Material.OAK_BOAT);
+        ICONS.put("buried_treasure", Material.CHEST);
+        ICONS.put("desert_pyramid", Material.CHISELED_SANDSTONE);
+        ICONS.put("jungle_pyramid", Material.MOSSY_COBBLESTONE);
+        ICONS.put("pillager_outpost", Material.CROSSBOW);
+        ICONS.put("stronghold", Material.ENDER_EYE);
+        ICONS.put("bastion", Material.GILDED_BLACKSTONE);
+        ICONS.put("fortress", Material.NETHER_BRICKS);
+        ICONS.put("nether_fossil", Material.BONE_BLOCK);
+        ICONS.put("mansion", Material.DARK_OAK_DOOR);
+        ICONS.put("monument", Material.PRISMARINE_BRICKS);
+        ICONS.put("ocean_ruin", Material.MOSSY_STONE_BRICKS);
+        ICONS.put("igloo", Material.SNOW_BLOCK);
+        ICONS.put("swamp_hut", Material.CAULDRON);
+        ICONS.put("mineshaft", Material.RAIL);
+        ICONS.put("ancient_city", Material.SCULK_CATALYST);
+        ICONS.put("trail_ruins", Material.BRUSH);
+        ICONS.put("trial_chambers", Material.TRIAL_KEY);
+        ICONS.put("end_city", Material.PURPUR_BLOCK);
     }
 
     /** What one player's compass is doing. */
@@ -92,7 +139,7 @@ public final class StructureCompass implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
-    /** Reads structure-compass.targets: for each dimension, the kinds a right-click goes through. */
+    /** Reads structure-compass.targets: for each dimension, the kinds the compass can be put on. */
     public void load() {
         kinds.clear();
         read(World.Environment.NORMAL, "overworld");
@@ -108,14 +155,32 @@ public final class StructureCompass implements Listener {
             if (label == null || prefix == null) {
                 continue;
             }
-            List<Structure> found = TaskManager.structuresStartingWith(String.valueOf(prefix).toLowerCase(Locale.ROOT));
+            String start = String.valueOf(prefix).toLowerCase(Locale.ROOT);
+            List<Structure> found = TaskManager.structuresStartingWith(start);
             if (found.isEmpty()) {
                 plugin.getLogger().warning("structure-compass: no structure id starts with '" + prefix + "', so '" + label + "' is left out.");
             } else {
-                list.add(new Kind(String.valueOf(label), found, String.valueOf(prefix).toLowerCase(Locale.ROOT).startsWith("stronghold")));
+                list.add(new Kind(String.valueOf(label), found, start.startsWith("stronghold"), icon(start, entry.get("icon"), label)));
             }
         }
         kinds.put(environment, list);
+    }
+
+    /** The item that stands for a kind on the screen: the one the config names, or one that suits the structure. */
+    private Material icon(String start, Object asked, Object label) {
+        if (asked != null) {
+            Material named = Material.matchMaterial(String.valueOf(asked));
+            if (named != null && named.isItem() && !named.isAir()) {
+                return named;
+            }
+            plugin.getLogger().warning("structure-compass: '" + asked + "' is not an item, so '" + label + "' gets the usual icon.");
+        }
+        for (Map.Entry<String, Material> known : ICONS.entrySet()) {
+            if (start.startsWith(known.getKey()) || known.getKey().startsWith(start)) {
+                return known.getValue();
+            }
+        }
+        return Material.FILLED_MAP;
     }
 
     /** Forgets what everyone was tracking. Called when a match starts. */
@@ -150,8 +215,15 @@ public final class StructureCompass implements Listener {
             meta.lore(Icons.lines("<gray>There is nothing to point to in this dimension."));
         } else {
             meta.customName(Icons.line(name + " <dark_gray>> <white>" + kind.name()));
-            meta.lore(Icons.lines("<gray>Points to the nearest " + kind.name().toLowerCase(Locale.ROOT) + ".",
-                    "<gray>Hold it to see how far that is.", "<yellow>Right-click <gray>for the next kind of structure."));
+            List<String> lore = new ArrayList<>(List.of("<gray>Points to the nearest " + kind.name().toLowerCase(Locale.ROOT) + ".",
+                    "<gray>Hold it to see how far that is."));
+            if (plugin.settings().compassMenu) {
+                lore.add("<yellow>Right-click <gray>to choose what it points to.");
+                lore.add("<yellow>Sneak and right-click <gray>for the next kind.");
+            } else {
+                lore.add("<yellow>Right-click <gray>for the next kind of structure.");
+            }
+            meta.lore(Icons.lines(lore.toArray(new String[0])));
         }
         // With no position the needle spins, which is the game's own way of saying "nothing here".
         meta.setLodestone(target);
@@ -369,8 +441,95 @@ public final class StructureCompass implements Listener {
         Integer last = lastUsed.put(player.getUniqueId(), now);
         if ((last == null || now - last > 3) && plugin.game().isRunning() && entitled(player)
                 && player.getGameMode() != GameMode.SPECTATOR) {
-            next(player);
+            if (plugin.settings().compassMenu && !player.isSneaking()) {
+                openMenu(player);
+            } else {
+                next(player);
+            }
         }
+    }
+
+    /** Opens the screen of kinds for the dimension the player is in. A click on one puts the compass on it. */
+    private void openMenu(Player player) {
+        Tracking mine = tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking());
+        World.Environment environment = player.getWorld().getEnvironment();
+        List<Kind> list = kinds.getOrDefault(environment, List.of());
+        Kind current = kind(player, mine);
+        if (list.isEmpty() || current == null) {
+            player.sendActionBar(status(null, null, player.getLocation()));
+            return;
+        }
+        // How far the one it is on now is, as the line above the hotbar would say it.
+        Location target = sameWorld(mine.target, player);
+        String far = target == null ? "none found nearby"
+                : flat(target, player.getLocation()) < NEAR ? "right here"
+                : plugin.settings().compassDistance ? Math.round(flat(target, player.getLocation())) + " blocks" : null;
+
+        Menu menu = new Menu();
+        boolean drawn = plugin.pack().has(player) && list.size() <= MenuLayouts.COMPASS_MAX;
+        int[] colors = new int[Math.min(list.size(), MenuLayouts.COMPASS_MAX)];
+        int rows = Math.min(6, (list.size() + 8) / 9);
+        if (!drawn) {
+            menu.inventory = Bukkit.createInventory(menu, rows * 9, Text.mm("<dark_aqua>" + plugin.settings().compassName));
+        }
+        List<ItemStack> tiles = new ArrayList<>();
+        for (int index = 0; index < list.size() && index < rows * 9; index++) {
+            Kind kind = list.get(index);
+            boolean chosen = kind == current;
+            boolean locked = !open(kind);
+            List<String> lore = new ArrayList<>();
+            if (chosen) {
+                lore.add("<green>The compass points here now.");
+                if (far != null) {
+                    lore.add("<gray>" + (target == null ? "None found nearby." : far.equals("right here") ? "It is right here." : far + " away."));
+                }
+            } else if (locked) {
+                lore.add("<red>Not yet.");
+                lore.add("<gray>Every compass turns to it when the crew");
+                lore.add("<gray>leaves the Nether for the stronghold.");
+            } else {
+                lore.add("<yellow>Click <gray>to point the compass here.");
+            }
+            ItemStack tile = Icons.item(kind.icon(), Icons.line((locked ? "<gray>" : "<aqua>") + "<name>", "name", kind.name()),
+                    Icons.lines(lore.toArray(new String[0])));
+            tiles.add(chosen ? Icons.glint(tile) : tile);
+            if (index < colors.length) {
+                colors[index] = chosen ? MenuLayouts.AQUA : locked ? MenuLayouts.FAINT : MenuLayouts.WHITE;
+            }
+        }
+        if (drawn) {
+            menu.inventory = Bukkit.createInventory(menu, 36, Icons.title(MenuLayouts.compass(plugin.pack().font(),
+                    plugin.settings().compassName, colors, current.name(), far)));
+        }
+        for (int index = 0; index < tiles.size(); index++) {
+            // The same places with and without the pack: the tiles in the middle of their row.
+            int slot = MenuLayouts.slot((drawn ? MenuLayouts.COMPASS_TILE_ROW : 0) + MenuLayouts.compassRow(index),
+                    MenuLayouts.compassCol(index, tiles.size()));
+            int picked = index;
+            menu.inventory.setItem(slot, tiles.get(index));
+            menu.actions.put(slot, () -> choose(player, environment, picked));
+        }
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+        player.openInventory(menu.inventory);
+    }
+
+    /** A click on the screen: the compass goes to that kind, if it still can. */
+    private void choose(Player player, World.Environment environment, int index) {
+        List<Kind> list = kinds.getOrDefault(environment, List.of());
+        if (!player.isOnline() || index >= list.size() || player.getWorld().getEnvironment() != environment
+                || !plugin.game().isRunning() || !entitled(player) || player.getGameMode() == GameMode.SPECTATOR) {
+            player.closeInventory();
+            return;
+        }
+        if (!open(list.get(index))) {
+            // The stronghold before the blind: the screen stays, so another can be picked.
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.7f);
+            return;
+        }
+        tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking()).choice[environment.ordinal()] = index;
+        player.closeInventory();
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.8f);
+        update(player, true);
     }
 
     /** Moves on to the next kind of structure for the dimension the player is in. */

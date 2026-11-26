@@ -50,6 +50,12 @@ public final class MenuLayouts {
     public static final int CONFIRM_YES_ROW = 1;
     public static final int CONFIRM_NO_ROW = 2;
 
+    // ---- compass screen: 4 rows. A question, one or two rows of tiles, and what it points to now ----
+    public static final int COMPASS_TILE_ROW = 1;
+    public static final int COMPASS_NOW_ROW = 3;
+    /** With more kinds than this the screen is the plain grid of items. */
+    public static final int COMPASS_MAX = 18;
+
     // ---- vote menu: 6 rows. Two columns of cards hold 12 names, three columns of narrower ones 15 ----
     public static final int VOTE_CARDS = 12;
     /** With more candidates than this the ballot is the plain grid of heads. */
@@ -236,6 +242,36 @@ public final class MenuLayouts {
         canvas.text(SABOTAGE_STATUS_ROW, MenuCanvas.GRID_LEFT + 4,
                 HudFont.fit(status, MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4), statusColor);
         return canvas.finish("Sabotage", RED);
+    }
+
+    /** Compass tiles fill left to right, nine to a row; this is the row of tile i, counted from the first row of tiles. */
+    public static int compassRow(int tile) {
+        return tile / 9;
+    }
+
+    /** Each row of tiles stands in the middle of the screen. */
+    public static int compassCol(int tile, int tiles) {
+        int inRow = Math.min(9, tiles - tile / 9 * 9);
+        return (9 - inRow) / 2 + tile % 9;
+    }
+
+    /**
+     * The structure compass: a tile for each kind of structure, in the colour given for it, and
+     * under them the kind the compass is on and how far that is (far is null when distances are off).
+     */
+    public static List<Segment> compass(HudFont font, String heading, int[] colors, String now, String far) {
+        MenuCanvas canvas = new MenuCanvas(font, HudFont.MENU_4);
+        int room = MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4;
+        canvas.text(0, MenuCanvas.GRID_LEFT + 4, HudFont.fit("Point the compass to:", room), SOFT);
+        for (int tile = 0; tile < colors.length; tile++) {
+            canvas.plate(COMPASS_TILE_ROW + compassRow(tile), compassCol(tile, colors.length), HudFont.PLATE_SLOT, colors[tile]);
+        }
+        int farWidth = far == null ? 0 : HudFont.textWidth(HudFont.printable(far)) + 6;
+        canvas.text(COMPASS_NOW_ROW, MenuCanvas.GRID_LEFT + 4, HudFont.fit("Now: " + now, room - farWidth), AQUA);
+        if (far != null) {
+            canvas.textRight(COMPASS_NOW_ROW, MenuCanvas.ROW_TEXT_RIGHT, far, WHITE);
+        }
+        return canvas.finish(heading, AQUA);
     }
 
     /** A yes / no question: one line of explanation, then a row for each answer and a footnote. */

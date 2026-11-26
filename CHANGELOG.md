@@ -4,6 +4,25 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.5
+
+Version 1.6.4 is tagged and its jar kept; this one is `speedrunimpostor-1.6.5.jar`. Remove
+the older jar from `plugins` when you upload it. The datapack did not change: one restart.
+
+### Added
+- **A screen for the structure compass.** A right-click with the compass opens a small screen
+  with an item for each kind of structure in your dimension: a bell for a village, crying
+  obsidian for a ruined portal, a boat for a shipwreck, a chest for buried treasure, sandstone
+  for a desert temple, a crossbow for an outpost, an eye of ender for the stronghold, gilded
+  blackstone for a bastion, nether bricks for a fortress. Click one and the compass is on it.
+  The one it is on now glows, and the screen says how far it is. The stronghold is greyed out
+  until the blind.
+- **Sneak and right-click moves on to the next kind**, as a right-click did before, for when
+  the screen is not wanted.
+- `structure-compass.menu: false` brings the old right-click back and takes the screen away.
+- A line in `structure-compass.targets` can name its own `icon`, as in
+  `{name: Village, structure: village, icon: EMERALD}`.
+
 ## 2026-11-25: version 1.6.4
 
 Version 1.6.3.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.4.jar`. Remove

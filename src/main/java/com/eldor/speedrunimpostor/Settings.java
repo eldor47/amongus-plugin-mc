@@ -173,6 +173,8 @@ public final class Settings {
     public int compassSlot;
     public String compassName;
     public boolean compassDistance;
+    /** A right-click opens a screen to pick from; without it, it moves on to the next kind. */
+    public boolean compassMenu;
     /** The compass leaves the stronghold out until the crew has left the Nether for it. */
     public boolean compassStrongholdAfterBlind;
 
@@ -485,6 +487,7 @@ public final class Settings {
         compassSlot = Math.max(1, Math.min(9, c.getInt("structure-compass.hotbar-slot", 8))) - 1;
         compassName = c.getString("structure-compass.name", "Structure Compass");
         compassDistance = c.getBoolean("structure-compass.show-distance", true);
+        compassMenu = c.getBoolean("structure-compass.menu", true);
         compassStrongholdAfterBlind = c.getBoolean("structure-compass.stronghold-after-blind", true);
 
         packEnabled = c.getBoolean("resource-pack.enabled", true);

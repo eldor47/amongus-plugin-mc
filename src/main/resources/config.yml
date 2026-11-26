@@ -519,10 +519,17 @@ structure-compass:
   hotbar-slot: 8                  # 1-9; used when that slot is free
   name: "Structure Compass"
   show-distance: true             # false = the kind of structure only, no number of blocks
-  # What it can point to in each dimension, in the order a right-click goes through them.
+  # true = a right-click opens a screen with every kind of structure for the dimension, to pick
+  # one from; sneaking and right-clicking moves on to the next kind without the screen.
+  # false = a right-click moves on to the next kind, as it did before there was a screen.
+  menu: true
+  # What it can point to in each dimension, in the order they are shown and gone through.
   # "structure" is the start of a structure id: village, ruined_portal, shipwreck, pillager_outpost,
   # desert_pyramid, stronghold, bastion, fortress... A dimension with an empty list has nothing
   # to point to. Take the stronghold line out if the crew should find it with eyes of ender.
+  # Each kind has an item that stands for it on the screen (a bell for a village, an eye of ender
+  # for the stronghold). To choose another, add icon, as in
+  #   - {name: Village, structure: village, icon: EMERALD}
   # The stronghold is left out until the blind: the moment a player leaves the Nether with the
   # fortress and the bastion objectives done. Every compass turns to it then. false = it is
   # there from the first minute.

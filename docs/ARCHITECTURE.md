@@ -78,7 +78,8 @@ each other directly; there is no event bus between them.
 ### `gui/`
 
 `Tablet` is the item every living player carries; it decides which menu a right-click opens.
-`StructureCompass` is the optional second item: a compass given a lodestone position, which is
+`StructureCompass` is the optional second item, with a `ClickMenu` of its own to pick the kind
+of structure from (drawn by `MenuLayouts.compass` for players with the pack): a compass given a lodestone position, which is
 what lets its needle point at a structure in any dimension. The tablet's rules against dropping
 and storing cover both items.
 `IntelBook` is the tablet's log of what the crew has learned, opened as a book.

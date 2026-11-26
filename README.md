@@ -975,25 +975,34 @@ and is named, so it is not mistaken for an ordinary compass.
   where an ordinary compass only spins.
 - **Hold it** to see what it points to and how far away that is: `Bastion | 143 blocks`, or
   `right here` once you are within about 30 blocks.
-- **Right-click** to move on to the next kind of structure. In the overworld that is Village,
-  Ruined portal, Shipwreck, Buried treasure, Desert temple, Pillager outpost and, later,
-  Stronghold; in the Nether, Bastion, Fortress. It remembers the choice for each dimension.
-  Right-clicking a chest or a door with it in hand still opens the chest or door.
+- **Right-click** to choose what it points to. A screen opens with an item for each kind of
+  structure in the dimension you are in: in the overworld Village, Ruined portal, Shipwreck,
+  Buried treasure, Desert temple, Pillager outpost and, later, Stronghold; in the Nether,
+  Bastion, Fortress. Hover over one for its name, click it and the compass is on it. The one
+  it is on now glows, and the screen says how far that is. It remembers the choice for each
+  dimension. Right-clicking a chest or a door with it in hand still opens the chest or door.
+- **Sneak and right-click** to move on to the next kind without the screen. With
+  `structure-compass.menu: false` a plain right-click does that, and there is no screen.
 - **The stronghold comes after the blind.** It is left out until a player leaves the Nether
   through a portal with the fortress and the bastion objectives done (or the stronghold has
   been found another way). Everyone is told at that moment, and every compass turns to it.
   `structure-compass.stronghold-after-blind: false` has it there from the first minute.
+  Until then it is on the screen, greyed out, and a click on it does nothing.
 - If there is none of that kind in reach the needle spins and it says `none found nearby`.
 - It cannot be dropped, put in a chest, crafted with or lost on death, like the tablet.
 
 The kinds are a list in `config.yml`, per dimension, so you decide what it can find. Take the
-Stronghold line out if the crew should find it with eyes of ender. Indent the lines with
-spaces: a tab anywhere in `config.yml` makes the server ignore the whole file.
+Stronghold line out if the crew should find it with eyes of ender. Each kind has an item that
+stands for it on the screen, a bell for a village, an eye of ender for the stronghold; add
+`icon` to a line to choose another, as in `{name: Village, structure: village, icon: EMERALD}`.
+Indent the lines with spaces: a tab anywhere in `config.yml` makes the server ignore the
+whole file.
 
 ```yaml
 structure-compass:
   hotbar-slot: 8
   show-distance: true          # false = no number of blocks
+  menu: true                   # false = a right-click moves on to the next kind, no screen
   stronghold-after-blind: true # false = the stronghold is on the compass from the start
   targets:
     overworld:
@@ -1104,6 +1113,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `meeting.reveal-special-role-on-eject` | `false` | `true` = the voted-out player's role is named too: "They were the Impostor (Janitor)". Only together with `reveal-role-on-eject: true`. |
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
 | `structure-compass.enabled` | `false` | A compass for every player that points to the nearest structure. See [Structure compass](#structure-compass). |
+| `structure-compass.menu` | `true` | A right-click with the compass opens a screen to pick a kind of structure from. `false` = it moves on to the next kind. |
 | `structure-compass.stronghold-after-blind` | `true` | The compass leaves the stronghold out until the crew has left the Nether for it. |
 | `match.announce-impostor-count` | `true` | Everyone is told at the start how many impostors the match has; `/roles` repeats it. |
 | `meeting.pause-match-timer` | `true` | Meetings do not eat into the 40 minutes. |
