@@ -1054,13 +1054,14 @@ stands in that world and is not in a match:
 lobby:
   peaceful: true        # the lobby world is kept on peaceful: no monsters, no hunger
   pvp: false            # players in the lobby cannot hurt each other
+  hunger: false         # nobody gets hungry there, and whoever arrives hungry is fed
   gravity: 1.0          # 1.0 = as everywhere; 0.225 = the float of a space lobby
   void-rescue:
     enabled: false      # a lobby that hangs in the void: whoever falls below below-y
     below-y: 55         # is put back at the world's spawn point
 ```
 
-- **Peaceful, and no fighting**, are on unless you turn them off. The match worlds do not
+- **Peaceful, no fighting and no hunger** are how it is unless you change it. The match worlds do not
   become peaceful with the lobby: they are made on the difficulty the server's world had
   before, or on `world.difficulty` if you name one.
 - **Gravity and the rescue** are for a lobby map that wants them, and off until you set them.
@@ -1207,6 +1208,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
 | `lobby.peaceful` | `true` | The lobby world is kept on peaceful. Match worlds keep the server's difficulty. See [Lobby](#lobby). |
 | `lobby.pvp` | `false` | Whether players in the lobby can hurt each other. |
+| `lobby.hunger` | `false` | Whether players get hungry in the lobby. |
 | `lobby.gravity` | `1.0` | Gravity in the lobby, as a share of the game's own. Never in a match. |
 | `lobby.void-rescue.enabled` | `false` | Puts back at spawn whoever falls below `below-y` in the lobby. |
 | `world.difficulty` | empty | The difficulty of match worlds. Empty = what the server's world was on. |

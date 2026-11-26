@@ -4,6 +4,16 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-26: version 1.6.8.1
+
+Version 1.6.8 is tagged and its jar kept; this one is `speedrunimpostor-1.6.8.1.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Changed
+- **No hunger in the lobby.** The food bar does not go down there, and a player who comes
+  back from a match hungry is fed at once. It holds whether or not the lobby is on peaceful.
+  `lobby.hunger: true` brings hunger back.
+
 ## 2026-11-26: version 1.6.8
 
 Version 1.6.7.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.8.jar`. Remove

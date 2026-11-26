@@ -18,6 +18,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -43,6 +44,7 @@ public final class LobbyRules implements Listener {
     private final NamespacedKey difficultyKey;
     private boolean peaceful;
     private boolean pvp;
+    private boolean hunger;
     private double gravity;
     private boolean rescue;
     private int rescueBelow;
@@ -71,6 +73,7 @@ public final class LobbyRules implements Listener {
         boolean own = plugin.settings().freshWorld;
         peaceful = own && c.getBoolean("lobby.peaceful", true);
         pvp = !own || c.getBoolean("lobby.pvp", false);
+        hunger = !own || c.getBoolean("lobby.hunger", false);
         gravity = own ? Math.max(0.05, Math.min(4.0, c.getDouble("lobby.gravity", 1.0))) : 1.0;
         rescue = own && c.getBoolean("lobby.void-rescue.enabled", false);
         rescueBelow = c.getInt("lobby.void-rescue.below-y", 55);
@@ -167,6 +170,12 @@ public final class LobbyRules implements Listener {
                 pull.removeModifier(gravityKey);
             }
         }
+        if (here && !hunger && (player.getFoodLevel() < 20 || player.getSaturation() < 5.0f)) {
+            // Whoever comes back from a match hungry is fed, and stays fed.
+            player.setFoodLevel(20);
+            player.setSaturation(5.0f);
+            player.setExhaustion(0.0f);
+        }
         if (here && rescue && player.getLocation().getY() < rescueBelow && player.getGameMode() != GameMode.SPECTATOR && !player.isDead()) {
             Location back = lobby().getSpawnLocation().add(0.5, 0, 0.5);
             player.setFallDistance(0);
@@ -198,7 +207,14 @@ public final class LobbyRules implements Listener {
         soon(event.getPlayer());
     }
 
-    // ------------------------------------------------------------------ no fighting
+    // ------------------------------------------------------------------ no hunger, no fighting
+
+    @EventHandler(ignoreCancelled = true)
+    public void onHunger(FoodLevelChangeEvent event) {
+        if (!hunger && event.getEntity() instanceof Player player && inLobby(player) && event.getFoodLevel() < player.getFoodLevel()) {
+            event.setCancelled(true);
+        }
+    }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHurt(EntityDamageByEntityEvent event) {
