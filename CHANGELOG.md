@@ -4,6 +4,18 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.6
+
+Version 1.6.5.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.6.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Added
+- **Resource packs of your own, without a download link.** Put a pack's `.zip` in the new
+  folder `plugins/SpeedrunImpostor/packs` and restart: the plugin's pack server hands it to
+  every player together with its own pack. Made for a pack that comes with a lobby map. The
+  console lists the packs it found, and says why one was left out (no `pack.mcmeta` at the top
+  of the zip, or larger than the 250 MB the game accepts).
+
 ## 2026-11-25: version 1.6.5.1
 
 Version 1.6.5 is tagged and its jar kept; this one is `speedrunimpostor-1.6.5.1.jar`. Remove

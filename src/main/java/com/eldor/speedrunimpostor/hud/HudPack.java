@@ -52,6 +52,14 @@ public final class HudPack implements Listener {
     private static final String FILE_NAME = "hud-pack.zip";
     /** Folder beside the config where the server owner can put sound files of their own. */
     private static final String SOUND_FOLDER = "sounds";
+    /** Folder beside the config for resource packs of the owner's own, handed out along with the plugin's. */
+    private static final String EXTRA_FOLDER = "packs";
+    /** The game takes no server pack larger than this. */
+    private static final long EXTRA_LIMIT = 250L * 1024 * 1024;
+
+    /** A resource pack of the owner's: the name it is asked for by, what it holds, and its checksum. */
+    private record Extra(String name, byte[] zip, String sha1) {
+    }
     /** The HUD text rides on a blue boss bar, so the pack makes that bar invisible. */
     private static final String HIDDEN_BAR = "blue";
 
@@ -62,6 +70,8 @@ public final class HudPack implements Listener {
     private Set<String> sounds = Set.of();
     private byte[] zip;
     private String sha1;
+    /** The owner's packs from the packs folder, by the name they are asked for by. */
+    private final Map<String, Extra> extras = new TreeMap<>();
     private HttpServer server;
     private boolean warnedNoHost;
 
@@ -86,9 +96,15 @@ public final class HudPack implements Listener {
         if (!settings.packEnabled) {
             return;
         }
+        loadExtras();
         if (!settings.packUrl.isBlank()) {
             plugin.getLogger().info("HUD resource pack: players download it from " + settings.packUrl
                     + " (upload plugins/SpeedrunImpostor/" + FILE_NAME + " there whenever the plugin is updated).");
+            if (!extras.isEmpty()) {
+                plugin.getLogger().warning("Resource packs in the " + EXTRA_FOLDER + " folder are only handed out by the plugin's own pack server:"
+                        + " with resource-pack.url set they are not sent. Host them yourself, or empty resource-pack.url.");
+                extras.clear();
+            }
             return;
         }
         try {
@@ -101,8 +117,11 @@ public final class HudPack implements Listener {
                     } else if (!exchange.getRequestURI().getPath().endsWith(".zip")) {
                         exchange.sendResponseHeaders(404, -1);
                     } else {
-                        // Two packs come from here: the HUD's, and the one with the players' faces.
-                        byte[] pack = exchange.getRequestURI().getPath().contains("-faces-") ? plugin.faces().zip() : zip;
+                        // From here come the HUD's pack, the one with the players' faces, and the owner's own.
+                        String path = exchange.getRequestURI().getPath();
+                        Extra extra = path.startsWith("/extra/") ? extras.get(path.substring(path.lastIndexOf('/') + 1)) : null;
+                        byte[] pack = path.startsWith("/extra/") ? (extra == null ? null : extra.zip())
+                                : path.contains("-faces-") ? plugin.faces().zip() : zip;
                         if (pack == null) {
                             exchange.sendResponseHeaders(404, -1);
                             return;
@@ -135,6 +154,66 @@ public final class HudPack implements Listener {
             server = null;
         }
         loaded.clear();
+        extras.clear();
+    }
+
+    /**
+     * Reads the owner's resource packs: every .zip in plugins/SpeedrunImpostor/packs. They are
+     * handed out by the plugin's pack server together with its own, so a pack that came with a
+     * map needs no place on the internet to be downloaded from.
+     */
+    private void loadExtras() {
+        extras.clear();
+        Path folder = plugin.getDataFolder().toPath().resolve(EXTRA_FOLDER);
+        try {
+            Files.createDirectories(folder);
+            Path note = folder.resolve("README.txt");
+            if (!Files.exists(note)) {
+                Files.writeString(note, "Resource packs put in this folder as .zip files are sent to every player together with\n"
+                        + "the plugin's own pack, from the plugin's pack server (resource-pack.port). Nothing has to\n"
+                        + "be uploaded anywhere. Restart the server after adding, changing or removing one.\n"
+                        + "A pack must have pack.mcmeta at the top of the zip, not inside a folder.\n");
+            }
+            try (java.util.stream.Stream<Path> files = Files.list(folder)) {
+                for (Path file : files.sorted().toList()) {
+                    String name = file.getFileName().toString();
+                    if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") || !Files.isRegularFile(file)) {
+                        continue;
+                    }
+                    if (Files.size(file) > EXTRA_LIMIT) {
+                        plugin.getLogger().warning("Resource pack " + name + " is larger than 250 MB, which the game does not accept. It is left out.");
+                        continue;
+                    }
+                    byte[] bytes = Files.readAllBytes(file);
+                    if (!hasPackFile(bytes)) {
+                        plugin.getLogger().warning("Resource pack " + name + " has no pack.mcmeta at the top of the zip, so the game would refuse it."
+                                + " It is left out. (Zip the contents of the pack's folder, not the folder itself.)");
+                        continue;
+                    }
+                    // The name is part of an address: letters, digits, dots, dashes and underscores only.
+                    String safe = name.substring(0, name.length() - 4).replaceAll("[^A-Za-z0-9._-]", "_") + ".zip";
+                    extras.put(safe, new Extra(safe, bytes, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(bytes))));
+                }
+            }
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Could not read the resource packs in the " + EXTRA_FOLDER + " folder.", e);
+        }
+        if (!extras.isEmpty()) {
+            plugin.getLogger().info("Resource packs from the " + EXTRA_FOLDER + " folder, sent along with the plugin's own: " + String.join(", ", extras.keySet()) + ".");
+        }
+    }
+
+    private static boolean hasPackFile(byte[] bytes) {
+        try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                if (entry.getName().equals("pack.mcmeta")) {
+                    return true;
+                }
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        return false;
     }
 
     /** Null when the textures could not be read. */
@@ -175,11 +254,26 @@ public final class HudPack implements Listener {
             url = "http://" + host + ":" + settings.packPort + "/speedrunimpostor-hud.zip";
         }
         try {
-            ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url), sha1);
+            java.util.List<ResourcePackInfo> packs = new java.util.ArrayList<>();
+            // The owner's own packs first, so that the plugin's pack has the last word where both
+            // have the same file: the game puts a later pack over an earlier one.
+            String address = address(player);
+            if (address != null) {
+                for (Extra extra : extras.values()) {
+                    // The checksum is in the address and in the id, so a changed pack is fetched anew.
+                    packs.add(ResourcePackInfo.resourcePackInfo(
+                            UUID.nameUUIDFromBytes(("speedrunimpostor:extra:" + extra.name() + ":" + extra.sha1()).getBytes(StandardCharsets.UTF_8)),
+                            URI.create(address + "/extra/" + extra.sha1().substring(0, 12) + "/" + extra.name()), extra.sha1()));
+                }
+            }
+            packs.add(ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url), sha1));
             // Together with the faces for the locator bar, so that the game loads its packs once.
             ResourcePackInfo faces = plugin.faces().info(player);
+            if (faces != null) {
+                packs.add(faces);
+            }
             player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
-                    .packs(faces == null ? java.util.List.of(info) : java.util.List.of(info, faces))
+                    .packs(packs)
                     .replace(false)
                     .required(settings.packRequired)
                     .prompt(Text.mm(settings.packPrompt))

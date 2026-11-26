@@ -562,6 +562,9 @@ resource-pack:
   # the link here; the built-in web server is then not used.
   url: ""
   prompt: "<white>This server uses a small resource pack for its on-screen HUD and sound effects."
+  # A resource pack of your own, such as one that came with a lobby map: put its .zip in
+  # plugins/SpeedrunImpostor/packs and restart. The plugin's pack server hands it to every
+  # player together with its own pack, so it needs no download link. (Not with url, above.)
   # Sound files you put in plugins/SpeedrunImpostor/sounds go into the pack and replace the
   # ordinary Minecraft sound at that moment (role reveal, kill, win, loss and more; the
   # README.txt in that folder lists the names). false = those files are ignored.

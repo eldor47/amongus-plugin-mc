@@ -816,6 +816,13 @@ plain text on a normal boss bar.
   the internet need that port forwarded along with the game port. Alternatively upload
   `plugins/SpeedrunImpostor/hud-pack.zip` anywhere that gives a direct download link and
   put the link in `resource-pack.url`; re-upload it whenever the plugin is updated.
+- **A resource pack of your own.** A pack that came with a lobby map, or any other, does not
+  have to be uploaded anywhere: put its `.zip` in `plugins/SpeedrunImpostor/packs` and restart
+  the server. The plugin's pack server hands it to every player together with its own pack,
+  in the same question on joining. `pack.mcmeta` has to be at the top of the zip, not inside
+  a folder, and the pack is loaded in every world, not only at spawn. Where your pack and the
+  plugin's have the same file, the plugin's wins. This needs the plugin's own pack server:
+  with `resource-pack.url` set, the packs in the folder are not sent.
 - **Changing the art.** The textures are in `src/main/resources/pack` (`textures` for the
   strip and menu screens, `items` for the tablet and menu icons). Edit them in
   an image editor, or edit the pixel grids in `tools/make_hud_textures.py` and run it, then
