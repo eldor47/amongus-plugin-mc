@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "stats", "reload", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -95,6 +95,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             case "seedtype" -> seedType(sender, args, label);
             case "trades" -> trades(sender, args, label);
             case "course" -> plugin.courses().command(sender, args, label);
+            case "stats" -> plugin.tasks().stats().report(sender);
             case "reload" -> {
                 if (game.isActive()) {
                     sender.sendMessage(Text.prefixed("<red>Stop the match before reloading the config."));
@@ -336,6 +337,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"seed [list|add|remove|next]", "the world seeds matches are played on"},
                 {"trades [number|reset]", "what piglins give and how often; a number tries that many trades out"},
                 {"set|unset <room|button|fallback>", "meeting room, emergency button and safe fallback locations"},
+                {"stats", "every player's numbers for the match in progress, a line for each stat"},
                 {"course [<name> <start|end|board|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end"},
                 {"reload", "reload config.yml"},
         };

@@ -134,6 +134,8 @@ public final class TaskManager implements Listener {
         private String after;
         /** Only dealt while what it needs (its mob, its structure) is close to the player. */
         private boolean nearby;
+        /** Only dealt while one of these structures is close to the player: hay bales are found in a village. */
+        private final List<Structure> near = new ArrayList<>();
         /** PEARL: how far one throw has to carry. */
         private double distance;
         /** WATCH: how long the ghost has to stay with each player. */
@@ -245,6 +247,9 @@ public final class TaskManager implements Listener {
 
     private final SpeedrunImpostorPlugin plugin;
     private final GhostTasks ghosts;
+    private final MatchStats stats;
+    /** What the last clue adds to the log and not to the screen: the numbers it was said about. */
+    private String clueNote;
     private final List<TaskDef> pool = new ArrayList<>();
     private final List<TaskDef> special = new ArrayList<>();
     private final Set<String> specialDone = new LinkedHashSet<>();
@@ -292,6 +297,7 @@ public final class TaskManager implements Listener {
     public TaskManager(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
         this.ghosts = new GhostTasks(plugin, this);
+        this.stats = new MatchStats(plugin, this);
         loadDefinitions();
     }
 
@@ -300,6 +306,11 @@ public final class TaskManager implements Listener {
     /** What eliminated crewmates can still do. */
     public GhostTasks ghosts() {
         return ghosts;
+    }
+
+    /** Everyone's numbers for the match, which the clues are about. */
+    public MatchStats stats() {
+        return stats;
     }
 
     public void loadDefinitions() {
@@ -402,6 +413,7 @@ public final class TaskManager implements Listener {
             }
         }
         ghosts.load(file);
+        stats.load(file);
         if (plugin.getConfig().contains("tasks.pool", true)) {
             plugin.getLogger().info("config.yml still has a tasks.pool list. It is no longer read: the personal tasks, their"
                     + " rewards and the clue milestones are in tasks.yml now.");
@@ -490,6 +502,13 @@ public final class TaskManager implements Listener {
         if (def.nearby && !(def.type == TaskType.FIND_STRUCTURE || def.aboutMobs())) {
             plugin.getLogger().warning(source + ": task '" + id + "': \"nearby\" only means something for tasks about mobs or structures; ignored.");
             def.nearby = false;
+        }
+        if (raw.get("near") != null && !String.valueOf(raw.get("near")).isBlank()) {
+            String prefix = String.valueOf(raw.get("near")).trim().toLowerCase(Locale.ROOT);
+            def.near.addAll(structuresStartingWith(prefix));
+            if (def.near.isEmpty()) {
+                plugin.getLogger().warning(source + ": task '" + id + "': no structure starts with '" + raw.get("near") + "'; \"near\" ignored.");
+            }
         }
         def.distance = raw.get("distance") instanceof Number number ? Math.max(1, number.doubleValue()) : 30;
         def.seconds = raw.get("seconds") instanceof Number number ? Math.max(1, number.intValue()) : 20;
@@ -594,6 +613,8 @@ public final class TaskManager implements Listener {
         intel.clear();
         nearbyMemory.clear();
         jammedUntil = -1;
+        stats.reset();
+        plugin.locks().reset();
         if (!plugin.settings().tasksEnabled || pool.isEmpty()) {
             return;
         }
@@ -633,6 +654,21 @@ public final class TaskManager implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             note(player, plugin.settings().noticeSeconds, message, placeholders);
         }
+    }
+
+    /** As {@link #tellCrew}, with something more that only the log keeps. */
+    private void tellCrewNoting(String logOnly, String message, String... placeholders) {
+        tellCrew(message, placeholders);
+        if (logOnly != null && !intel.isEmpty()) {
+            Intel last = intel.remove(intel.size() - 1);
+            intel.add(new Intel(last.at(), last.text() + " " + logOnly));
+            Bukkit.getConsoleSender().sendMessage(Text.prefixed("<gray><note>", "note", logOnly));
+        }
+    }
+
+    /** For the rest of the game package: something everyone is told, and that the log keeps. */
+    void announce(String message, String... placeholders) {
+        tellCrew(message, placeholders);
     }
 
     private void remember(String message, String... placeholders) {
@@ -690,7 +726,7 @@ public final class TaskManager implements Listener {
                 }
                 TaskDef def = fitting.remove(at);
                 total -= weights.getOrDefault(def.difficulty, 1);
-                if (!def.nearby || isNearby(player, def)) {
+                if ((!def.nearby && def.near.isEmpty()) || isNearby(player, def)) {
                     return def;
                 }
             }
@@ -718,9 +754,9 @@ public final class TaskManager implements Listener {
         }
         boolean near = false;
         Location here = player.getLocation();
-        if (def.type == TaskType.FIND_STRUCTURE) {
+        if (def.type == TaskType.FIND_STRUCTURE || !def.near.isEmpty()) {
             try {
-                Location found = nearest(here, def.structures, 1);
+                Location found = nearest(here, def.near.isEmpty() ? def.structures : def.near, 1);
                 near = found != null && Math.hypot(found.getX() - here.getX(), found.getZ() - here.getZ()) <= structureRange;
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("Could not look for the structure of task '" + def.id + "': " + e);
@@ -936,6 +972,8 @@ public final class TaskManager implements Listener {
      * that have to make way because their player has gone somewhere else, and empty slots.
      */
     void tick() {
+        stats.tick();
+        plugin.locks().check();
         if (!plugin.settings().tasksEnabled || jammed()) {
             return;
         }
@@ -1235,6 +1273,8 @@ public final class TaskManager implements Listener {
 
     /** Pays out every milestone the crew meter has reached. Safe to call at any time. */
     void checkMilestones() {
+        // A lock that the meter has just reached opens with the task that did it, not a second later.
+        plugin.locks().check();
         int[] meter = meter();
         if (meter[1] == 0 || !plugin.game().isActive()) {
             return;
@@ -1246,7 +1286,9 @@ public final class TaskManager implements Listener {
             }
             String clue = milestones.get(point);
             if (clue != null) {
-                tellCrew("<gold>Crew tasks reached <white><pct>%</white>! <yellow><clue>", "pct", String.valueOf(point), "clue", clue(clue));
+                clueNote = null;
+                String said = clue(clue);
+                tellCrewNoting(clueNote, "<gold>Crew tasks reached <white><pct>%</white>! <yellow><clue>", "pct", String.valueOf(point), "clue", said);
             }
             List<Loot> items = milestoneRewards.getOrDefault(point, List.of());
             if (!items.isEmpty()) {
@@ -1277,6 +1319,14 @@ public final class TaskManager implements Listener {
         PlayerData impostor = impostors.isEmpty() ? null : impostors.get(ThreadLocalRandom.current().nextInt(impostors.size()));
         Player tracked = impostor != null ? impostor.player() : null;
         switch (reward) {
+            case "impostor-stat":
+            case "stat": {
+                // Something about the impostor's numbers, to hold against the table on the tablet.
+                int planned = (int) milestones.values().stream().filter(name -> name.equals("impostor-stat") || name.equals("stat")).count();
+                MatchStats.Clue said = stats.clue(planned);
+                clueNote = said.then();
+                return said.sentence();
+            }
             case "sabotage-count":
                 return "Sabotages triggered so far: " + plugin.sabotage().count() + ".";
             case "unfound-bodies": {

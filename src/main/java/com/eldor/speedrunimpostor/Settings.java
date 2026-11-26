@@ -373,7 +373,7 @@ public final class Settings {
 
         tasksEnabled = c.getBoolean("tasks.enabled", true);
         // "exonerate" is what it was called when an objective cleared one player outright.
-        String objectiveIntel = c.getString("tasks.special-reward", "three-names");
+        String objectiveIntel = c.getString("tasks.special-reward", "none");
         exonerateReward = "three-names".equalsIgnoreCase(objectiveIntel) || "exonerate".equalsIgnoreCase(objectiveIntel);
         specialClears = exonerateReward ? Math.max(0, c.getInt("tasks.special-clears", 2)) : 0;
         disconnectGrace = Math.max(0, c.getInt("disconnect.grace-seconds", 120));

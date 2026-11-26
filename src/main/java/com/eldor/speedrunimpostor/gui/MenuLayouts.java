@@ -41,6 +41,8 @@ public final class MenuLayouts {
     public static final int MORPH_COL = 3;
     /** A single slot left of that: the button of a special role that has something to press. */
     public static final int ABILITY_COL = 2;
+    /** The first slot of the objectives row: everyone's numbers for the match. */
+    public static final int STATS_COL = 0;
 
     // ---- sabotage menu: narrow cards, three to a row over the first five rows, a status line on the last ----
     public static final int SABOTAGE_CARDS = 15;
@@ -77,12 +79,12 @@ public final class MenuLayouts {
     }
 
     /**
-     * meetingColor, checkpointColor, morphColor and abilityColor are the colours of those slots,
-     * or -1 when the menu has no such button.
+     * meetingColor, checkpointColor, morphColor, abilityColor and statsColor are the colours of
+     * those slots, or -1 when the menu has no such button.
      */
     public record Tasks(boolean fake, List<TaskRow> rows, int crewDone, int crewTotal, boolean jammed,
                         int objectivesDone, int objectivesTotal, String leftButton, String rightButton, boolean rightDanger,
-                        int meetingColor, int checkpointColor, int morphColor, int abilityColor) {
+                        int meetingColor, int checkpointColor, int morphColor, int abilityColor, int statsColor) {
     }
 
     public static List<Segment> tasks(HudFont font, Tasks data) {
@@ -121,15 +123,22 @@ public final class MenuLayouts {
         // Crew objectives: label on the left, one slot per objective on the right.
         int shown = Math.min(MAX_OBJECTIVES, data.objectivesTotal());
         if (shown > 0) {
-            // The Morph slot and the ability slot take the room the full word needs.
-            String heading = data.morphColor() >= 0 || data.abilityColor() >= 0 ? "Goals" : "Objectives";
-            canvas.text(OBJECTIVE_ROW, MenuCanvas.GRID_LEFT + 4, heading, SOFT);
+            // The stats slot, the Morph slot and the ability slot take the room the full word needs.
+            boolean stats = data.statsColor() >= 0;
+            String heading = stats || data.morphColor() >= 0 || data.abilityColor() >= 0 ? "Goals" : "Objectives";
+            int headingLeft = MenuCanvas.GRID_LEFT + 4 + (stats ? MenuCanvas.SLOT : 0);
             String tally = data.objectivesDone() + "/" + data.objectivesTotal();
-            int countLeft = MenuCanvas.GRID_LEFT + 4 + HudFont.textWidth(heading) + 4;
-            // With the checkpoint slot beside it there is only room for the count if it is short.
+            int countLeft = headingLeft + HudFont.textWidth(heading) + 4;
             int firstSlot = data.abilityColor() >= 0 ? ABILITY_COL : data.morphColor() >= 0 ? MORPH_COL
                     : data.checkpointColor() >= 0 ? CHECKPOINT_COL : 9 - shown;
-            if (countLeft + HudFont.textWidth(tally) <= MenuCanvas.GRID_LEFT + firstSlot * MenuCanvas.SLOT - 1) {
+            int room = MenuCanvas.GRID_LEFT + firstSlot * MenuCanvas.SLOT - 1;
+            // Beside the stats slot the word is only written where it does not run into the next slot.
+            boolean written = !stats || countLeft - 4 <= room;
+            if (written) {
+                canvas.text(OBJECTIVE_ROW, headingLeft, heading, SOFT);
+            }
+            // With the checkpoint slot beside it there is only room for the count if it is short.
+            if (written && countLeft + HudFont.textWidth(tally) <= room) {
                 canvas.text(OBJECTIVE_ROW, countLeft, tally, data.objectivesDone() >= data.objectivesTotal() ? GREEN : AQUA);
             }
             for (int i = 0; i < shown; i++) {
@@ -137,6 +146,9 @@ public final class MenuLayouts {
             }
         }
 
+        if (data.statsColor() >= 0) {
+            canvas.plate(OBJECTIVE_ROW, STATS_COL, HudFont.PLATE_SLOT, data.statsColor());
+        }
         if (data.checkpointColor() >= 0) {
             canvas.plate(OBJECTIVE_ROW, CHECKPOINT_COL, HudFont.PLATE_SLOT, data.checkpointColor());
         }

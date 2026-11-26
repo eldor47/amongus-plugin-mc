@@ -4,6 +4,47 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-26: version 1.6.10
+
+Version 1.6.9 is tagged and its jar kept; this one is `speedrunimpostor-1.6.10.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+Two things in your own files decide how much of this you get, so look at both:
+
+- **`tasks.yml`** is replaced by the new one by itself if you never edited it. If you did,
+  it is left alone, and you keep your old tasks and clues: delete it (or move it away) and
+  restart to get the new list, then make your changes again.
+- **`config.yml`** still says `tasks.special-reward: three-names` if it is from an earlier
+  version. Change it to `none` to have the stat clues only. The locks are off until you add
+  `tasks.locks.enabled: true`.
+
+### Added
+- **Player stats.** The plugin counts what every player does in a match: hay bales, beds,
+  food, iron, gold, obsidian, ender pearls, blaze rods and eyes of ender collected; monsters,
+  animals, blazes, endermen and piglins killed; chests opened, piglin and villager trades;
+  blocks travelled, deaths and minutes in the Nether. Anyone can look them up: the spyglass
+  on the tablet, or `/stats`. `/impostor stats` prints the table for an admin.
+- **Clues about those stats.** "The impostor has grabbed 2 or more beds." A clue is true of
+  the impostor and always fits several players, and the intel log keeps everyone's number at
+  that moment beside it. Clues add up to a short list, never to a name: at least three living
+  players fit all of them (`stats.suspects-left`).
+- **Split locks (optional).** With `tasks.locks.enabled: true`, no Nether portal lights until
+  the crew meter has reached `tasks.locks.nether` ("25%") and no eye of ender goes into the
+  End portal until it has reached `tasks.locks.end` ("75%"). A share of the meter or a number
+  of tasks. What an impostor finishes opens nothing.
+- `near: village` on a task: it is only dealt while a structure of that kind is close.
+
+### Changed
+- **Every task is something to collect or something to kill.** The crafting, smelting,
+  mining, shearing, riding, breeding, trading and "reach a place" tasks are gone from the
+  plugin's list; a list of your own can still use them. New ones: hay bales, beds in three
+  sizes, bread, bones, gunpowder, arrows and more.
+- **The crew meter is shorter:** 3 tasks for each crewmate, where it was 5. Twelve tasks
+  with four crewmates, so a clue for every three.
+- **The meter's clues are stat clues**, where they were three names.
+- **Crew objectives give no clue any more**, only their item and the pointer to the next
+  structure. `tasks.special-reward: three-names` brings the three names back.
+
 ## 2026-11-26: version 1.6.9
 
 Version 1.6.8.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.9.jar`. Remove

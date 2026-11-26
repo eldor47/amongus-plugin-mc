@@ -386,14 +386,24 @@ tasks:
   # The personal tasks (what they are, how they rotate, what they pay) and the clues the crew
   # earns with them have a file of their own: tasks.yml, next to this one.
   #
-  # The shared crew objectives (the list under "special" below) pay out in three ways.
-  # 1. Three names: "Intel: at least one of A, B and C is NOT an impostor." One of the three is
-  #    a crewmate picked for it; the other two are anyone else alive, an impostor as likely as a
-  #    crewmate, and which is which is not said. Nobody is cleared outright. Only special-clears
-  #    of the objectives do this, spread over the run: with 4 objectives and 2 of them it is the
-  #    2nd and the 4th one completed, whichever those are. "special-reward: none" turns it off.
-  #    ("exonerate", the old name, still works and gives the three names.)
-  special-reward: three-names
+  # Split locks: the run cannot move on to its next part until the crew has done some tasks.
+  # No Nether portal lights before the crew meter has reached "nether", and no eye of ender
+  # goes into the End portal before it has reached "end". Each is a share of the crew meter
+  # ("25%", which grows with the number of players) or a plain number of tasks (3). 0 = no
+  # lock on that part. It is the crew's meter that counts: what an impostor finishes opens
+  # nothing. The tablet's crew row shows what is locked and what it takes.
+  locks:
+    enabled: false
+    nether: "25%"
+    end: "75%"
+  # The shared crew objectives (the list under "special" below) pay out in up to three ways.
+  # 1. Three names, when special-reward is three-names: "Intel: at least one of A, B and C is
+  #    NOT an impostor." One of the three is a crewmate picked for it; the other two are anyone
+  #    else alive, an impostor as likely as a crewmate, and which is which is not said. Only
+  #    special-clears of the objectives do this, spread over the run: with 4 objectives and 2 of
+  #    them it is the 2nd and the 4th one completed, whichever those are.
+  #    "none" (the default) = objectives give no clue; the clues come from the tasks (tasks.yml).
+  special-reward: none
   special-clears: 2
   # 2. An item for every living player, the impostor too: one line from the list named after
   #    the objective's id, picked by weight. Everyone gets the same thing. An objective without

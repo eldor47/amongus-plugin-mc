@@ -371,15 +371,20 @@ The server runs in online mode, so each tester needs their own Minecraft account
   the number keys) jumps them to any living player. They still have something to do: an
   eliminated crewmate gets [ghost tasks](#ghost-tasks), and an eliminated impostor can go on
   [sabotaging](#eliminated-impostors-keep-sabotaging) from a menu of their own.
-- **Tasks**: every player holds three at a time, dealt from a list of about 80 to fit where
-  they are (shear 2 sheep, collect 10 obsidian, kill a piglin brute, ride a strider...).
-  Finishing one pays an item, better the harder the task was, and brings a new task, so
-  players who are not carrying the run always have something useful to do. Every finished
-  task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %. The four shared crew
-  objectives are the run's checkpoints (enter the Nether, find a fortress, find a bastion,
-  find the stronghold). Each one gives every living player a small item, two of the four
-  also name three players of whom at least one is no impostor, and the Nether ones say which
-  way the bastion or fortress is. See [Tasks](#tasks).
+- **Tasks**: every player holds three at a time, dealt from a list of about 60 to fit where
+  they are: something to collect or something to kill (4 hay bales, 3 beds, 10 obsidian, a
+  piglin brute...). Finishing one pays an item, better the harder the task was, and brings a
+  new task, so players who are not carrying the run always have something useful to do.
+  Every finished task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %.
+- **Stats and clues**: the plugin counts what everyone collects, kills, opens and trades,
+  and anyone can look the numbers up on the tablet. A clue is about them: "The impostor has
+  grabbed 2 or more beds." Several players always fit, so it is something to argue about.
+  See [Player stats and clues](#player-stats-and-clues).
+- **Crew objectives**: the four shared ones are the run's checkpoints (enter the Nether, find
+  a fortress, find a bastion, find the stronghold). Each one gives every living player a
+  small item, and the Nether ones say which way the bastion or fortress is. Optionally the
+  run is locked until the crew has done its tasks: no Nether portal, then no End portal. See
+  [Tasks](#tasks).
 - **Emergency meetings**: every player can call one per match, from anywhere, with the bell
   on the tablet (it asks first), `/meeting`, or the button at spawn. See
   [Emergency meetings](#emergency-meetings).
@@ -596,6 +601,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor set\|unset <room\|button\|fallback>` | admin | Save your position as a meeting location |
 | `/impostor role <player> <name\|none>` | admin | Give a special role: for the next match, or at once in a running one |
 | `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
+| `/impostor stats` | admin | Every player's numbers for the match in progress, a line for each stat. See [Player stats and clues](#player-stats-and-clues) |
 | `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
@@ -610,6 +616,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/ability [player]` | players with a role | What the tablet's ability button does: the Janitor's clean, the Wraith's walk, the Tracker's and the Protector's pick (with no name, the screen of heads) |
 | `/track [player]` | Tracker | Follow that player; with no name, the screen of heads |
 | `/intel` | players | Read what the crew has learned so far: the clues and the pointers |
+| `/stats` | players | Everyone's numbers for the match: what they collected, killed, opened and traded |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -625,11 +632,14 @@ crew objectives, which the crew shares.
 Every player holds three tasks at a time. They are in a file of their own,
 [`tasks.yml`](src/main/resources/tasks.yml), next to `config.yml`.
 
+- **Collect something, or kill something.** Every task the plugin comes with is one of the
+  two: "Collect 4 hay bales", "Collect 3 beds", "Kill 3 blazes". A collect task is done the
+  moment you hold that many at once.
 - **Dealt to fit where you are.** A task belongs to the Overworld, the Nether, the End or
   anywhere, and you are only dealt tasks for the dimension you are in. Some wait for the crew
   to get somewhere first: killing blazes waits for the fortress objective, a piglin brute for
-  the bastion. Some need their mob close by: you are only asked to shear sheep, trade with a
-  villager or ride a strider while one is within 64 blocks of you.
+  the bastion. Some need what they are about close by: you are only asked for hay bales
+  while a village is within 250 blocks, and to kill an iron golem while one is within 64.
 - **A new one for each one finished.** Finishing a task pays its reward and deals the next
   task at once. You get no task twice in a match as long as there are others, and never one
   you would finish on the spot.
@@ -642,10 +652,10 @@ Every player holds three tasks at a time. They are in a file of their own,
 
   | Difficulty | Examples | Pays one of |
   |---|---|---|
-  | Easy | Collect 16 logs, collect 24 planks, mine 3 iron ore, craft a boat, get on a horse | Food, iron or gold ingots, 2-3 obsidian, a flint and steel, a water bucket, a bed, an ender pearl |
-  | Medium | Shear 2 sheep, kill a creeper, trade with a villager, breed 2 animals, throw an ender pearl 30 blocks | 2-3 ender pearls, 4-6 obsidian, a fire resistance potion, 10-14 gold, a blaze rod, 2 beds, a bow with 16 arrows, iron gear |
-  | Hard | Shear 5 sheep, collect 10 obsidian, craft a golden apple, collect 2 gilded blackstone, ride a strider, kill 3 blazes | 2-3 eyes of ender, 2-3 blaze rods, 4-6 ender pearls, 10 obsidian with a flint and steel, 3-4 beds, 2 golden apples, a long fire resistance potion, enchanted gear |
-  | Extreme | Kill a piglin brute, kill a ghast, mine ancient debris, collect 3 diamonds | 5-6 eyes of ender, an enchanted golden apple, a Power IV bow, 6 beds, enchanted diamond gear |
+  | Easy | Collect 16 logs, 4 hay bales, a bed, 3 raw iron; kill 4 animals | Food, iron or gold ingots, 2-3 obsidian, a flint and steel, a water bucket, a bed, an ender pearl |
+  | Medium | Collect 3 beds, 5 iron ingots, 6 bread, 8 gold ingots; kill a creeper, 2 piglins | 2-3 ender pearls, 4-6 obsidian, a fire resistance potion, 10-14 gold, a blaze rod, 2 beds, a bow with 16 arrows, iron gear |
+  | Hard | Collect 6 beds, 10 obsidian, 4 blaze rods, 4 eyes of ender; kill 3 blazes, an enderman | 2-3 eyes of ender, 2-3 blaze rods, 4-6 ender pearls, 10 obsidian with a flint and steel, 3-4 beds, 2 golden apples, a long fire resistance potion, enchanted gear |
+  | Extreme | Kill a piglin brute, kill a ghast, collect ancient debris, collect 3 diamonds | 5-6 eyes of ender, an enchanted golden apple, a Power IV bow, 6 beds, enchanted diamond gear |
 
   Most of these are things the run itself is short of, so a player who is not carrying the
   run still brings it forward.
@@ -656,34 +666,86 @@ Every player holds three tasks at a time. They are in a file of their own,
 - **The impostor** gets tasks and rewards like anyone, so neither shows who is who. Theirs
   never add to the crew meter.
 
-**The crew meter, its clues and its items.** The meter is full when the crew has finished 5
-tasks for each crewmate (`goal-per-crewmate`), whoever did them: 20 tasks with four
-crewmates. A crewmate known to be dead only counts for what they finished. On the way it
-pays out a clue and an item for everyone still playing, the impostor too:
+**The crew meter, its clues and its items.** The meter is full when the crew has finished 3
+tasks for each crewmate (`goal-per-crewmate`), whoever did them: 12 tasks with four
+crewmates, so something every three tasks. A crewmate known to be dead only counts for what
+they finished. On the way it pays out a clue and an item for everyone still playing, the
+impostor too:
 
 | Meter | Clue | Everyone gets |
 |---|---|---|
-| 25% | Three names, at least one of them not an impostor | 2 ender pearls |
-| 50% | Three names again | A fire resistance potion and 4 obsidian |
-| 75% | Three names again | An eye of ender |
-| 100% | Three names again | 2 golden apples and 2 beds |
+| 25% | Something about the impostor's stats | 2 ender pearls |
+| 50% | The same, about another stat | A fire resistance potion and 4 obsidian |
+| 75% | The same | An eye of ender |
+| 100% | The same | 2 golden apples and 2 beds |
 
-The tablet's crew row lists both. `milestone-rewards` in `tasks.yml` says what is handed out
-at which percentage.
+The tablet's crew row lists both. `milestones` and `milestone-rewards` in `tasks.yml` say
+what is told and handed out at which percentage.
 
-**Every clue is three names.** "At least one of Alice, Bob and Carol is NOT an impostor."
-One of the three is a crewmate picked for it. The other two are anyone else alive, an
-impostor as likely as a crewmate, and which is which is not said. So no clue clears a player
-outright, and none lists the possible impostors: the crew gets something to argue about, and
-has to put several clues together to learn anything. A crewmate is not the sure one a second
-time while another crewmate has not been it yet. With fewer than three players alive there is
-nothing to say.
+### Player stats and clues
 
-Five other clues, which name nobody, are there to use on any line of `milestones` in
-`tasks.yml`: `unfound-bodies` (how many kills the "Alive" count is still hiding, never who or
-where), `impostor-dimension`, `impostor-biome`, `impostor-item` (what the impostor is
-holding) and `sabotage-count`. A `tasks.yml` that still says `suspects`, the list of possible
-impostors this used to be, gets the three names.
+The plugin counts what every player does in a match, and anyone can look the numbers up:
+the spyglass on the tablet, or `/stats`. Hover over a stat for everyone's number in it, or
+over a player's head for all of theirs. An admin gets the same table as text with
+`/impostor stats`.
+
+| Counted | What |
+|---|---|
+| Items collected | Hay bales, beds, food, iron, gold, obsidian, ender pearls, blaze rods, eyes of ender |
+| Mobs killed | Monsters, animals, blazes, endermen, piglins |
+| Looting and trading | Different chests opened, gold given to piglins, trades with villagers |
+| Movement | Blocks travelled, deaths, minutes in the Nether |
+
+**Collected means taken from the world**: picked up off the ground, taken out of a chest or a
+furnace, bought from a villager, and for beds, food and eyes of ender also crafted. What
+another player dropped does not count for whoever picks it up, and neither does what a
+player put into a chest and took out again. What a task or the crew meter pays does not
+count either. An impostor's numbers are counted like anyone's.
+
+**A clue is about these numbers.** "The impostor has grabbed 2 or more beds." "The impostor
+has collected no hay bales." It is true of the impostor at that moment, and it is always
+something several players fit, so it is something to hold against the table and to argue
+about. The numbers move on after the clue, so the intel log keeps everyone's number at that
+moment beside it: "Beds then: Dave 3, Bob 3, Carol 2, Alice 0."
+
+- **Clues add up, but never to a name.** Each clue is chosen so that at least three living
+  players still fit every clue so far (`stats.suspects-left` in `tasks.yml`). The list gets
+  shorter a step at a time: with six players alive the four clues leave five, four, three
+  and three. A clue that could only repeat an earlier one is about another stat.
+- **The impostor reads the same clues**, and the same table. Collecting and killing like
+  everyone else is how to stay off the list.
+- **With three players or fewer alive** the numbers cannot tell them apart, and the clue says
+  so.
+- **With several impostors** a clue is about one of them: "One of the impostors has...".
+- **A player whose body nobody has found** is still in the table and in the clues like the
+  living, so neither gives a kill away.
+
+The stats are a list in `tasks.yml` (`stats.list`): items, mobs, and the wording of the clue
+for each. The older clues are still there for any line of `milestones`: `three-names` ("At
+least one of Alice, Bob and Carol is NOT an impostor": one of the three is a crewmate picked
+for it, the other two are anyone else alive), `unfound-bodies` (how many kills the "Alive"
+count is still hiding, never who or where), `impostor-dimension`, `impostor-biome`,
+`impostor-item` (what the impostor is holding) and `sabotage-count`. `stats.enabled: false`
+turns the counting, the table and the stat clues off.
+
+### Split locks
+
+Off unless you switch it on: with `tasks.locks.enabled: true` in `config.yml` the run cannot
+move on to its next part before the crew has done some of its tasks.
+
+| Lock | Default | What is refused until then |
+|---|---|---|
+| `tasks.locks.nether` | `"25%"` | Lighting a Nether portal, a ruined one too |
+| `tasks.locks.end` | `"75%"` | Putting an eye of ender into the End portal |
+
+- **A share of the crew meter or a number of tasks.** `"25%"` grows with the number of
+  players (3 tasks with four crewmates, where the meter is 12); `3` is three tasks whoever
+  is playing. `0` = no lock on that part.
+- **It is the crew's meter that counts**, so what an impostor finishes opens nothing, and
+  stalling the tasks is a way for them to slow the run.
+- **Everyone is told** when a lock opens, and it stays open. Whoever tries before that is
+  told how many tasks are missing. The tablet's crew row shows what is locked.
+- Eyes of ender can still be thrown to find the stronghold.
 
 **Intel is shown on the screen, not in chat.** A clue and the pointer to the next structure
 each appear as a line near the top of the screen for 10 seconds, and so does the note that
@@ -696,22 +758,25 @@ chat; the log is kept either way.
 **Changing the tasks.** Each line of `pool` in `tasks.yml` is one task:
 
 ```yaml
-- {id: shear_2, name: "Shear 2 sheep", type: SHEAR, amount: 2, targets: [SHEEP], stage: overworld, difficulty: medium, nearby: true}
+- {id: hay, name: "Collect 4 hay bales", type: COLLECT, amount: 4, targets: [HAY_BLOCK], stage: overworld, difficulty: easy, near: village}
 ```
 
 | Type | Finished by |
 |---|---|
 | `COLLECT` | Holding the items at once |
+| `KILL` | Killing the mobs |
 | `CRAFT`, `SMELT`, `MINE` | Crafting them, taking them out of a furnace, breaking the blocks |
-| `KILL`, `SHEAR`, `BREED` | Doing that to the mobs |
+| `SHEAR`, `BREED` | Doing that to the mobs |
 | `RIDE` | Getting onto the mob |
 | `TRADE` | Making a trade with the mob |
 | `PEARL` | Throwing an ender pearl `distance` blocks |
 | `FIND_STRUCTURE`, `ENTER` | Standing inside the structure, being in the dimension |
 
+The plugin's own list only uses the first two; the others are there for a list of your own.
 `stage` is where it can be done (`overworld`, `nether`, `end`, `any`), `difficulty` what it
-pays, `after` the crew objective it waits for, and `nearby: true` keeps it back until its mob
-or structure is close. The comments in the file explain the rest, the reward lists included.
+pays, `after` the crew objective it waits for, `nearby: true` keeps it back until its mob
+is close, and `near: village` until a structure of that kind is. The comments in the file
+explain the rest, the reward lists included.
 
 The plugin keeps `tasks.yml` up to date for you: as long as you have not edited the file, an
 update replaces it with its own, so new tasks arrive by themselves. Once you edit it, it is
@@ -741,22 +806,23 @@ Crew objectives are shared: the first living player to get there completes it fo
 That includes an impostor: if theirs did not count, an objective staying open after they
 walked into the Nether first would give them away.
 By default they are entering the Nether, finding a fortress, finding a bastion and finding
-the stronghold. Completing one pays out in up to three ways:
+the stronghold. Completing one pays out in two ways, and in a third if you switch it on:
 
 - **An item for everyone.** Every living player, the impostor included, gets the same small
   reward, picked from `tasks.special-rewards.<objective id>`: gold, food or obsidian for
   entering the Nether; arrows, food or a fire resistance potion for the fortress; gold, string
   or obsidian for the bastion; a pearl, a bed or arrows for the stronghold.
-- **Three names.** `tasks.special-clears` (default 2) of the objectives also give the crew
-  the clue the meter gives: three names, at least one of them not an impostor. Nobody is
-  cleared outright. They are spread over the run: with four objectives and two of them it is
-  the second and the fourth one completed, whichever those are. Set it to `4` for three names
-  every time, `0` or `special-reward: none` for never.
 - **A pointer to the next stop.** Entering the Nether tells everyone which way the nearest
   bastion lies from the player who went in ("the nearest bastion is NORTH-EAST of Bob");
   finding the bastion points to the fortress, and the other way round. Nothing is said about
   a structure the crew has already found. `tasks.special-hints` maps objective ids to
   structures; `tasks.hint-distance: true` adds a rough distance.
+- **Three names, if you want them.** Objectives give no clue by default: the clues come from
+  the tasks. With `tasks.special-reward: three-names`, `tasks.special-clears` (2) of the
+  objectives also tell the crew "At least one of Alice, Bob and Carol is NOT an impostor."
+  They are spread over the run: with four objectives and two of them it is the second and
+  the fourth one completed, whichever those are. A `config.yml` from before version 1.6.10
+  still says `three-names`; change it to `none` to have the stat clues only.
 
 The objectives and what they pay are under `tasks:` in `config.yml`. `tasks.enabled: false`
 turns objectives and personal tasks off together.
@@ -769,6 +835,7 @@ When a match begins every living player gets a **Crew Tablet** in the last hotba
 Right-clicking it opens:
 
 - **Tasks** (normally): the tasks you hold with their progress (hover for difficulty and reward, click to swap one), the crew meter (click it for the intel log), the shared objectives,
+  a spyglass at the start of the objectives row for [everyone's stats](#player-stats-and-clues),
   and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
   The impostor's version is headed "Fake tasks"; the Morphling's has a head button for Morph. A compass left
   of the objectives takes you to the [checkpoint](#checkpoints). A player whose [role](#roles) has
@@ -1228,6 +1295,9 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `sabotage.ghost-cooldown-seconds` | `75` | The eliminated impostors' own wait between two of their sabotages. |
 | `match.keep-inventory` | `true` | Dying to lava, mobs or a fall costs no items or levels, only the respawn wait. `false` drops items as in the normal game. Players the impostor eliminates always drop everything. |
 | `match.impostor-repeat-weight` | `0.35` | How strongly the impostor role is spread round. `1.0` is plain chance, `0` a strict round. See [Who is the impostor](#who-is-the-impostor). |
+| `tasks.locks.enabled` | `false` | `true` = no Nether portal lights and no eye goes into the End portal until the crew has done enough tasks. See [Split locks](#split-locks). |
+| `tasks.locks.nether`, `tasks.locks.end` | `"25%"`, `"75%"` | What each lock takes: a share of the crew meter or a number of tasks. `0` = no lock. |
+| `tasks.special-reward` | `none` | `three-names` = two of the crew objectives also name three players, at least one of them no impostor. |
 | `hud.locator-heads` | `true` | The players' faces on the locator bar in place of coloured dots. See [Faces on the locator bar](#faces-on-the-locator-bar). |
 | `hud.notices` | `screen` | Where clues, structure pointers and "new task" notes are shown: `screen` (a line near the top for a few seconds), `chat` or `both`. The tablet's intel log keeps them either way. |
 | `hud.notice-seconds` | `10` | How long such a line stays on the screen. |

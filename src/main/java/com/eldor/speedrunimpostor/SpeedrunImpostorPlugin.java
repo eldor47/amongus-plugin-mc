@@ -49,6 +49,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private KillManager kills;
     private SabotageManager sabotage;
     private TaskManager tasks;
+    private com.eldor.speedrunimpostor.game.SplitLocks locks;
     private MeetingManager meetings;
     private HudManager hud;
     private HudPack pack;
@@ -79,6 +80,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         kills = new KillManager(this);
         sabotage = new SabotageManager(this);
         tasks = new TaskManager(this);
+        locks = new com.eldor.speedrunimpostor.game.SplitLocks(this);
         meetings = new MeetingManager(this);
         hud = new HudManager(this);
         pack = new HudPack(this);
@@ -112,6 +114,8 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
         Bukkit.getPluginManager().registerEvents(new GameListener(this), this);
         Bukkit.getPluginManager().registerEvents(tasks, this);
+        Bukkit.getPluginManager().registerEvents(tasks.stats(), this);
+        Bukkit.getPluginManager().registerEvents(locks, this);
         Bukkit.getPluginManager().registerEvents(pack, this);
         Bukkit.getPluginManager().registerEvents(tablet, this);
         Bukkit.getPluginManager().registerEvents(compass, this);
@@ -131,7 +135,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "role", "roles", "hud", "spectate", "morph", "ability", "track"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "role", "roles", "hud", "spectate", "morph", "ability", "track"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -226,6 +230,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         customGen.loadSettings();
         faces.refreshAll();
         tasks.loadDefinitions();
+        locks.load();
         barter.load();
         compass.load();
         hats.load();
@@ -277,6 +282,11 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public TaskManager tasks() {
         return tasks;
+    }
+
+    /** The optional locks on the Nether and the End that crew tasks open. */
+    public com.eldor.speedrunimpostor.game.SplitLocks locks() {
+        return locks;
     }
 
     public MeetingManager meetings() {

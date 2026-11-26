@@ -8,7 +8,7 @@ author: eldor
 commands:
   impostor:
     description: Admin controls for the Speedrun Impostor game
-    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|reload|set|unset>
+    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|reload|set|unset>
     aliases: [sri, speedrunimpostor]
     permission: speedrunimpostor.admin
   eliminate:
@@ -44,6 +44,10 @@ commands:
   intel:
     description: Read what the crew has learned so far
     usage: /intel
+    permission: speedrunimpostor.play
+  stats:
+    description: Everyone's numbers for the match - items collected, mobs killed and more
+    usage: /stats
     permission: speedrunimpostor.play
   hud:
     description: Show or hide the detailed sidebar

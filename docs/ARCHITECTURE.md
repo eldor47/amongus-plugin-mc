@@ -10,7 +10,7 @@ through its states, and the handful of ideas that the rest of the code leans on.
 |---|---|
 | `src/main/java/com/eldor/speedrunimpostor` | The plugin |
 | `src/main/resources/config.yml` | Default settings, with a comment on every one |
-| `src/main/resources/tasks.yml` | The personal tasks, their rewards and the clue milestones |
+| `src/main/resources/tasks.yml` | The personal tasks, their rewards, the player stats and the clue milestones |
 | `src/main/resources/plugin.yml` | Commands and permissions |
 | `src/main/resources/pack` | Textures that go into the resource pack |
 | `tools/make_hud_textures.py` | Draws those textures from pixel grids |
@@ -69,6 +69,8 @@ each other directly; there is no event bus between them.
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
 | `TaskManager` | Personal tasks (dealing, rotation, swapping, rewards), shared crew objectives, the crew meter with its clues and items |
+| `MatchStats` | Every player's numbers for the match (items collected, mobs killed, chests, trades, distance) and the clues about them: something true of an impostor that at least `stats.suspects-left` living players fit, with the fit of all clues so far kept per impostor so that they never add up to a name. Owned by `TaskManager`; `gui/StatsMenu` shows the table |
+| `SplitLocks` | Optional: cancels the lighting of Nether portals and the placing of eyes in the End portal until the crew meter has reached `tasks.locks.*`. A lock that has opened stays open |
 | `GhostTasks` | What an eliminated crewmate can still do: tasks done by being somewhere (WATCH, TOUCH, FIND_STRUCTURE), each worth part of a task on the crew meter. Owned by `TaskManager` |
 | `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
 | `DisguiseManager` | Making a player look like another: the Morphling's Morph and the Identity Scramble sabotage |

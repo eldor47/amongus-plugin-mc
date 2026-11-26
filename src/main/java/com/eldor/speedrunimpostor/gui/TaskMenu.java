@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.GameManager;
 import com.eldor.speedrunimpostor.game.PlayerData;
 import com.eldor.speedrunimpostor.game.RoleManager;
+import com.eldor.speedrunimpostor.game.SplitLocks;
 import com.eldor.speedrunimpostor.game.TaskManager;
 import com.eldor.speedrunimpostor.game.TaskManager.PlayerTask;
 import com.eldor.speedrunimpostor.game.TaskManager.TaskDef;
@@ -90,12 +91,16 @@ public final class TaskMenu implements ClickMenu {
         // The button of a special role that has something to press: a clean, a walk, a player to pick.
         RoleManager.AbilityButton ability = plugin.roles().button(player);
 
+        // Everyone's numbers for the match, which the clues are about.
+        boolean stats = tasks.stats().enabled();
+
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
                 objectivesDone, objectives.size(), "My role", rightButton, !canVote && !canSkip && canSabotage,
                 !bell ? -1 : bellRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT,
                 !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT,
                 !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT,
-                ability == null ? -1 : !ability.ready() ? MenuLayouts.FAINT : fake ? MenuLayouts.RED : MenuLayouts.GREEN);
+                ability == null ? -1 : !ability.ready() ? MenuLayouts.FAINT : fake ? MenuLayouts.RED : MenuLayouts.GREEN,
+                stats ? MenuLayouts.AQUA : -1);
         Component title = hasPack
                 ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
                 : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
@@ -159,6 +164,15 @@ public final class TaskMenu implements ClickMenu {
                 crewLore.add(Icons.line(clue != null ? "<dark_gray>      + <white>" + items : tone + point + "% <gray>- <white>" + items));
             }
         }
+        // The optional locks: what the crew's tasks have to open before the run can move on.
+        for (String lock : new String[] {SplitLocks.NETHER, SplitLocks.END}) {
+            int need = plugin.locks().needed(lock);
+            if (need > 0) {
+                crewLore.add(Icons.line(plugin.locks().locked(lock)
+                        ? "<red>Locked <gray>until " + need + (need == 1 ? " task" : " tasks") + ": <white>" + SplitLocks.what(lock)
+                        : "<green>Open: <white>" + SplitLocks.what(lock)));
+            }
+        }
         int learned = tasks.intel().size();
         crewLore.add(Icons.line(learned == 0 ? "<dark_gray>No intel yet. What the crew learns is kept here."
                 : "<yellow>Click to read the intel so far (" + learned + ")."));
@@ -174,6 +188,10 @@ public final class TaskMenu implements ClickMenu {
             boolean done = tasks.specialDone(def);
             List<String> about = new ArrayList<>();
             about.add(done ? "<green>Complete" : "<gray>Crew objective: any living crewmate can do it.");
+            if (!done && def.id.equals(SplitLocks.NETHER) && plugin.locks().locked(SplitLocks.NETHER)) {
+                about.add("<red>Locked: <gray>no portal lights until the crew has");
+                about.add("<gray>finished " + plugin.locks().needed(SplitLocks.NETHER) + " tasks (" + meter[0] + " so far).");
+            }
             if (!done) {
                 if (tasks.objectiveGivesItems(def)) {
                     about.add("<gray>Everyone alive gets an item when it is done.");
@@ -203,6 +221,15 @@ public final class TaskMenu implements ClickMenu {
                         plugin.game().showRole(player, pd, false);
                     }
                 });
+        if (stats) {
+            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.STATS_COL);
+            menu.inventory.setItem(slot, Icons.item(Material.SPYGLASS, Icons.line("<aqua>Player stats"),
+                    Icons.lines("<gray>Everyone's numbers for this match: what they",
+                            "<gray>collected, killed, opened and traded.",
+                            "<gray>The crew's clues are about these numbers.",
+                            "<green>Click to compare.")));
+            menu.actions.put(slot, () -> StatsMenu.open(plugin, player));
+        }
         if (bell) {
             int left = plugin.meetings().callsLeft(player);
             boolean personal = plugin.settings().meetingsPerPlayer > 0;
@@ -313,6 +340,7 @@ public final class TaskMenu implements ClickMenu {
 
     private static String rewardLabel(String reward) {
         return switch (reward) {
+            case "impostor-stat", "stat" -> "a clue about the impostor's stats";
             case "sabotage-count" -> "how many sabotages have been used";
             case "unfound-bodies" -> "how many bodies nobody has found";
             case "impostor-dimension", "vague-clue" -> "the dimension the impostor is in";
