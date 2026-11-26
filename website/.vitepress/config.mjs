@@ -50,6 +50,7 @@ const sidebar = [
       { text: 'Meeting room', link: '/server/meeting-room' },
       { text: 'Lobby', link: '/server/lobby' },
       { text: 'Lobby hats', link: '/server/lobby-hats' },
+      { text: 'Lobby courses', link: '/server/lobby-courses' },
       { text: 'What it cannot enforce', link: '/server/limits' },
     ],
   },

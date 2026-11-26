@@ -30,6 +30,7 @@ const PAGES = [
   { section: 'Meeting room and emergency button', path: '/server/meeting-room' },
   { section: 'Lobby', path: '/server/lobby' },
   { section: 'Lobby hats', path: '/server/lobby-hats' },
+  { section: 'Lobby courses', path: '/server/lobby-courses' },
   { section: 'Things the plugin cannot enforce', path: '/server/limits' },
 ];
 // Parts of the README that are about the author's own machine, not about the plugin.

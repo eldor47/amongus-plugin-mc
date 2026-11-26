@@ -86,7 +86,10 @@ and storing cover both items.
 `world/LobbyRules` holds what is true of the lobby only: peaceful difficulty (and with it the
 difficulty match worlds are made on, which `MatchWorlds.create` asks it for), no fighting, a
 gravity modifier that is on a player only while they are "in the lobby", and the rescue from
-the void. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is
+the void. `world/LobbyCourses` times parkour runs between pressure plates an admin has named
+with `/impostor course`; it watches where the lobby's players stand every tick rather than
+listening for plates being pressed, which the game only reports for the first player on a
+plate. Courses and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is
 not in a match, and opens a `ClickMenu` of the hats in `hats.list` when the station's blocks
 are right-clicked. It has nothing to do with a match beyond taking the hats off for one.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest

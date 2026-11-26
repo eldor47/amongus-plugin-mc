@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "reload", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -94,6 +94,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             case "seed" -> seed(sender, args, label);
             case "seedtype" -> seedType(sender, args, label);
             case "trades" -> trades(sender, args, label);
+            case "course" -> plugin.courses().command(sender, args, label);
             case "reload" -> {
                 if (game.isActive()) {
                     sender.sendMessage(Text.prefixed("<red>Stop the match before reloading the config."));
@@ -335,6 +336,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"seed [list|add|remove|next]", "the world seeds matches are played on"},
                 {"trades [number|reset]", "what piglins give and how often; a number tries that many trades out"},
                 {"set|unset <room|button|fallback>", "meeting room, emergency button and safe fallback locations"},
+                {"course [<name> <start|end|board|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end"},
                 {"reload", "reload config.yml"},
         };
         for (String[] line : lines) {
@@ -358,6 +360,10 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     options.add("random");
                 }
                 case "trades" -> options.addAll(List.of("reset", "10000"));
+                case "course" -> {
+                    options.add("list");
+                    options.addAll(plugin.courses().names());
+                }
                 case "picks" -> options.add("reset");
                 case "assign", "role" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
                 case "roles" -> {
@@ -367,6 +373,8 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 default -> {
                 }
             }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("course")) {
+            options.addAll(List.of("start", "end", "board", "top", "reset", "remove"));
         } else if (args.length == 3 && args[0].equalsIgnoreCase("assign")) {
             options.add("impostor");
             options.add("crewmate");

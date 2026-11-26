@@ -4,6 +4,23 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-26: version 1.6.9
+
+Version 1.6.8.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.9.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Added
+- **Timed parkour courses in the lobby.** Stand on a pressure plate and use
+  `/impostor course <name> start`; on the last plate, `/impostor course <name> end`. A course
+  can have several start plates, and there can be any number of courses. The clock shows above
+  the hotbar while you run and stops on the end plate, where you are told your time, your
+  best and your place.
+- **A board with the three best times** of a course, hung where you stand with
+  `/impostor course <name> board`. A new time among the best three is announced to the lobby.
+- `/impostor course <name> top` lists the ten best, `reset` wipes the times, `remove` takes
+  the course away, and `/impostor course` lists the courses. Everything is kept in
+  `plugins/SpeedrunImpostor/courses.yml`.
+
 ## 2026-11-26: version 1.6.8.1
 
 Version 1.6.8 is tagged and its jar kept; this one is `speedrunimpostor-1.6.8.1.jar`. Remove

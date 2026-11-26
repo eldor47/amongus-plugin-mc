@@ -35,6 +35,7 @@ Contents of this page:
 [Meeting room and emergency button](#meeting-room-and-emergency-button) ·
 [Lobby](#lobby) ·
 [Lobby hats](#lobby-hats) ·
+[Lobby courses](#lobby-courses) ·
 [Piglin trades](#piglin-trades) ·
 [Settings worth knowing](#settings-worth-knowing) ·
 [Things the plugin cannot enforce](#things-the-plugin-cannot-enforce) ·
@@ -595,6 +596,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor set\|unset <room\|button\|fallback>` | admin | Save your position as a meeting location |
 | `/impostor role <player> <name\|none>` | admin | Give a special role: for the next match, or at once in a running one |
 | `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
+| `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
 | `/sabotage [name]` | impostor | Open the menu or trigger one directly. An eliminated impostor gets the list in chat |
@@ -1128,6 +1130,37 @@ If the lobby map came with a datapack that puts hats on players too, the two get
 the lobby: the plugin's hats carry the mark that datapack looks for. But such a datapack acts
 in every world, the match worlds too, where the plugin has just taken the hats off. Switch it
 off once the plugin does the lobby; see [Lobby](#lobby).
+
+## Lobby courses
+
+Parkour in the lobby, against the clock. A course is a name, the pressure plates that start
+its clock, the ones that stop it, and a board in the air with its three best times. You make
+one in the game, standing on each plate in turn; nothing goes in `config.yml`, and there can
+be as many courses as you like.
+
+| Command | Standing where | What it does |
+|---|---|---|
+| `/impostor course <name> start` | On a pressure plate | That plate starts the clock of the course. A course can have several. |
+| `/impostor course <name> end` | On a pressure plate | That plate stops the clock. |
+| `/impostor course <name> board` | Where the board should hang | Puts up the board of the three best times. It turns to face whoever looks at it. |
+| `/impostor course <name> top` | Anywhere, or the console | The ten best times. |
+| `/impostor course <name> reset` | Anywhere | Wipes the course's times. |
+| `/impostor course <name> remove` | Anywhere | Removes the course: plates, board and times. |
+| `/impostor course` | Anywhere | Lists the courses. |
+
+The same `start` or `end` command on a plate that already is one takes it off again. A plate
+belongs to one course.
+
+- **The clock** shows above the hotbar while you run. It is set to zero for as long as you
+  stand on a start plate, so it runs from the step off it, and stepping on a start plate
+  again starts over.
+- **At the end plate** you are told your time, your own best and your place. Only your best
+  time on each course is kept. A new time among the best three is announced to the lobby and
+  goes on the board at once.
+- **Only in the lobby.** Nobody who is in a match is timed, and a run ends when its runner is
+  taken into one.
+
+The courses and the times are kept in `plugins/SpeedrunImpostor/courses.yml`.
 
 ## Piglin trades
 
