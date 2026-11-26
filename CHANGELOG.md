@@ -4,6 +4,17 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.7.1
+
+Version 1.6.7 is tagged and its jar kept; this one is `speedrunimpostor-1.6.7.1.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Changed
+- **The console says what became of a pack from the `packs` folder, player by player**:
+  loaded, turned down, could not be downloaded (with the address and the port to check), or
+  downloaded but not loadable by the game. Until now a pack that did not show up left no
+  trace on the server.
+
 ## 2026-11-25: version 1.6.7
 
 Version 1.6.6 is tagged and its jar kept; this one is `speedrunimpostor-1.6.7.jar`. Remove

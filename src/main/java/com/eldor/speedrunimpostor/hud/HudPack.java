@@ -59,6 +59,10 @@ public final class HudPack implements Listener {
 
     /** A resource pack of the owner's: the name it is asked for by, what it holds, and its checksum. */
     private record Extra(String name, byte[] zip, String sha1) {
+        /** What the game knows the pack by. The checksum is part of it, so a changed pack is a new one. */
+        UUID id() {
+            return UUID.nameUUIDFromBytes(("speedrunimpostor:extra:" + name + ":" + sha1).getBytes(StandardCharsets.UTF_8));
+        }
     }
     /** The HUD text rides on a blue boss bar, so the pack makes that bar invisible. */
     private static final String HIDDEN_BAR = "blue";
@@ -261,8 +265,7 @@ public final class HudPack implements Listener {
             if (address != null) {
                 for (Extra extra : extras.values()) {
                     // The checksum is in the address and in the id, so a changed pack is fetched anew.
-                    packs.add(ResourcePackInfo.resourcePackInfo(
-                            UUID.nameUUIDFromBytes(("speedrunimpostor:extra:" + extra.name() + ":" + extra.sha1()).getBytes(StandardCharsets.UTF_8)),
+                    packs.add(ResourcePackInfo.resourcePackInfo(extra.id(),
                             URI.create(address + "/extra/" + extra.sha1().substring(0, 12) + "/" + extra.name()), extra.sha1()));
                 }
             }
@@ -319,6 +322,12 @@ public final class HudPack implements Listener {
 
     @EventHandler
     public void onStatus(PlayerResourcePackStatusEvent event) {
+        for (Extra extra : extras.values()) {
+            if (extra.id().equals(event.getID())) {
+                ownPackStatus(event.getPlayer(), extra, event.getStatus());
+                return;
+            }
+        }
         if (!PACK_ID.equals(event.getID())) {
             return;
         }
@@ -341,6 +350,22 @@ public final class HudPack implements Listener {
         }
         // The event can arrive off the main thread; redraw the HUD from the server thread.
         Bukkit.getScheduler().runTask(plugin, () -> plugin.hud().update());
+    }
+
+    /** What a player's game did with one of the owner's packs: the console says it, so that a pack that does not show can be traced. */
+    private void ownPackStatus(Player player, Extra extra, PlayerResourcePackStatusEvent.Status status) {
+        String what = "Resource pack " + extra.name() + " for " + player.getName() + ": ";
+        switch (status) {
+            case ACCEPTED, DOWNLOADED -> {
+            }
+            case SUCCESSFULLY_LOADED -> plugin.getLogger().info(what + "loaded.");
+            case DECLINED -> plugin.getLogger().info(what + "turned down by the player (their Server Resource Packs option is on Disabled, or they answered No).");
+            case FAILED_DOWNLOAD -> plugin.getLogger().warning(what + "their game could not download it from " + address(player)
+                    + ". Is port " + plugin.settings().packPort + " (resource-pack.port) open on this host, and is resource-pack.host right?");
+            case FAILED_RELOAD -> plugin.getLogger().warning(what + "downloaded, but their game could not load it. Something in the pack is not valid"
+                    + " for this version of the game; the player's own game log (latest.log) names the file.");
+            default -> plugin.getLogger().warning(what + status + ".");
+        }
     }
 
     @EventHandler
