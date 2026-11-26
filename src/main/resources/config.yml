@@ -512,7 +512,7 @@ tablet:
 # when the match starts; it looks enchanted, so it is not mistaken for an ordinary compass.
 #   - The needle points to the nearest structure of one kind, in the Nether too.
 #   - Holding it shows which kind that is and how many blocks away.
-#   - Right-clicking it moves on to the next kind for the dimension the player is in.
+#   - Right-clicking it opens a screen to pick the kind from, for the dimension the player is in.
 # It cannot be dropped, stored or lost, like the tablet.
 structure-compass:
   enabled: false
@@ -547,6 +547,40 @@ structure-compass:
       - {name: Bastion, structure: bastion}
       - {name: Fortress, structure: fortress}
     end: []
+
+# Hats for the lobby. Everyone in the lobby world who is not in a match wears one, and a
+# right-click on the hat station, a few blocks of your lobby build, opens a screen to pick
+# another. A hat cannot be taken off or dropped (it has the curse of binding). Nobody wears
+# one in a match.
+#   A hat is an item model from a resource pack: put the pack's .zip in
+#   plugins/SpeedrunImpostor/packs (see resource-pack, below) and name the model here.
+#   Players without the pack see a black and purple cube.
+hats:
+  enabled: false
+  world: ""                       # where they are worn; empty = the server's main world
+  # The blocks that open the screen: two opposite corners of a box, each as [x, y, z].
+  station:
+    from: [-31, 74, -7]
+    to: [-30, 76, -6]
+  # id     its own short name, kept with the player as their choice
+  # name   what the item is called        color   the colour of that name
+  # model  the item model: namespace:name of a file in assets/<namespace>/items of a pack,
+  #        or one of the game's own, such as minecraft:frog_spawn_egg
+  # default: false   only by choice: never handed to a player who has not picked one
+  list:
+    - {id: red, name: Red Crewmate Hat, color: "#d52c35", model: "space:crewmate_red"}
+    - {id: blue, name: Blue Crewmate Hat, color: "#254bd6", model: "space:crewmate_blue"}
+    - {id: green, name: Green Crewmate Hat, color: "#238a49", model: "space:crewmate_green"}
+    - {id: pink, name: Pink Crewmate Hat, color: "#eb70bf", model: "space:crewmate_pink"}
+    - {id: orange, name: Orange Crewmate Hat, color: "#f19229", model: "space:crewmate_orange"}
+    - {id: yellow, name: Yellow Crewmate Hat, color: "#f4d64b", model: "space:crewmate_yellow"}
+    - {id: black, name: Black Crewmate Hat, color: "#343b49", model: "space:crewmate_black"}
+    - {id: white, name: White Crewmate Hat, color: "#e3edf2", model: "space:crewmate_white"}
+    - {id: purple, name: Purple Crewmate Hat, color: "#793bb6", model: "space:crewmate_purple"}
+    - {id: cyan, name: Cyan Crewmate Hat, color: "#39d9de", model: "space:crewmate_cyan"}
+    - {id: lime, name: Lime Crewmate Hat, color: "#8cdb38", model: "space:crewmate_lime"}
+    - {id: brown, name: Brown Crewmate Hat, color: "#82513b", model: "space:crewmate_brown"}
+    - {id: frog, name: Frog, color: "#6fae3d", model: "minecraft:frog_spawn_egg", default: false}
 
 # The strip, the tablet and the menus are drawn with a small resource pack. Players without
 # it get the same information as plain text and ordinary chest menus.

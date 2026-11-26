@@ -33,6 +33,7 @@ Contents of this page:
 [Checkpoints](#checkpoints) ·
 [Structure compass](#structure-compass) ·
 [Meeting room and emergency button](#meeting-room-and-emergency-button) ·
+[Lobby hats](#lobby-hats) ·
 [Piglin trades](#piglin-trades) ·
 [Settings worth knowing](#settings-worth-knowing) ·
 [Things the plugin cannot enforce](#things-the-plugin-cannot-enforce) ·
@@ -1042,6 +1043,55 @@ played in the server's own world (`world.fresh-each-match: false`), because a ne
 world has no builds in it.
 
 
+## Lobby hats
+
+Optional, and off until you turn it on: hats for the players waiting in the lobby.
+
+```yaml
+hats:
+  enabled: true
+```
+
+- **Everyone in the lobby world who is not in a match wears a hat.** A player who has never
+  picked one gets the next from the list, so a full lobby is a mix of colours, and keeps it
+  from then on.
+- **The hat station.** A right-click on it opens a screen with every hat; click one and it is
+  on your head. The station is a box of blocks of your lobby build, given by two opposite
+  corners in `hats.station`.
+- **It cannot be taken off or dropped.** A hat has the curse of binding (without the shimmer),
+  and is not left behind on death.
+- **Nobody wears one in a match.** The head is for a helmet there, and a hat would tell a
+  disguised impostor from the player they are copying. The hats are back when the players
+  are back in the lobby.
+
+A hat is an item model from a resource pack. The list that ships is the twelve crewmate hats
+of a lobby map's pack (models `space:crewmate_red` and so on) and, as a stand-in until there
+are more, a frog (`minecraft:frog_spawn_egg`, which every player has). Put the pack's `.zip`
+in `plugins/SpeedrunImpostor/packs` ([HUD and resource pack](#hud-and-resource-pack)) and the
+plugin hands it to the players itself. Without that pack the crewmate hats show as black and
+purple cubes: take them off the list, or add the pack.
+
+To add a hat, add the model to your pack (`assets/<namespace>/items/<name>.json`) and a line
+to the list:
+
+```yaml
+hats:
+  world: ""                    # where hats are worn; empty = the server's main world
+  station:
+    from: [-31, 74, -7]        # two opposite corners of the blocks that open the screen
+    to: [-30, 76, -6]
+  list:
+    - {id: red, name: Red Crewmate Hat, color: "#d52c35", model: "space:crewmate_red"}
+    - {id: frog, name: Frog, color: "#6fae3d", model: "minecraft:frog_spawn_egg", default: false}
+```
+
+`default: false` keeps a hat for those who pick it: it is never handed out by itself.
+
+If the lobby map came with a datapack that puts hats on players too, the two get along: the
+plugin's hats carry the mark that datapack looks for. But such a datapack acts in every world,
+the match worlds too, where the plugin has just taken the hats off. Take the hat lines out of
+it, or the datapack out altogether, once the plugin does the hats.
+
 ## Piglin trades
 
 During a match, piglins use the table under `piglin-trades:` in `config.yml` instead of the
@@ -1119,6 +1169,7 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `meeting.reveal-role-on-eject` | `true` | A vote-out says "They were the Impostor" or "They were not the Impostor". `false` = "Their role remains a mystery": nothing is given away. |
 | `meeting.reveal-special-role-on-eject` | `false` | `true` = the voted-out player's role is named too: "They were the Impostor (Janitor)". Only together with `reveal-role-on-eject: true`. |
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
+| `hats.enabled` | `false` | Hats in the lobby, and a station to pick one at. See [Lobby hats](#lobby-hats). |
 | `structure-compass.enabled` | `false` | A compass for every player that points to the nearest structure. See [Structure compass](#structure-compass). |
 | `structure-compass.menu` | `true` | A right-click with the compass opens a screen to pick a kind of structure from. `false` = it moves on to the next kind. |
 | `structure-compass.stronghold-after-blind` | `true` | The compass leaves the stronghold out until the crew has left the Nether for it. |

@@ -4,6 +4,22 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.7
+
+Version 1.6.6 is tagged and its jar kept; this one is `speedrunimpostor-1.6.7.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Added
+- **Lobby hats, and a station to pick one at.** With `hats.enabled: true` everyone in the lobby
+  world who is not in a match wears a hat, and a right-click on the hat station (a box of
+  blocks of your lobby build, `hats.station`) opens a screen with every hat to pick from.
+  The list that ships is twelve crewmate hats from a lobby map's resource pack and a frog as
+  a stand-in for more to come; `hats.list` takes any item model of a pack, so a new hat is a
+  model and one line.
+- **A hat cannot be taken off or dropped**: it has the curse of binding, without the shimmer.
+- **No hats in a match.** They come off when it starts and are back in the lobby afterwards,
+  each player with the one they picked.
+
 ## 2026-11-25: version 1.6.6
 
 Version 1.6.5.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.6.jar`. Remove

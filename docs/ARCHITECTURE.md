@@ -83,6 +83,9 @@ of structure from (drawn by `MenuLayouts.compass` for players with the pack): a 
 what lets its needle point at a structure in any dimension. The tablet's rules against dropping
 and storing cover both items.
 `IntelBook` is the tablet's log of what the crew has learned, opened as a book.
+`HatStation` is the lobby's: it keeps a hat on the head of everyone in the lobby world who is
+not in a match, and opens a `ClickMenu` of the hats in `hats.list` when the station's blocks
+are right-clicked. It has nothing to do with a match beyond taking the hats off for one.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest
 inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them.
 `MenuLayouts` holds nothing but positions, and is used twice: by `MenuCanvas` to paint the

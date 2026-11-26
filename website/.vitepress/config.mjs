@@ -48,6 +48,7 @@ const sidebar = [
       { text: 'Settings', link: '/server/settings' },
       { text: 'HUD and resource pack', link: '/server/hud-and-resource-pack' },
       { text: 'Meeting room', link: '/server/meeting-room' },
+      { text: 'Lobby hats', link: '/server/lobby-hats' },
       { text: 'What it cannot enforce', link: '/server/limits' },
     ],
   },

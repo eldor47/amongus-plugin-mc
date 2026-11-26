@@ -28,6 +28,7 @@ const PAGES = [
   { section: 'Settings worth knowing', path: '/server/settings', title: 'Settings' },
   { section: 'HUD and resource pack', path: '/server/hud-and-resource-pack' },
   { section: 'Meeting room and emergency button', path: '/server/meeting-room' },
+  { section: 'Lobby hats', path: '/server/lobby-hats' },
   { section: 'Things the plugin cannot enforce', path: '/server/limits' },
 ];
 // Parts of the README that are about the author's own machine, not about the plugin.
