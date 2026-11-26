@@ -4,6 +4,30 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-26: version 1.6.8
+
+Version 1.6.7.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.8.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+**Two things change by themselves with this version**, on a server that gives each match its
+own worlds: the lobby world goes to peaceful, and players in the lobby can no longer hurt each
+other. `lobby.peaceful: false` and `lobby.pvp: true` bring back how it was. Match worlds keep
+the difficulty they had.
+
+### Added
+- **Rules for the lobby only** (the new `lobby` section): peaceful difficulty, no fighting
+  between players, a gravity of its own (`lobby.gravity`, for a space lobby) and a rescue for
+  whoever falls out of a lobby that hangs in the void (`lobby.void-rescue`). They hold for
+  players in the server's own world who are not in a match.
+- **Nothing of the lobby goes into a match.** A player taken into a match has the game's own
+  gravity and no hat, and the match worlds are made on the difficulty the server's world had
+  before it was made peaceful, or on the new `world.difficulty`.
+- **A gravity that something else left on a player is put right.** A lobby map's datapack
+  that lowers gravity leaves it on the player for good, into every match. The plugin sets it
+  back to the game's own, and where something keeps changing it the console says so and names
+  the datapacks that are on: such a datapack has to be switched off
+  (`datapack disable "file/<name>"`), the plugin cannot stop it.
+
 ## 2026-11-25: version 1.6.7.1
 
 Version 1.6.7 is tagged and its jar kept; this one is `speedrunimpostor-1.6.7.1.jar`. Remove

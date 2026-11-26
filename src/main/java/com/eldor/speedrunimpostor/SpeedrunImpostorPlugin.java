@@ -56,6 +56,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private Tablet tablet;
     private StructureCompass compass;
     private com.eldor.speedrunimpostor.gui.HatStation hats;
+    private com.eldor.speedrunimpostor.world.LobbyRules lobbyRules;
     private MatchWorlds worlds;
     private BarterManager barter;
     private CheckpointManager checkpoints;
@@ -87,6 +88,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         compass = new StructureCompass(this);
         worlds = new MatchWorlds(this);
         hats = new com.eldor.speedrunimpostor.gui.HatStation(this);
+        lobbyRules = new com.eldor.speedrunimpostor.world.LobbyRules(this);
         customGen = new com.eldor.speedrunimpostor.world.CustomGen(this);
         customGen.install(getFile());
         barter = new BarterManager(this);
@@ -112,6 +114,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(tablet, this);
         Bukkit.getPluginManager().registerEvents(compass, this);
         Bukkit.getPluginManager().registerEvents(hats, this);
+        Bukkit.getPluginManager().registerEvents(lobbyRules, this);
         Bukkit.getPluginManager().registerEvents(worlds, this);
         Bukkit.getPluginManager().registerEvents(customGen, this);
         Bukkit.getPluginManager().registerEvents(barter, this);
@@ -220,6 +223,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         barter.load();
         compass.load();
         hats.load();
+        lobbyRules.load();
     }
 
     public void tag(Entity entity) {
@@ -295,6 +299,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public com.eldor.speedrunimpostor.gui.HatStation hats() {
         return hats;
+    }
+
+    public com.eldor.speedrunimpostor.world.LobbyRules lobbyRules() {
+        return lobbyRules;
     }
 
     public MatchWorlds worlds() {

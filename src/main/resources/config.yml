@@ -36,6 +36,9 @@ match:
 # then only the lobby players wait in.
 world:
   fresh-each-match: true          # false = play in the server's own world, as before
+  # The difficulty of the match worlds: peaceful, easy, normal or hard. Empty = what the
+  # server's own world was on before the plugin made it peaceful for the lobby (lobby.peaceful).
+  difficulty: ""
   # Seeds to play. Manage the list here or with /impostor seed add|remove|list.
   # Leave it empty for a random seed every match.
   seeds: []
@@ -547,6 +550,25 @@ structure-compass:
       - {name: Bastion, structure: bastion}
       - {name: Fortress, structure: fortress}
     end: []
+
+# The lobby: the server's own world, where players wait while matches get worlds of their own
+# (world.fresh-each-match). What is set here holds for players in that world who are not in a
+# match, and for nobody else: a player who goes into a match has the game's own gravity, and
+# the match worlds have the server's difficulty.
+lobby:
+  peaceful: true                  # the lobby world is kept on peaceful: no monsters, no hunger
+  pvp: false                      # false = players in the lobby cannot hurt each other
+  # How strongly players are pulled down in the lobby. 1.0 = as everywhere. 0.225 is the float
+  # of a space lobby (the game's 0.08 made 0.018).
+  #   If a datapack that came with your lobby map changes gravity too, switch it off: it acts
+  #   in every world, the match worlds too, and the plugin cannot stop it. The console tells
+  #   you when it sees that happen.
+  gravity: 1.0
+  # A lobby that hangs in the void: whoever falls below this height is put back at the world's
+  # spawn point instead of falling to their death.
+  void-rescue:
+    enabled: false
+    below-y: 55
 
 # Hats for the lobby. Everyone in the lobby world who is not in a match wears one, and a
 # right-click on the hat station, a few blocks of your lobby build, opens a screen to pick

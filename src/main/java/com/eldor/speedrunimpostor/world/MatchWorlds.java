@@ -385,7 +385,8 @@ public final class MatchWorlds implements Listener {
         if (world == null) {
             throw new IllegalStateException("the server refused to create world " + name);
         }
-        world.setDifficulty(lobby().getDifficulty());
+        // Not the lobby's as it is now: the lobby may be kept on peaceful.
+        world.setDifficulty(plugin.lobbyRules().matchDifficulty());
         return world;
     }
 

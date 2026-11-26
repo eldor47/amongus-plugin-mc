@@ -33,6 +33,7 @@ Contents of this page:
 [Checkpoints](#checkpoints) ·
 [Structure compass](#structure-compass) ·
 [Meeting room and emergency button](#meeting-room-and-emergency-button) ·
+[Lobby](#lobby) ·
 [Lobby hats](#lobby-hats) ·
 [Piglin trades](#piglin-trades) ·
 [Settings worth knowing](#settings-worth-knowing) ·
@@ -1043,6 +1044,41 @@ played in the server's own world (`world.fresh-each-match: false`), because a ne
 world has no builds in it.
 
 
+## Lobby
+
+The lobby is the server's own world, where players wait while each match gets worlds of its
+own (`world.fresh-each-match`). A few things hold there and nowhere else, for everyone who
+stands in that world and is not in a match:
+
+```yaml
+lobby:
+  peaceful: true        # the lobby world is kept on peaceful: no monsters, no hunger
+  pvp: false            # players in the lobby cannot hurt each other
+  gravity: 1.0          # 1.0 = as everywhere; 0.225 = the float of a space lobby
+  void-rescue:
+    enabled: false      # a lobby that hangs in the void: whoever falls below below-y
+    below-y: 55         # is put back at the world's spawn point
+```
+
+- **Peaceful, and no fighting**, are on unless you turn them off. The match worlds do not
+  become peaceful with the lobby: they are made on the difficulty the server's world had
+  before, or on `world.difficulty` if you name one.
+- **Gravity and the rescue** are for a lobby map that wants them, and off until you set them.
+- **None of it goes into a match.** A player who is taken into a match has the game's own
+  gravity from that moment, and the lobby's again when they are back.
+
+**A lobby map with a datapack of its own.** Maps of this kind often bring a datapack that
+does these things itself: low gravity, a hat, a rescue from the void. A datapack acts on
+every player in every world, the match worlds too, every tick, and the plugin cannot stop
+it; the low gravity then goes into the speedrun. Let the plugin do the lobby (the settings
+above, and [Lobby hats](#lobby-hats)) and switch the datapack off, once, in the console:
+`datapack disable "file/<its folder name>"`. The plugin sets every player's gravity back to
+the game's own where it finds it changed, and the console tells you when something keeps
+changing it, with the names of the datapacks that are on.
+
+With `world.fresh-each-match: false` a match is played in the lobby world itself, and none of
+this is applied.
+
 ## Lobby hats
 
 Optional, and off until you turn it on: hats for the players waiting in the lobby.
@@ -1087,10 +1123,10 @@ hats:
 
 `default: false` keeps a hat for those who pick it: it is never handed out by itself.
 
-If the lobby map came with a datapack that puts hats on players too, the two get along: the
-plugin's hats carry the mark that datapack looks for. But such a datapack acts in every world,
-the match worlds too, where the plugin has just taken the hats off. Take the hat lines out of
-it, or the datapack out altogether, once the plugin does the hats.
+If the lobby map came with a datapack that puts hats on players too, the two get along in
+the lobby: the plugin's hats carry the mark that datapack looks for. But such a datapack acts
+in every world, the match worlds too, where the plugin has just taken the hats off. Switch it
+off once the plugin does the lobby; see [Lobby](#lobby).
 
 ## Piglin trades
 
@@ -1169,6 +1205,11 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `meeting.reveal-role-on-eject` | `true` | A vote-out says "They were the Impostor" or "They were not the Impostor". `false` = "Their role remains a mystery": nothing is given away. |
 | `meeting.reveal-special-role-on-eject` | `false` | `true` = the voted-out player's role is named too: "They were the Impostor (Janitor)". Only together with `reveal-role-on-eject: true`. |
 | `checkpoints.blind` | `true` | The checkpoint where the crew leaves the Nether. See [Checkpoints](#checkpoints). |
+| `lobby.peaceful` | `true` | The lobby world is kept on peaceful. Match worlds keep the server's difficulty. See [Lobby](#lobby). |
+| `lobby.pvp` | `false` | Whether players in the lobby can hurt each other. |
+| `lobby.gravity` | `1.0` | Gravity in the lobby, as a share of the game's own. Never in a match. |
+| `lobby.void-rescue.enabled` | `false` | Puts back at spawn whoever falls below `below-y` in the lobby. |
+| `world.difficulty` | empty | The difficulty of match worlds. Empty = what the server's world was on. |
 | `hats.enabled` | `false` | Hats in the lobby, and a station to pick one at. See [Lobby hats](#lobby-hats). |
 | `structure-compass.enabled` | `false` | A compass for every player that points to the nearest structure. See [Structure compass](#structure-compass). |
 | `structure-compass.menu` | `true` | A right-click with the compass opens a screen to pick a kind of structure from. `false` = it moves on to the next kind. |
