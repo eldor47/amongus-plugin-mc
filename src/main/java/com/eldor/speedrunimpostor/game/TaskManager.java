@@ -1198,12 +1198,25 @@ public final class TaskManager implements Listener {
             int radius = nether && attempt == 0 ? 0 : reach;
             for (Location origin : attempt == 0 ? origins : List.of(from)) {
                 for (Structure structure : structures) {
-                    StructureSearchResult result = world.locateNearestStructure(origin, structure, radius, false);
-                    if (result == null) {
-                        continue;
+                    // The plugin's own structures are never searched for. The datapack offers a
+                    // place for one in every 12 by 12 chunks of the world and one is built: a
+                    // search would have the game ask about thousands of places that are all
+                    // refused, and the server would stand still for it. Where the one that was
+                    // built stands is known.
+                    Location found;
+                    if (plugin.customGen().owns(structure)) {
+                        found = plugin.customGen().where(world, structure);
+                        if (found == null) {
+                            continue;
+                        }
+                    } else {
+                        StructureSearchResult result = world.locateNearestStructure(origin, structure, radius, false);
+                        if (result == null) {
+                            continue;
+                        }
+                        // The search reports the corner of the structure's first chunk.
+                        found = result.getLocation().add(8, 0, 8);
                     }
-                    // The search reports the corner of the structure's first chunk.
-                    Location found = result.getLocation().add(8, 0, 8);
                     double distance = Math.hypot(found.getX() - from.getX(), found.getZ() - from.getZ());
                     if (distance < bestDistance) {
                         bestDistance = distance;

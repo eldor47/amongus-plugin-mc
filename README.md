@@ -130,16 +130,23 @@ versions did. Seeds are then not used.
 
 ### World border
 
-`world.border-size-chunks` puts a square world border around the match spawn, to keep players
-near each other. The number is the full width: `30` means 480 blocks across, 240 each way
-from spawn. `0` (the default) means no border. The Nether gets a border of the same width
-over the same spot, which covers eight times the distance.
+`world.border-size-chunks` puts a square world border on the match world, to keep it small
+and the players near each other. The number is the full width: `64` (the default) means 1024
+blocks across. `0` means no border. The Nether gets a border of the same width over the same
+spot, which covers eight times the distance.
 
-Every stronghold is at least about 1300 blocks from the middle of the world, so no stronghold
-is ever inside a border of that size. With `world.border-opens-for-stronghold: true` (the
-default) the border disappears in both dimensions the moment the first eye of ender is
-crafted, and everyone is told. Until then the fortress and the bastion have to be inside the
-Nether border, which is what a seed needs to be checked for before it goes on the list.
+**With the match starting near a stronghold** (see [Custom world generation](#custom-world-generation),
+the default) the border is drawn round the start and the stronghold together: its middle is
+halfway between them, and it is made wider than the setting where the two would not fit
+with 160 blocks to spare, which the console notes. It stays up for the whole match. Everything
+the run needs is inside it.
+
+**Without that**, the border is centred on spawn, and no stronghold is ever inside it: every
+stronghold is at least about 1300 blocks from the middle of the world. With
+`world.border-opens-for-stronghold: true` (the default) the border then disappears in both
+dimensions the moment the first eye of ender is crafted, and everyone is told. Until then
+the fortress and the bastion have to be inside the Nether border.
+
 The border needs `fresh-each-match`; in the server's own world use `/worldborder` yourself.
 
 ### Custom world generation
@@ -170,16 +177,22 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   | `shipwreck` | The nearest one the seed has, on a beach or in the sea close to land | On the nearest land, at most 90 blocks from it |
   | `buried-treasure` | The nearest one the seed has | A few blocks from the chest; the start line says within how many |
 
-  For the first three the datapack offers twelve places around the middle of the world, four
-  about 130 blocks out and eight about 320, and exactly one is built: the first that is on
-  land. A world whose middle is open sea, which is about one seed in three, gets its
-  structure on the nearest shore that way. Only where all twelve are in the sea does the
-  match start at the nearest ordinary one instead, or, for a desert temple with no desert in
-  reach, with another type from the list; the console says which. A shipwreck and a buried
-  treasure are where the seed has them, often around a thousand blocks from the middle. One
-  in the ice is passed over, a wreck under an ice sheet or a chest under a frozen beach, and
-  the next nearest is taken. Where a type has nothing to offer, the match starts at the
-  nearest structure of another type from the list.
+  For the first three the datapack offers a place in every 12 by 12 chunks of the world,
+  and exactly one is built: the first on land inside the area the plugin has picked for the
+  start. A shipwreck and a buried treasure are where the seed has them. One in the ice is
+  passed over, a wreck under an ice sheet or a chest under a frozen beach, and the next
+  nearest is taken. Where a type has nothing to offer, the match starts at the nearest
+  structure of another type from the list; the console says which.
+- **Near a stronghold.** The game's strongholds are 1300 to 2800 blocks from the middle of
+  the world. With `stronghold-distance: [400, 600]` (the default) the match starts where its
+  structure is that far from the nearest of them, so the whole run, start, Nether and
+  stronghold, fits inside a [world border](#world-border). **The stronghold is the game's
+  own and stands where the game put it**: nothing is moved or built for it, so eyes of ender
+  and Ninjabrain Bot work exactly as in any world. A shipwreck or a buried treasure needs a
+  coast, and strongholds lie inland: for those all three strongholds of the first ring are
+  tried, and the coast may be up to twice the distance out, with the border made wider to
+  fit. `stronghold-distance: 0` starts the match near the middle of the world instead, with
+  the strongholds far away, as it was.
   `/impostor seedtype <type>` picks the type for the next match; `seed-types: []` leaves the
   spawn where the seed puts it. For the three the datapack builds, how far the match starts
   from the structure is different in every seed, up to `structure-distance` blocks (100): it
@@ -1062,6 +1075,8 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
 | `world.custom-generation.enabled` | `true` | `false` = every match world is exactly what its seed gives in the plain game. Read when a match world is made. See [Custom world generation](#custom-world-generation). |
 | `world.custom-generation.seed-types` | all five | What a match may start next to: `village`, `shipwreck`, `buried-treasure`, `ruined-portal`, `desert-temple`. One is picked for each match. `[]` = none. |
+| `world.custom-generation.stronghold-distance` | `[400, 600]` | How far from the game's nearest stronghold the match starts: nearest and furthest. `0` = near the middle of the world. |
+| `world.border-size-chunks` | `64` | The width of the world border. `0` = none. See [World border](#world-border). |
 | `world.custom-generation.structure-distance` | `100` | How far from a village, ruined portal or desert temple the match may start. `0` = right beside it. |
 | `world.custom-generation.iron` | `4` | Iron ingots the first chest opened in that structure holds at least. |
 | `world.custom-generation.lava-pools` | `1` | Pools of lava made within eight chunks of the start. |

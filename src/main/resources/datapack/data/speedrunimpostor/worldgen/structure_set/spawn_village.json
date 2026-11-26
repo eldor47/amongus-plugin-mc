@@ -1,11 +1,9 @@
 {
   "placement": {
-    "type": "minecraft:concentric_rings",
-    "count": 12,
-    "distance": 2,
-    "preferred_biomes": "#speedrunimpostor:spawn_village/preferred",
-    "salt": 20261125,
-    "spread": 4
+    "type": "minecraft:random_spread",
+    "spacing": 12,
+    "separation": 6,
+    "salt": 20261125
   },
   "structures": [
     {

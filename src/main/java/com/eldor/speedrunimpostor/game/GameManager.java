@@ -302,9 +302,8 @@ public final class GameManager {
             broadcastTitle(Text.mm(seedType[0]), Text.mm(seedType[1]), Math.max(4, Math.min(8, countdown)));
         }
         if (border > 0) {
-            broadcast(Text.prefixed("<yellow>This match has a world border: <white><size></white> blocks across, centred on spawn.<opens>",
-                    "size", String.valueOf(border),
-                    "opens", settings.borderOpens ? " It goes away when the first eye of ender is crafted." : ""));
+            broadcast(Text.prefixed("<yellow>This match has a world border: <white><size></white> blocks across.<opens>",
+                    "size", String.valueOf(border), "opens", plugin.worlds().borderNote()));
         }
         if (countdown <= 0) {
             begin();

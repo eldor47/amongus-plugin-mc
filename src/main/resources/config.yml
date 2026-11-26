@@ -40,10 +40,13 @@ world:
   # Leave it empty for a random seed every match.
   seeds: []
   seed-order: cycle               # cycle = in order, starting again after the last; random = any of them
-  # A world border around the match spawn, to keep players near each other. The number is the
-  # width of the square in chunks: 30 = 480 blocks across, 240 each way from spawn. 0 = no border.
+  # A world border, to keep the match world small and the players near each other. The number
+  # is the width of the square in chunks: 64 = 1024 blocks across. 0 = no border.
   # It applies to the Overworld and, over the same spot, the Nether. Only with fresh-each-match.
-  border-size-chunks: 0
+  # With the match starting near a stronghold (custom-generation.stronghold-distance, below)
+  # the border is drawn round the start and the stronghold together, is made wider than this
+  # where the two would not fit, and stays up for the whole match.
+  border-size-chunks: 64
   # Custom world generation, for match worlds only (so only with fresh-each-match).
   #   enabled: false = every match world is exactly what its seed gives in the plain game.
   #   Change it whenever you like: it is read when a match world is made, no restart needed.
@@ -64,6 +67,13 @@ world:
     #                            another type from this list instead
     # /impostor seedtype <type> picks it for the next match.
     seed-types: [village, shipwreck, buried-treasure, ruined-portal, desert-temple]
+    # Where in the world the match starts. The game's strongholds are 1300 to 2800 blocks from
+    # the middle of the world. With two numbers here the match starts that far, nearest and
+    # furthest, from the nearest of them: the stronghold is the game's own, where the game put
+    # it, so eyes of ender and Ninjabrain Bot work as always, and the whole run fits inside a
+    # world border (world.border-size-chunks, which is then drawn round the start and the
+    # stronghold together). 0 = start near the middle of the world, strongholds far away.
+    stronghold-distance: [400, 600]
     # A village, a ruined portal and a desert temple are not right beside the start: the match
     # starts somewhere between beside it and this many blocks away, a different distance in
     # every seed, facing it. 0 = always right beside it. A shipwreck and a buried treasure are
@@ -93,9 +103,10 @@ world:
     # Whatever else a datapack changes (terrain, biomes, the game's own structures) cannot be
     # switched like this: it applies to every world for as long as the datapack is installed.
     namespaces: []
-  # Every stronghold is at least about 1300 blocks from the middle of the world, far outside a
-  # border like that. With this on, the border goes away when the first eye of ender is crafted.
-  # Turn it off only if you make the border wide enough to hold a stronghold yourself.
+  # Only for a match that does not start near a stronghold (stronghold-distance: 0, or custom
+  # generation off): every stronghold is then at least about 1300 blocks from the middle of
+  # the world, far outside the border. With this on, the border goes away when the first eye
+  # of ender is crafted. A border that has the stronghold inside it stays, whatever this says.
   border-opens-for-stronghold: true
   # A player leaving the Nether where no portal stands yet gets a new one. The game builds it at
   # the free spot nearest to the height they left at, which is usually a cave. true = it is

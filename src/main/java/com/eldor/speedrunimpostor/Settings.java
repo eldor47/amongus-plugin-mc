@@ -195,6 +195,8 @@ public final class Settings {
     public boolean seedWood;
     /** How far from a village, ruined portal or desert temple the match may start, in blocks; 0 = right beside it. */
     public int structureDistance;
+    /** How far from the game's nearest stronghold the seed type's structure stands: nearest and furthest, in blocks. {0, 0} = near the middle of the world. */
+    public int[] strongholdDistance = {0, 0};
     /** A fortress and a bastion within twelve chunks of where the players come out in the Nether. */
     public boolean netherStructures;
     /** Half of what lies under rock of those two is opened up. */
@@ -399,6 +401,21 @@ public final class Settings {
         lavaPools = Math.max(0, Math.min(4, c.getInt("world.custom-generation.lava-pools", 1)));
         seedWood = c.getBoolean("world.custom-generation.wood", true);
         structureDistance = Math.max(0, Math.min(160, c.getInt("world.custom-generation.structure-distance", 100)));
+        // Two numbers, nearest and furthest, or one: the furthest, with the nearest two thirds of it.
+        // Read as it stands in the file: asked for as a list, a plain 0 there would be passed
+        // over for the list the plugin's own file has, and the setting could not be turned off.
+        Object hold = c.get("world.custom-generation.stronghold-distance");
+        int furthest = 600;
+        int nearest = 400;
+        if (hold instanceof java.util.List<?> pair && !pair.isEmpty() && pair.get(pair.size() - 1) instanceof Number far) {
+            furthest = far.intValue();
+            nearest = pair.size() >= 2 && pair.get(0) instanceof Number near ? near.intValue() : furthest * 2 / 3;
+        } else if (hold instanceof Number far) {
+            furthest = far.intValue();
+            nearest = furthest * 2 / 3;
+        }
+        furthest = furthest <= 0 ? 0 : Math.max(300, Math.min(2000, furthest));
+        strongholdDistance = new int[] {furthest == 0 ? 0 : Math.max(250, Math.min(nearest, furthest - 50)), furthest};
         netherStructures = c.getBoolean("world.custom-generation.nether-structures", true);
         netherOpen = c.getBoolean("world.custom-generation.nether-open", true);
         customNamespaces = c.getStringList("world.custom-generation.namespaces").stream()

@@ -87,11 +87,17 @@ public final class CustomGen implements Listener {
             Material.MUD, Material.MYCELIUM, Material.ROOTED_DIRT, Material.SANDSTONE, Material.RED_SANDSTONE);
     /** Where a lava pool is tried, in blocks from the start: six chunks out first, never more than eight. */
     private static final int[] POOL_DISTANCES = {96, 80, 112, 64, 124, 48, 32, 20};
+    /** The same distances by how near they are, as places in that list. */
+    private static final int[] NEAREST_FIRST = {7, 6, 5, 3, 1, 0, 2, 4};
     /** How many directions are tried at each distance. */
     private static final int POOL_TURNS = 16;
     /** Fewer columns than this ending in a tree within 40 blocks of the start, and trees are planted. */
     private static final int ENOUGH_CANOPY = 60;
     private static final int TREES = 4;
+    /** Without a stronghold to start near, the datapack's structure stands within this many blocks of the middle of the world. */
+    private static final int MIDDLE_REACH = 500;
+    /** How far from a point the game is asked for the datapack's structure, in squares of its grid (12 chunks each). */
+    private static final int GRID_REACH = 3;
     /** The datapack's two structures for the Nether, by the name they have there and in the game. */
     private static final String FORTRESS = "fortress";
     private static final String BASTION = "bastion_remnant";
@@ -121,6 +127,8 @@ public final class CustomGen implements Listener {
     private final Map<String, Plan> worlds = new ConcurrentHashMap<>();
     /** What was found and built for each match Overworld, by name. */
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
+    /** Where each of the datapack's structures that was built stands: world name -> structure id -> its middle. */
+    private final Map<String, Map<String, Location>> places = new ConcurrentHashMap<>();
     /** The fortress and the bastion built for each match Nether, by its name, until they have been opened up. */
     private final Map<String, Map<String, GeneratedStructure>> netherBuilt = new ConcurrentHashMap<>();
     /** An admin's choice for the next match, or null. */
@@ -274,10 +282,21 @@ public final class CustomGen implements Listener {
         final SeedType type;
         /**
          * The chunk in which the datapack's structure of that type was let through. The
-         * datapack offers twelve places for it and one is to be built: the first that is asked
-         * about. Set from the threads that generate chunks.
+         * datapack offers a place in every 12 by 12 chunks and one is to be built: the first
+         * that is asked about inside the area. Set from the threads that generate chunks.
          */
         final AtomicLong built = new AtomicLong(NOWHERE);
+        /**
+         * The area: block x and z of a point, and how near to it and how far from it the
+         * structure may stand. Round the middle of the world, or a ring round a stronghold.
+         * Null while it is not known, and then nothing is let through.
+         */
+        volatile double[] zone;
+        /** The stronghold the match starts near, or null. */
+        volatile Location stronghold;
+        /** For the log, when nothing was built: how many places of the seed type the game asked about, and how many lay in the area. */
+        final java.util.concurrent.atomic.AtomicInteger startAsked = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger startInArea = new java.util.concurrent.atomic.AtomicInteger();
 
         Plan(SeedType type) {
             this.type = type;
@@ -287,10 +306,24 @@ public final class CustomGen implements Listener {
             return type;
         }
 
-        /** True for the first chunk that asks, and for that chunk ever after. */
-        boolean mayBuild(int chunkX, int chunkZ) {
+        /** True for the first chunk inside the area that asks, and for that chunk ever after. */
+        synchronized boolean mayBuild(int chunkX, int chunkZ) {
+            double[] area = zone;
+            startAsked.incrementAndGet();
+            if (area == null) {
+                return false;
+            }
+            double away = Math.hypot(chunkX * 16 + 8 - area[0], chunkZ * 16 + 8 - area[1]);
+            if (away < area[2] || away > area[3]) {
+                return false;
+            }
+            startInArea.incrementAndGet();
             long here = ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
-            return built.compareAndSet(NOWHERE, here) || built.get() == here;
+            if (built.get() != NOWHERE) {
+                return built.get() == here;
+            }
+            built.set(here);
+            return true;
         }
 
         /**
@@ -351,6 +384,12 @@ public final class CustomGen implements Listener {
         SeedType type = forced != null ? forced : types.isEmpty() ? null : types.get(ThreadLocalRandom.current().nextInt(types.size()));
         forced = null;
         Plan plan = new Plan(type);
+        // Near the middle of the world the area is known now, and has to be: making the world
+        // asks about the places there. Near a stronghold it is known once the world exists,
+        // and nothing out there is asked about before that.
+        if (plugin.settings().strongholdDistance[1] <= 0) {
+            plan.zone = new double[] {0, 0, 0, MIDDLE_REACH};
+        }
         for (String name : worldNames) {
             worlds.put(name, plan);
         }
@@ -370,7 +409,25 @@ public final class CustomGen implements Listener {
     public void forget(String worldName) {
         worlds.remove(worldName);
         sites.remove(worldName);
+        places.remove(worldName);
         netherBuilt.remove(worldName);
+    }
+
+    /** True for a structure of the plugin's datapack. Those are not to be searched for: see {@link #where}. */
+    public boolean owns(Structure structure) {
+        NamespacedKey key = key(structure);
+        return key != null && key.getNamespace().equals(NAMESPACE);
+    }
+
+    /**
+     * Where the one of this structure that was built in this world stands, or null when none
+     * was. The compass, the hints and the tasks ask here instead of asking the game.
+     */
+    public Location where(World world, Structure structure) {
+        NamespacedKey key = key(structure);
+        Map<String, Location> built = world == null || key == null ? null : places.get(world.getName());
+        Location at = built == null ? null : built.get(key.toString());
+        return at == null ? null : at.clone();
     }
 
     /** True for a match world that was made with custom generation on. */
@@ -497,6 +554,7 @@ public final class CustomGen implements Listener {
                 at = new Location(nether, one.getBoundingBox().getCenterX(), 64, one.getBoundingBox().getCenterZ());
                 break;
             }
+            places.computeIfAbsent(nether.getName(), unused -> new ConcurrentHashMap<>()).put(NAMESPACE + ":" + name, at.clone());
             said.append(" A ").append(label).append(" at ").append(at.getBlockX()).append(", ").append(at.getBlockZ()).append(", ")
                     .append(Math.round(distance(at, out))).append(" blocks from there.");
         }
@@ -531,23 +589,64 @@ public final class CustomGen implements Listener {
 
     private void settleStart(World world, Plan plan) {
         Location oldSpawn = world.getSpawnLocation();
-        Site site = find(world, plan.type(), true);
+        int[] band = plugin.settings().strongholdDistance;
+        // The strongholds of the first ring, nearest first. A village, a ruined portal or a
+        // desert temple is built beside the nearest. A shipwreck or a buried treasure has to
+        // be there already, and strongholds lie inland: so all three are tried for one.
+        List<Location> holds = band[1] > 0 ? strongholds(world, oldSpawn) : List.of();
+        Location hold = null;
+        Location around = new Location(world, 0, 64, 0);
+        Site site = null;
+        if (holds.isEmpty()) {
+            plan.zone = new double[] {0, 0, 0, MIDDLE_REACH};
+            if (band[1] > 0) {
+                plugin.getLogger().info("Stronghold: the game named none for " + world.getName() + ", so the match starts near the middle of the world.");
+            }
+            site = find(world, plan.type(), true, around, null, band);
+        }
+        for (int i = 0; i < holds.size() && site == null; i++) {
+            Location tried = holds.get(i);
+            // The point the start is looked for around: a place at the distance wanted from the
+            // stronghold, in a direction of the seed's own.
+            double turn = new Random(world.getSeed() ^ 0x57a27L).nextDouble() * Math.PI * 2;
+            double out = (band[0] + band[1]) / 2.0;
+            Location from = tried.clone().add(Math.cos(turn) * out, 0, Math.sin(turn) * out);
+            plan.zone = new double[] {tried.getX(), tried.getZ(), band[0], band[1]};
+            site = find(world, plan.type(), true, from, tried, band);
+            if (site != null || i == 0) {
+                hold = tried;
+                around = from;
+            }
+        }
+        if (hold != null) {
+            // Whatever is built or found from here on is beside this one.
+            plan.stronghold = hold;
+            plan.zone = new double[] {hold.getX(), hold.getZ(), band[0], band[1]};
+        }
         if (site == null) {
             // Another type instead, and of those the one whose structure is nearest: an ordinary
             // village a few hundred blocks off rather than a desert temple four thousand away.
+            Location near = hold == null ? oldSpawn : around;
+            Location beside = hold;
+            Location about = around;
             for (SeedType type : plugin.settings().seedTypes) {
-                Site other = type == plan.type() ? null : find(world, type, false);
-                if (other != null && (site == null || distance(other.centre, oldSpawn) < distance(site.centre, oldSpawn))) {
+                Site other = type == plan.type() ? null : find(world, type, false, about, beside, band);
+                if (other != null && (site == null || distance(other.centre, near) < distance(site.centre, near))) {
                     site = other;
                 }
             }
-            plugin.getLogger().info("Seed type " + plan.type().display + ": none in reach of the middle of " + world.getName()
-                    + " with ground to start on." + (site == null ? " Nor any other type: the spawn stays where it is."
+            plugin.getLogger().info("Seed type " + plan.type().display + ": none in reach of " + (hold == null ? "the middle" : "the stronghold") + " of "
+                    + world.getName() + " with ground to start on" + (plan.type().inDatapack ? " (the game asked about " + plan.startAsked.get()
+                    + " places of the datapack's, " + plan.startInArea.get() + " of them in the area)" : "") + "."
+                    + (site == null ? " Nor any other type: the spawn stays where it is."
                     : " The nearest other is a " + site.type.display.toLowerCase(Locale.ROOT) + "."));
         }
         if (site != null) {
             SeedType type = site.type;
             sites.put(world.getName(), site);
+            if (site.structure.startsWith(NAMESPACE + ":")) {
+                places.computeIfAbsent(world.getName(), name -> new ConcurrentHashMap<>()).put(site.structure, site.centre.clone());
+            }
             site.ironOwed = plugin.settings().seedIron;
             // Facing the structure.
             float yaw = (float) Math.toDegrees(Math.atan2(-(site.centre.getX() - site.spawn.getX()), site.centre.getZ() - site.spawn.getZ()));
@@ -560,20 +659,94 @@ public final class CustomGen implements Listener {
                     + ", " + Math.round(Math.hypot(site.centre.getX(), site.centre.getZ())) + " blocks from the middle of the world" + why
                     + "; the match starts at " + site.spawn.getBlockX() + ", " + site.spawn.getBlockY() + ", " + site.spawn.getBlockZ() + ".");
         }
+        if (hold != null) {
+            plugin.getLogger().info("Stronghold: the nearest is at " + hold.getBlockX() + ", " + hold.getBlockZ() + ", "
+                    + Math.round(distance(hold, world.getSpawnLocation())) + " blocks from the start.");
+        }
     }
 
-    private Site find(World world, SeedType type, boolean chosen) {
-        Location middle = new Location(world, 0, 64, 0);
-        Location oldSpawn = world.getSpawnLocation();
+    /**
+     * The game's own stronghold nearest to this place. Nothing is built or moved for it: the
+     * start goes to the stronghold, not the stronghold to the start, so that an eye of ender
+     * and everything that reckons with where strongholds can be goes on working.
+     */
+    private Location nearestStronghold(World world, Location from) {
+        try {
+            StructureSearchResult found = world.locateNearestStructure(from, Structure.STRONGHOLD, 200, false);
+            return found == null ? null : found.getLocation().add(8, 0, 8);
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Stronghold: the game could not be asked where one is.", e);
+            return null;
+        }
+    }
+
+    /** The strongholds of the first ring, the nearest to this place first: the game puts three there, a third of a turn apart. */
+    private List<Location> strongholds(World world, Location from) {
+        List<Location> all = new ArrayList<>();
+        Location first = nearestStronghold(world, from);
+        if (first == null) {
+            return all;
+        }
+        all.add(first);
+        Location middle = new Location(world, 0, first.getY(), 0);
+        for (int turn : new int[] {120, 240}) {
+            Location next = nearestStronghold(world, turned(first, middle, turn));
+            boolean known = next == null;
+            for (Location one : all) {
+                known |= next != null && distance(one, next) < 200;
+            }
+            if (!known) {
+                all.add(next);
+            }
+        }
+        return all;
+    }
+
+    /** The stronghold the match in this Overworld starts near, or null when it starts near the middle of the world. */
+    public Location stronghold(World world) {
+        Plan plan = world == null ? null : worlds.get(world.getName());
+        return plan == null ? null : plan.stronghold;
+    }
+
+    /** This point, carried round another by so many degrees. */
+    private static Location turned(Location point, Location round, double degrees) {
+        double dx = point.getX() - round.getX();
+        double dz = point.getZ() - round.getZ();
+        double cos = Math.cos(Math.toRadians(degrees));
+        double sin = Math.sin(Math.toRadians(degrees));
+        return new Location(point.getWorld(), round.getX() + dx * cos - dz * sin, point.getY(), round.getZ() + dx * sin + dz * cos);
+    }
+
+    /**
+     * A structure of this type to start beside. {@code around} is where it is looked for; with
+     * a stronghold to start near, that is one point on a circle round it, and the others on
+     * that circle are tried as well.
+     */
+    private Site find(World world, SeedType type, boolean chosen, Location around, Location hold, int[] band) {
+        Location oldSpawn = hold == null ? world.getSpawnLocation() : around;
         List<Found> candidates = new ArrayList<>();
-        // The datapack's is only there when the world was made for this type.
+        // The datapack's is only there when the world was made for this type. Asking the game
+        // for the nearest is what gets it built: the first place asked about inside the area.
         if (type.inDatapack && chosen) {
-            candidates.addAll(locate(middle, structures(type, true), 0));
+            for (int quarter = 0; quarter < (hold == null ? 1 : 4) && candidates.isEmpty(); quarter++) {
+                candidates.addAll(locate(hold == null ? around : turned(around, hold, 90 * quarter), structures(type, true), GRID_REACH));
+            }
         }
         boolean coast = type == SeedType.SHIPWRECK || type == SeedType.BURIED_TREASURE;
         if (candidates.isEmpty()) {
             List<Location> from = new ArrayList<>(List.of(oldSpawn));
-            if (coast) {
+            if (hold != null) {
+                // All the way round the stronghold, at the distance wanted, and for a coast further out too.
+                for (int i = 1; i < 4; i++) {
+                    from.add(turned(around, hold, 90 * i));
+                }
+                if (coast) {
+                    for (int i = 0; i < 4; i++) {
+                        Location out = turned(around, hold, 45 + 90 * i);
+                        from.add(hold.clone().add((out.getX() - hold.getX()) * 1.8, 0, (out.getZ() - hold.getZ()) * 1.8));
+                    }
+                }
+            } else if (coast) {
                 // One in the ice is passed over, so the nearest one is not enough: the game is
                 // asked from eight more places around the start as well.
                 for (int i = 0; i < 8; i++) {
@@ -588,7 +761,16 @@ public final class CustomGen implements Listener {
                     }
                 }
             }
-            candidates.sort(Comparator.comparingDouble(found -> Math.hypot(found.at().getX() - oldSpawn.getX(), found.at().getZ() - oldSpawn.getZ())));
+            if (hold != null) {
+                // Not on top of the stronghold and not far off: the nearer to the distance wanted, the better.
+                double out = (band[0] + band[1]) / 2.0;
+                // A coast is where it is: a wreck or a treasure may be twice as far out as a village.
+                int furthest = band[1] + (coast ? band[1] : 300);
+                candidates.removeIf(found -> distance(found.at(), hold) < Math.max(150, band[0] - 200) || distance(found.at(), hold) > furthest);
+                candidates.sort(Comparator.comparingDouble(found -> Math.abs(distance(found.at(), hold) - out)));
+            } else {
+                candidates.sort(Comparator.comparingDouble(found -> Math.hypot(found.at().getX() - oldSpawn.getX(), found.at().getZ() - oldSpawn.getZ())));
+            }
         }
         for (Found found : candidates) {
             // A wreck under an ice sheet or a chest under a frozen beach is no start for a run.
@@ -759,11 +941,13 @@ public final class CustomGen implements Listener {
         double first = random.nextDouble() * Math.PI * 2;
         // A lake as the game makes them, with its stone around it. Only where none fits anywhere
         // near, on a small island for one, is a plain pool dug instead.
-        // Three goes: a lake, then a plain pool on level ground, then a plain pool wherever there
-        // is land at all, on a slope if it must be. A small island has little else.
-        for (int go = 0; go < 3; go++) {
+        // Four goes: a lake; a plain pool on level ground; a plain pool wherever there is land at
+        // all, on a slope if it must be; and where even that finds nothing, a basin of stone
+        // built on whatever is there, the nearest place first. A rock in the sea has little else.
+        for (int go = 0; go < 4; go++) {
             boolean lake = go == 0;
-            for (int d = 0; d < POOL_DISTANCES.length && site.pools.size() < wanted; d++) {
+            for (int n = 0; n < POOL_DISTANCES.length && site.pools.size() < wanted; n++) {
+                int d = go == 3 ? NEAREST_FIRST[n] : n;
                 for (int step = 0; step < POOL_TURNS && site.pools.size() < wanted; step++) {
                     double angle = first + Math.PI * 2 * step / POOL_TURNS;
                     int x = site.spawn.getBlockX() + (int) Math.round(Math.cos(angle) * POOL_DISTANCES[d]);
@@ -772,10 +956,12 @@ public final class CustomGen implements Listener {
                     for (Location pool : site.pools) {
                         near |= Math.hypot(pool.getX() - x, pool.getZ() - z) < 40;
                     }
-                    if (near || Math.hypot(site.centre.getX() - x, site.centre.getZ() - z) < 24 || Landscaping.ground(world, x, z) == null) {
+                    if (near || Math.hypot(site.centre.getX() - x, site.centre.getZ() - z) < 24
+                            || (go < 3 && Landscaping.ground(world, x, z) == null)) {
                         continue;
                     }
                     Integer level = lake ? Landscaping.lavaLake(world, x, z, site.box, random)
+                            : go == 3 ? Landscaping.lavaBasin(world, x, z, site.box)
                             : Landscaping.lavaPool(world, x, z, site.box, go == 1 ? 3 : 8);
                     if (level != null) {
                         site.pools.add(new Location(world, x, level, z));

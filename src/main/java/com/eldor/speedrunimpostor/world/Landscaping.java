@@ -261,6 +261,60 @@ final class Landscaping {
         return level;
     }
 
+    /**
+     * The last resort, for a start with no ground that takes a pool: a rock no bigger than a
+     * boat, a shore that is all slope. A basin of stone is built at the height of whatever is
+     * there, water included, and filled with lava: the same oval as the pool, on a footing of
+     * its own. It can stand in the shallows with its rim just clear of the sea. Returns the
+     * height of the lava's surface, or null where the place is part of {@code avoid} or a cliff.
+     */
+    static Integer lavaBasin(World world, int cx, int cz, BoundingBox avoid) {
+        if (avoid != null && avoid.clone().expand(12, 400, 12).contains(cx, avoid.getCenterY(), cz)) {
+            return null;
+        }
+        int reach = (int) Math.ceil(Math.max(POOL_X, POOL_Z)) + 1;
+        int lowest = Integer.MAX_VALUE;
+        int level = Integer.MIN_VALUE;
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                if (!inOval(dx, dz, POOL_X + 1.5, POOL_Z + 1.5)) {
+                    continue;
+                }
+                // The top of the ground or of the water, under any tree.
+                int y = world.getHighestBlockYAt(cx + dx, cz + dz, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+                while (y > world.getMinHeight() && Tag.LOGS.isTagged(world.getBlockAt(cx + dx, y, cz + dz).getType())) {
+                    y--;
+                }
+                lowest = Math.min(lowest, y);
+                level = Math.max(level, y);
+            }
+        }
+        if (level - lowest > 10 || level >= world.getMaxHeight() - 16) {
+            return null;
+        }
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                if (!inOval(dx, dz, POOL_X + 1.5, POOL_Z + 1.5)) {
+                    continue;
+                }
+                boolean pool = inOval(dx, dz, POOL_X, POOL_Z);
+                boolean deep = inOval(dx, dz, DEEP_X, DEEP_Z);
+                for (int y = level + 1; y <= level + 8; y++) {
+                    Block above = world.getBlockAt(cx + dx, y, cz + dz);
+                    if (!above.getType().isAir()) {
+                        above.setType(Material.AIR, false);
+                    }
+                }
+                // Stone from three blocks under the surface up to it; the pool itself is cut into that.
+                for (int y = level - 3; y <= level; y++) {
+                    boolean lava = pool && (y == level || (deep && y == level - 1));
+                    world.getBlockAt(cx + dx, y, cz + dz).setType(lava ? Material.LAVA : Material.STONE, false);
+                }
+            }
+        }
+        return level;
+    }
+
     /** Stone where the block would let lava through, burn, or fall into it. */
     private static void wall(Block block) {
         Material type = block.getType();

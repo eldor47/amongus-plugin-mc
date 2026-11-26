@@ -4,6 +4,40 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-25: version 1.6.4
+
+Version 1.6.3.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.4.jar`. Remove
+the older jar from `plugins` when you upload it. The datapack changed, so **restart the server
+twice**: the first start replaces the datapack, the second one loads it.
+
+### Added
+- **The match starts near a stronghold.** The seed type's structure stands 400 to 600 blocks
+  from the nearest of the game's strongholds, so the whole run fits in a small world. The
+  stronghold is the game's own, where the game put it: eyes of ender and Ninjabrain Bot work
+  as in any world. `world.custom-generation.stronghold-distance` sets the two distances;
+  `0` starts near the middle of the world as before.
+- **A world border round the start and the stronghold.** `world.border-size-chunks` is now
+  `64` (1024 blocks) in a new `config.yml`. With the start near a stronghold the border is
+  drawn round both, is made wider where they would not fit with 160 blocks to spare, and
+  stays up all match. **A `config.yml` you already have keeps its own value**, which was `0`
+  (no border) unless you changed it: set it there.
+- **A shipwreck or a buried treasure near a stronghold.** Strongholds lie inland, so all
+  three of the first ring are tried and the coast may be up to twice the distance out.
+- **A lava basin as the very last resort.** On a rock in the sea, where no lake and no pool
+  fits, a basin of stone is built on whatever is there, the nearest place first.
+
+### Changed
+- **The datapack's village, ruined portal and desert temple can stand anywhere**, not only
+  near the middle of the world: the datapack offers a place in every 12 by 12 chunks, and the
+  plugin lets the first one through inside the area it has picked.
+- **The compass, the hints and the tasks know where the plugin's structure stands** and no
+  longer ask the game for it.
+
+### Fixed
+- Nothing that was released: but a search for one of the plugin's own structures over a wide
+  area would have brought the server to a standstill with the new datapack, and the compass
+  made such searches. They are gone.
+
 ## 2026-11-25: version 1.6.3.1
 
 The jar is `speedrunimpostor-1.6.3.1.jar`; remove the older one from `plugins`. The datapack

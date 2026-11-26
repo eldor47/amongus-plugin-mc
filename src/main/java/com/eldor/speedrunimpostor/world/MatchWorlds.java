@@ -216,20 +216,49 @@ public final class MatchWorlds implements Listener {
         // Smaller than this and the border would cut through the meeting platform above spawn.
         int size = Math.max(MIN_BORDER_CHUNKS, chunks) * 16;
         Location spawn = spawnPoint(overworld);
-        overworld.getWorldBorder().setCenter(spawn.getX(), spawn.getZ());
+        double x = spawn.getX();
+        double z = spawn.getZ();
+        // A match that starts near a stronghold has its border round both: halfway between
+        // them, and wide enough for the two with room to spare, whatever the setting says.
+        Location hold = plugin.customGen().stronghold(overworld);
+        strongholdInside = hold != null;
+        if (hold != null) {
+            x = (spawn.getX() + hold.getX()) / 2;
+            z = (spawn.getZ() + hold.getZ()) / 2;
+            int needed = (int) Math.ceil(Math.max(Math.abs(spawn.getX() - hold.getX()), Math.abs(spawn.getZ() - hold.getZ()))) + 2 * BORDER_ROOM;
+            if (needed > size) {
+                plugin.getLogger().info("World border: " + size + " blocks across does not hold the start and the stronghold with " + BORDER_ROOM
+                        + " blocks to spare, so it is " + needed + " across for this match.");
+                size = needed;
+            }
+            plugin.getLogger().info("World border: " + size + " blocks across around " + Math.round(x) + ", " + Math.round(z)
+                    + ", with the start and the stronghold inside.");
+        }
+        overworld.getWorldBorder().setCenter(x, z);
         overworld.getWorldBorder().setSize(size);
         if (nether != null) {
             // The Nether's border sits over the same place, and is as wide in Nether blocks.
-            nether.getWorldBorder().setCenter(spawn.getX() / 8.0, spawn.getZ() / 8.0);
+            nether.getWorldBorder().setCenter(x / 8.0, z / 8.0);
             nether.getWorldBorder().setSize(size);
         }
         borderOn = true;
         return size;
     }
 
+    /** What the announcement of the border ends with: what it holds, or when it goes. */
+    public String borderNote() {
+        return strongholdInside ? " The start and the stronghold are inside it."
+                : " It is centred on spawn." + (plugin.settings().borderOpens ? " It goes away when the first eye of ender is crafted." : "");
+    }
+
     public boolean borderOn() {
         return borderOn;
     }
+
+    /** True when the border was drawn round the start and a stronghold, and so has no need to go. */
+    private boolean strongholdInside;
+    /** How much room the start and the stronghold each have to the border at the least, in blocks. */
+    private static final int BORDER_ROOM = 160;
 
     /** Takes the border away in both dimensions. */
     public void openBorder() {
@@ -250,7 +279,8 @@ public final class MatchWorlds implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCraft(CraftItemEvent event) {
-        if (!borderOn || !plugin.settings().borderOpens || !plugin.game().isActive()
+        // A border that has the stronghold inside it stays.
+        if (!borderOn || strongholdInside || !plugin.settings().borderOpens || !plugin.game().isActive()
                 || event.getRecipe().getResult().getType() != Material.ENDER_EYE) {
             return;
         }
