@@ -77,6 +77,8 @@ public final class TaskManager implements Listener {
         COLLECT, MINE, SMELT, CRAFT, KILL, FIND_STRUCTURE, ENTER, SHEAR, RIDE, TRADE, BREED, PEARL,
         /** Done at a site: bring items to the depot, light the signal fire, dig up the cache, kill the mob at the den. */
         DELIVER, LIGHT, DIG, BOUNTY,
+        /** Done at the Parkour House: get from its start plate to its finish plate. */
+        PARKOUR,
         /** Ghosts only: stay close to living players. */
         WATCH,
         /** Ghosts only: fly into a block. */
@@ -177,13 +179,15 @@ public final class TaskManager implements Listener {
 
         private boolean hasTargets() {
             return type == TaskType.PEARL || type == TaskType.WATCH || type == TaskType.LIGHT || type == TaskType.DIG
+                    || type == TaskType.PARKOUR
                     || mob != null || edible || hostile || animal || !materials.isEmpty() || !entities.isEmpty()
                     || !structures.isEmpty() || !dimensions.isEmpty();
         }
 
         /** The name without the words that only say where it is done, for where there is little room. */
         public String brief() {
-            return site() == null ? name : name.replace(" to the Depot", "").replace(" at the Dig Site", "");
+            return site() == null ? name : name.replace(" to the Depot", "").replace(" at the Dig Site", "")
+                    .replace(" at the Parkour House", "");
         }
 
         /** The kind of site this task is done at, or null for a task that is done anywhere. */
@@ -193,6 +197,7 @@ public final class TaskManager implements Listener {
                 case LIGHT -> Sites.Kind.FIRE;
                 case DIG -> Sites.Kind.DIG;
                 case BOUNTY -> Sites.Kind.DEN;
+                case PARKOUR -> Sites.Kind.PARKOUR;
                 default -> null;
             };
         }
@@ -242,6 +247,8 @@ public final class TaskManager implements Listener {
                     return Material.FLINT_AND_STEEL;
                 case DIG:
                     return Material.IRON_SHOVEL;
+                case PARKOUR:
+                    return Material.GOLDEN_BOOTS;
                 case BOUNTY: {
                     Material egg = mob == null ? null : Material.matchMaterial(mob.name() + "_SPAWN_EGG");
                     return egg != null ? egg : Material.IRON_SWORD;
@@ -522,7 +529,8 @@ public final class TaskManager implements Listener {
             return null;
         }
         int amount = raw.get("amount") instanceof Number number ? Math.max(1, number.intValue()) : 1;
-        if (type == TaskType.FIND_STRUCTURE || type == TaskType.ENTER || type == TaskType.LIGHT || type == TaskType.DIG) {
+        if (type == TaskType.FIND_STRUCTURE || type == TaskType.ENTER || type == TaskType.LIGHT || type == TaskType.DIG
+                || type == TaskType.PARKOUR) {
             amount = 1;
         }
         Stage stage = Stage.ANY;
@@ -1413,6 +1421,25 @@ public final class TaskManager implements Listener {
                 advance(pd, task, 1);
             }
         }
+    }
+
+    /** The course of a Parkour House was finished. True when that was a task of this player's, and it counted. */
+    boolean parkoured(Player player, Sites.Site site) {
+        if (!holds(player, site)) {
+            return false;
+        }
+        PlayerData pd = doer(player, true);
+        if (pd == null) {
+            return false;
+        }
+        boolean any = false;
+        for (PlayerTask task : List.copyOf(pd.tasks)) {
+            if (task.def.type == TaskType.PARKOUR && task.site == site) {
+                advance(pd, task, 1);
+                any = true;
+            }
+        }
+        return any;
     }
 
     /** The cache of a dig site was opened. True when that was a task of this player's. */

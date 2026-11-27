@@ -69,6 +69,26 @@ public final class SitesMenu implements ClickMenu {
                     }
                 }
             }
+            if (site.kind == Sites.Kind.PARKOUR && pd != null && pd.alive && sites.parkour().teleports()) {
+                boolean there = sites.parkour().visiting(player);
+                boolean mine = pd.tasks.stream().anyMatch(task -> task.site == site);
+                String refusal = there ? null : sites.parkour().refusal(player);
+                if (there) {
+                    lore.add(Icons.line("<green>Click to be taken back where you came from."));
+                } else if (refusal == null) {
+                    lore.add(Icons.line("<green>Click to be taken there. <gray>You are taken back afterwards."));
+                } else if (mine) {
+                    lore.add(Icons.line(refusal));
+                } else {
+                    lore.add(Icons.line("<dark_gray>With a task here you can be taken there and back."));
+                }
+                if (there || refusal == null) {
+                    menu.actions.put(i, () -> {
+                        player.closeInventory();
+                        sites.parkour().command(player, new String[0]);
+                    });
+                }
+            }
             menu.inventory.setItem(i, Icons.item(site.kind.icon, Icons.line(site.kind.color + "<title>", "title", site.kind.title), lore));
         }
         if (near.isEmpty()) {
@@ -100,6 +120,7 @@ public final class SitesMenu implements ClickMenu {
             case FIRE -> "Light it with flint and steel. Its smoke shows from far off.";
             case DIG -> "Dig down to the buried cache and open it.";
             case DEN -> "A bounty waits here for whoever is sent to kill it.";
+            case PARKOUR -> "Step on the start plate, then reach the finish plate.";
         };
     }
 }

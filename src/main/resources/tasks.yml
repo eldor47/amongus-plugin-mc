@@ -2,7 +2,8 @@
 #
 # Every player holds a few tasks at a time, and each of them is done at a site: a marked place
 # the plugin builds near the players. Bring something to the Depot, light the Signal Fire, dig
-# up the cache at the Dig Site, kill the bounty that waits at the Bounty Den.
+# up the cache at the Dig Site, kill the bounty that waits at the Bounty Den, finish the course
+# in the Parkour House.
 # Finishing one pays an item and brings a new task. Every task a crewmate finishes fills the
 # crew's meter, which pays out clues about the impostor and items for everyone, and can open
 # the way to the next part of the run (tasks.locks in config.yml).
@@ -52,6 +53,7 @@ nearby:
 #   Dig Site     a cache buried under marked ground. A DIG task wants it dug up and opened.
 #                The ground is put back afterwards.
 #   Bounty Den   where the mob of a BOUNTY task waits.
+#   Parkour House  a building with a course in it, for PARKOUR tasks. See "parkour" below.
 # A kind of site is only built when the list of tasks has one for it. The blocks of a site
 # cannot be broken. In a world that is kept after the match the ground is put back as it was.
 sites:
@@ -69,17 +71,54 @@ sites:
     fire: item/campfire
     dig: item/iron_shovel
     den: item/bone
+    parkour: item/golden_boots
   fire-seconds: 45                # how long the Signal Fire burns before it goes out
   dig-depth: 6                    # how deep the cache of a Dig Site lies, in blocks
+  # The Parkour House. One stands in the Overworld of a match, near the first set of sites. A
+  # course starts at one plate and ends at another: step on the start, reach the finish without
+  # leaving the house. Nothing in the house can be broken or built on, and no mob spawns in it.
+  # A player with a parkour task is taken there with /parkour or from the list of sites on the
+  # tablet, and is taken back to where they were once they have finished, or when they leave.
+  #
+  # Your own house: build it, select all of it with WorldEdit, //copy, //schem save <name>, and
+  # copy the file from plugins/WorldEdit/schematics to plugins/SpeedrunImpostor/parkour. With
+  # several files there a match picks one at random. A house needs at least one start plate and
+  # one finish plate, and its lowest layer is laid level with the ground. WorldEdit has to be on
+  # the server for this. /impostor parkour lists the files and says which can be used.
+  parkour:
+    enabled: true
+    schematics: true              # use the .schem files in plugins/SpeedrunImpostor/parkour
+    built-in: true                # with no schematic to use, the plugin builds a tower of its own
+    jumps: 12                     # how many jumps the plugin's own tower has, 4 to 24
+    start: LIGHT_WEIGHTED_PRESSURE_PLATE   # the gold plate: a course starts here
+    finish: HEAVY_WEIGHTED_PRESSURE_PLATE  # the iron plate: and ends here
+    fall-damage: false            # false = a fall in the house does not hurt
+    teleport: true                # /parkour and the tablet take a player with a task there, and back
+    teleport-cooldown-seconds: 30 # the wait after coming back before going again
+    return-seconds: 2             # how long after the finish a player is taken back
+    # With WorldGuard on the server, a region is laid over the house for as long as it stands
+    # (sri_parkour_<set>). Nobody is a member, so nobody can build in it; these are its flags.
+    # "interact: allow" is what lets plates and doors work for players.
+    worldguard:
+      enabled: true
+      flags:
+        interact: allow
+        pvp: allow
+        mob-spawning: deny
+        creeper-explosion: deny
+        other-explosion: deny
+        tnt: deny
+        fire-spread: deny
 
-# What kind a new task is. These are shares: with the numbers below, 4 tasks in 11 are
-# deliveries, 3 are bounties, 2 are fires and 2 are digs. "plain" is for tasks that are done
+# What kind a new task is. These are shares: with the numbers below, 4 tasks in 13 are
+# deliveries, 3 are bounties, 2 are fires, 2 are digs and 2 are parkour. "plain" is for tasks that are done
 # anywhere (COLLECT, KILL and so on), which the plugin's own list does not have. 0 = never.
 mix:
   depot: 4
   den: 3
   fire: 2
   dig: 2
+  parkour: 2
   plain: 4
 
 # Bounties. A bounty that comes up as a task is its player's alone: the mob appears at the den
@@ -301,6 +340,7 @@ ghosts:
 #   DELIVER  bring <amount> matching items to the Depot and right-click its barrel; they are taken
 #   LIGHT    light the Signal Fire          DIG      dig up the cache at the Dig Site and open it
 #   BOUNTY   kill the mob that waits at the Bounty Den
+#   PARKOUR  get from the start plate of the Parkour House to its finish plate
 # Types that are done anywhere, for a list of your own (their share is "plain" under "mix"):
 #   COLLECT  hold <amount> matching items at once      KILL     kill matching mobs
 #   CRAFT    craft matching items                      SMELT    take matching items out of a furnace
@@ -312,12 +352,15 @@ ghosts:
 #          "@hostile" (any monster); "@animal" (any animal); the start of a structure's name
 #          (village, fortress, bastion, stronghold).
 # A player is never dealt a task they hold already, holds one task at a time for the fire, the
-# dig and the den and up to two for the depot, and gets a task they have not had this match as
+# dig, the den and the house and up to two for the depot, and gets a task they have not had this match as
 # long as there is one of that kind.
 pool:
   # ---- The Signal Fire and the Dig Site: the same in every dimension ----
   - {id: signal_fire, name: "Light the Signal Fire", type: LIGHT, stage: any, difficulty: medium}
   - {id: dig_cache, name: "Dig up the cache at the Dig Site", type: DIG, stage: any, difficulty: medium}
+
+  # ---- The Parkour House, which stands in the Overworld ----
+  - {id: parkour, name: "Finish the course at the Parkour House", type: PARKOUR, stage: overworld, difficulty: medium}
 
   # ---- Deliveries, Overworld, easy: the first minutes of a run ----
   - {id: logs, name: "Bring 16 logs to the Depot", type: DELIVER, amount: 16, targets: ["#logs"], stage: overworld, difficulty: easy, icon: OAK_LOG}

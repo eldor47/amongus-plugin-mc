@@ -4,6 +4,59 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.14
+
+Version 1.6.13.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.14.jar`.
+Remove the older jar from `plugins` when you upload it. One restart. Nothing has to change
+in your files, with one exception: a `tasks.yml` you have edited needs the parkour task added
+to its `pool` (the line is below), or no house is built.
+
+### Added
+- **The Parkour House**, a new kind of site and a new kind of task: "Finish the course at the
+  Parkour House". One stands in the Overworld of a match, near the spawn, with its name over
+  the roof, a column of light and golden boots on the locator bar.
+- **The course** starts at a gold pressure plate and ends at an iron one. Step on the start,
+  reach the finish: the task is done and the time is shown. Leaving the house, a pearl, an
+  elytra or a mount ends the attempt.
+- **There and back.** `/parkour`, or a click on the house in the tablet's list of sites, takes
+  a player who holds the task to the start plate. Two seconds after the finish they are back
+  where they were. `/parkour` again, or walking out of the house, takes them back sooner, and
+  then the next trip waits 30 seconds. From the Overworld only; the task is not dealt in the
+  Nether or the End.
+- **Your own house, from a WorldEdit schematic.** Build it, select it, `//copy`,
+  `//schem save <name>`, and copy the file to `plugins/SpeedrunImpostor/parkour`. A match
+  pastes one of the files there, picked at random. It needs a start plate and a finish plate.
+  `/impostor parkour` lists the files, says which can be used and why not for the others, and
+  where the house of the match in progress is.
+- **With no schematic** the plugin builds a tower of its own, nine blocks across, with a
+  course of twelve jumps round the inside of its walls that is laid out anew for every match.
+- **A WorldGuard region** over the house while it stands (`sri_parkour_1`), with flags you
+  can change: plates and doors work, no mobs, no explosions, no fire. The plugin also removes
+  the folders WorldGuard keeps for match worlds that no longer exist.
+- **Neither plugin is needed.** Both are optional (`softdepend`): without WorldEdit the house
+  is the plugin's tower, and the plugin protects the house itself with or without WorldGuard.
+  Nothing in it can be broken, built on or blown up, no mob spawns in it and a fall does not
+  hurt.
+- `sites.parkour` in `tasks.yml` has all of it: `enabled`, `schematics`, `built-in`, `jumps`,
+  the two plates (`start`, `finish`), `fall-damage`, `teleport`, the wait and the return, and
+  the WorldGuard flags. `mix.parkour` is how often a new task is a parkour task (2 in 13).
+- For a `tasks.yml` of your own, the task to add under `pool`:
+  `- {id: parkour, name: "Finish the course at the Parkour House", type: PARKOUR, stage: overworld, difficulty: medium}`
+
+### Tested
+- With bots, on the plugin's own tower, 28 checks: the house and its plates, there and back, the finish
+  without the start, coming in without the teleport, leaving the house (by a pearl through
+  the door), the wait, `/parkour leave`, a meeting while a player is in the house, a block of
+  the house against a player in creative mode, fall damage, and leaving the server from the
+  house.
+- With WorldEdit 7.4.6 and WorldGuard 7.0.21 on the server, 16 checks: a house built with commands,
+  saved with `//schem save` by a player and pasted by a match; a schematic without a finish
+  plate refused; the region and its flags; the folders of old match worlds removed.
+- In a world that is kept, the ground is back after the match. The suite for the other
+  sites still passes (56 checks).
+- Not tested: the jumps of the tower by a person. The bots are set down on the plates; they
+  cannot jump. The course is laid out from three jumps that are known to be possible.
+
 ## 2026-11-27: version 1.6.13.2
 
 Version 1.6.13.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.13.2.jar`.

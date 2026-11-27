@@ -71,7 +71,9 @@ public final class Sites implements Listener {
         DEPOT("Depot", Material.BARREL, 0xE8C05A, "<yellow>", 1, 3.5),
         FIRE("Signal Fire", Material.CAMPFIRE, 0xFF8A3D, "<gold>", 1, 3.9),
         DIG("Dig Site", Material.IRON_SHOVEL, 0xB98A5A, "<#c9a27a>", 1, 2.4),
-        DEN("Bounty Den", Material.SKELETON_SKULL, 0xE0483A, "<red>", 2, 4.4);
+        DEN("Bounty Den", Material.SKELETON_SKULL, 0xE0483A, "<red>", 2, 4.4),
+        /** A building with a course in it, which {@link Parkour} puts up. */
+        PARKOUR("Parkour House", Material.GOLDEN_BOOTS, 0x5BD16A, "<green>", 0, 1);
 
         /** "Depot": what the site is called. In a sentence it is "the Depot". */
         public final String title;
@@ -96,6 +98,7 @@ public final class Sites implements Listener {
                 case "DEPOT" -> "block/barrel_side";
                 case "FIRE" -> "item/campfire";
                 case "DIG" -> "item/iron_shovel";
+                case "PARKOUR" -> "item/golden_boots";
                 default -> "item/bone";
             };
         }
@@ -153,6 +156,10 @@ public final class Sites implements Listener {
         private int refillAt = -1;
         /** DIG: true from the moment the cache is taken until the ground is back. */
         private boolean emptied;
+        /** PARKOUR: where a player is set down in the house. */
+        private Location arrive;
+        /** The height the column of light starts over: the ground, or the roof of a house. */
+        private int top;
 
         private Site(Kind kind, int set, Block ground) {
             this.kind = kind;
@@ -161,6 +168,7 @@ public final class Sites implements Listener {
             this.x = ground.getX();
             this.y = ground.getY();
             this.z = ground.getZ();
+            this.top = ground.getY();
         }
 
         public World world() {
@@ -169,7 +177,7 @@ public final class Sites implements Listener {
 
         /** Where a player stands when they are there. */
         public Location location() {
-            return new Location(world, x + 0.5, y + 1, z + 0.5);
+            return arrive != null ? arrive.clone() : new Location(world, x + 0.5, y + 1, z + 0.5);
         }
 
         /** "120, 64, -80" */
@@ -188,7 +196,8 @@ public final class Sites implements Listener {
 
         /** True for a block inside the space the site takes up, built on or not. */
         private boolean covers(Block block) {
-            if (block.getWorld() != world || Math.abs(block.getX() - x) > kind.radius || Math.abs(block.getZ() - z) > kind.radius) {
+            // A house looks after its own blocks.
+            if (kind == Kind.PARKOUR || block.getWorld() != world || Math.abs(block.getX() - x) > kind.radius || Math.abs(block.getZ() - z) > kind.radius) {
                 return false;
             }
             return block.getY() >= y - (kind == Kind.DIG ? digDepth : 0) && block.getY() <= y + 5;
@@ -224,6 +233,7 @@ public final class Sites implements Listener {
 
     private final SpeedrunImpostorPlugin plugin;
     private final TaskManager tasks;
+    private final Parkour parkour;
     private final List<Zone> zones = new ArrayList<>();
     private final Map<Pos, Site> owned = new HashMap<>();
     /** Counts up whenever the sites are cleared, so that a set still being placed knows it is no longer wanted. */
@@ -248,6 +258,64 @@ public final class Sites implements Listener {
     Sites(SpeedrunImpostorPlugin plugin, TaskManager tasks) {
         this.plugin = plugin;
         this.tasks = tasks;
+        this.parkour = new Parkour(plugin, tasks, this);
+    }
+
+    /** The Parkour House: the site that is a building. */
+    public Parkour parkour() {
+        return parkour;
+    }
+
+    int generation() {
+        return generation;
+    }
+
+    int minDistance() {
+        return minDistance;
+    }
+
+    int maxDistance() {
+        return maxDistance;
+    }
+
+    /** True when a site stands in this rectangle or within this many blocks of it. */
+    boolean near(World world, int minX, int minZ, int maxX, int maxZ, int margin) {
+        for (Zone zone : zones) {
+            for (Site site : zone.sites) {
+                if (site.world == world && site.x >= minX - margin && site.x <= maxX + margin && site.z >= minZ - margin && site.z <= maxZ + margin) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A house was put up for this set: it becomes one of its sites, with a name over its roof, a
+     * place on the locator bar and a column of light like the others. Null when the set is gone.
+     */
+    Site addHouse(int set, Block under, Location arrive, Location labelAt, int top) {
+        Zone zone = null;
+        for (Zone candidate : zones) {
+            if (candidate.number == set && candidate.world == under.getWorld()) {
+                zone = candidate;
+            }
+        }
+        if (zone == null) {
+            return null;
+        }
+        Site site = new Site(Kind.PARKOUR, set, under);
+        site.arrive = arrive.clone();
+        site.top = top;
+        label(site, labelAt);
+        if (locator) {
+            mark(site);
+        }
+        zone.sites.add(site);
+        if (zone.ready) {
+            tasks.sitesReady(zone.world);
+        }
+        return site;
     }
 
     void load(YamlConfiguration file) {
@@ -275,6 +343,7 @@ public final class Sites implements Listener {
         if (plugin.faces() != null) {
             plugin.faces().sitesChanged();
         }
+        parkour.load(file);
         fireSeconds = Math.max(5, file.getInt("sites.fire-seconds", 45));
         digDepth = Math.max(2, Math.min(12, file.getInt("sites.dig-depth", 6)));
         used = false;
@@ -313,6 +382,7 @@ public final class Sites implements Listener {
      */
     void clear(boolean restore) {
         generation++;
+        parkour.clear(restore);
         for (Zone zone : zones) {
             for (Site site : zone.sites) {
                 Entity label = site.label == null ? null : Bukkit.getEntity(site.label);
@@ -408,9 +478,12 @@ public final class Sites implements Listener {
         zones.add(zone);
         List<Kind> kinds = new ArrayList<>();
         for (Kind kind : Kind.values()) {
-            if (tasks.usesSite(kind)) {
+            if (kind != Kind.PARKOUR && tasks.usesSite(kind)) {
                 kinds.add(kind);
             }
+        }
+        if (tasks.usesSite(Kind.PARKOUR)) {
+            parkour.raise(centre, zone.number, generation);
         }
         place(zone, kinds, 0, 0, ThreadLocalRandom.current().nextDouble(Math.PI * 2), generation);
     }
@@ -486,6 +559,9 @@ public final class Sites implements Listener {
                     return null;
                 }
             }
+        }
+        if (parkour.claims(world, x, z, 10)) {
+            return null;
         }
         Block ground;
         if (world.getEnvironment() == World.Environment.NETHER) {
@@ -607,7 +683,7 @@ public final class Sites implements Listener {
                     case DEPOT -> palette.depotFloor();
                     case FIRE -> palette.fireFloor();
                     case DIG -> palette.digTop();
-                    case DEN -> palette.denFloor()[random.nextInt(palette.denFloor().length)];
+                    default -> palette.denFloor()[random.nextInt(palette.denFloor().length)];
                 });
                 for (int up = 1; up <= 4; up++) {
                     Block space = top.getRelative(0, up, 0);
@@ -654,8 +730,20 @@ public final class Sites implements Listener {
                     set(site, foot.getRelative(0, 2, 0), palette.light());
                 }
             }
+            default -> {
+            }
         }
-        site.label = ground.getWorld().spawn(site.location().add(0, kind.labelHeight - 1, 0), TextDisplay.class, entity -> {
+        label(site, site.location().add(0, kind.labelHeight - 1, 0));
+        if (locator) {
+            mark(site);
+        }
+        zone.sites.add(site);
+    }
+
+    /** The name of a site, floating where it can be read from the ground. */
+    private void label(Site site, Location at) {
+        Kind kind = site.kind;
+        site.label = site.world.spawn(at, TextDisplay.class, entity -> {
             entity.text(Text.mm(kind.color + "<bold>" + kind.title));
             entity.setBillboard(Display.Billboard.CENTER);
             entity.setSeeThrough(true);
@@ -666,10 +754,6 @@ public final class Sites implements Listener {
             entity.setPersistent(true);
             plugin.tag(entity);
         }).getUniqueId();
-        if (locator) {
-            mark(site);
-        }
-        zone.sites.add(site);
     }
 
     /**
@@ -754,7 +838,7 @@ public final class Sites implements Listener {
         if (near.isEmpty()) {
             return;
         }
-        Location middle = new Location(site.world, site.x + 0.5, site.y + 17, site.z + 0.5);
+        Location middle = new Location(site.world, site.x + 0.5, site.top + 17, site.z + 0.5);
         new ParticleBuilder(Particle.DUST).location(middle).offset(0.15, 7, 0.15).count(36).extra(0)
                 .color(site.kind.beam, 2.6f).force(true).receivers(near).spawn();
         new ParticleBuilder(Particle.END_ROD).location(middle).offset(0.1, 7, 0.1).count(8).extra(0)
@@ -766,7 +850,8 @@ public final class Sites implements Listener {
     /** The nearest finished site of this kind that is close enough to send this player to, or null. */
     public Site nearest(Location from, Kind kind) {
         Site best = null;
-        double bestDistance = leaveRange();
+        // A player is taken to the house and back, so it is never too far while it is in their world.
+        double bestDistance = kind == Kind.PARKOUR ? Double.MAX_VALUE : leaveRange();
         for (Zone zone : zones) {
             if (!zone.ready || zone.world != from.getWorld()) {
                 continue;
@@ -784,6 +869,9 @@ public final class Sites implements Listener {
 
     /** True when the site is too far from the player for a task there to be kept: another world, or left behind. */
     public boolean leftBehind(Player player, Site site) {
+        if (site.kind == Kind.PARKOUR) {
+            return player.getWorld() != site.world;
+        }
         return player.getWorld() != site.world || flat(player.getLocation(), site.location()) > leaveRange() + 60;
     }
 

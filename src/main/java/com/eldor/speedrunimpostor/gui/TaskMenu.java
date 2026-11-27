@@ -136,6 +136,9 @@ public final class TaskMenu implements ClickMenu {
                             "site", task.site.name(), "coords", task.site.coords()));
                     lore.add(Icons.line("<dark_gray><away>", "away", Sites.away(player.getLocation(), task.site)));
                     lore.add(Icons.line("<gray>" + SitesMenu.about(task.site.kind)));
+                    if (task.site.kind == Sites.Kind.PARKOUR && tasks.sites().parkour().teleports()) {
+                        lore.add(Icons.line("<green>/parkour <gray>takes you there, and back afterwards."));
+                    }
                 }
                 String pays = tasks.rewardAbout(task.def.difficulty);
                 if (!pays.isEmpty()) {

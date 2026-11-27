@@ -47,7 +47,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class MatchWorlds implements Listener {
 
     /** Every folder this class creates, and so every folder it is willing to delete, starts with this. */
-    private static final String PREFIX = "sri_match_";
+    public static final String PREFIX = "sri_match_";
     /** Chunks around spawn generated before players are sent in (radius, so 7 x 7). */
     private static final int PRELOAD_RADIUS = 3;
 

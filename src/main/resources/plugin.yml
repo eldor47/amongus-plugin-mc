@@ -4,11 +4,13 @@ main: com.eldor.speedrunimpostor.SpeedrunImpostorPlugin
 api-version: '26.3'
 description: Co-op Ender Dragon speedrun where one player is secretly the impostor
 author: eldor
+# Neither is needed. With WorldEdit a Parkour House can be a schematic; with WorldGuard it gets a region.
+softdepend: [WorldEdit, FastAsyncWorldEdit, WorldGuard]
 
 commands:
   impostor:
     description: Admin controls for the Speedrun Impostor game
-    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|sites|bounty|reload|set|unset>
+    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|sites|parkour|bounty|reload|set|unset>
     aliases: [sri, speedrunimpostor]
     permission: speedrunimpostor.admin
   eliminate:
@@ -52,6 +54,10 @@ commands:
   sites:
     description: Where the task sites are - the Depot, the Signal Fire, the Dig Site and the Bounty Den
     usage: /sites
+    permission: speedrunimpostor.play
+  parkour:
+    description: Go to the Parkour House when one of your tasks is there, and back again
+    usage: /parkour [leave]
     permission: speedrunimpostor.play
   seedvote:
     description: Call a vote for a new seed early in a match, or vote in one

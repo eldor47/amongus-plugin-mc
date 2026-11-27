@@ -391,7 +391,8 @@ The server runs in online mode, so each tester needs their own Minecraft account
   [sabotaging](#eliminated-impostors-keep-sabotaging) from a menu of their own.
 - **Tasks**: every player holds three at a time, and each one is done at a
   [site](#sites): a marked place near the players. Bring 16 logs to the Depot, light the
-  Signal Fire, dig up the cache at the Dig Site, kill the bounty at the Bounty Den.
+  Signal Fire, dig up the cache at the Dig Site, kill the bounty at the Bounty Den, finish
+  the course in the [Parkour House](#the-parkour-house).
   Finishing one pays an item, better the harder the task was, and brings a new task, so
   players who are not carrying the run always have something useful to do. Every finished
   task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %.
@@ -626,6 +627,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
 | `/impostor stats` | admin | Every player's numbers for the match in progress, a line for each stat. See [Player stats and clues](#player-stats-and-clues) |
 | `/impostor sites` | admin | Where the [sites](#sites) of the match in progress are, set by set |
+| `/impostor parkour` | admin | The schematics for the [Parkour House](#the-parkour-house), which can be used, and where the house of this match is |
 | `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
 | `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
 | `/impostor reload` | admin | Reload `config.yml` |
@@ -644,6 +646,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/stats` | players | Everyone's numbers for the match: what they collected, killed, opened and traded |
 | `/sites` | players | The sites in the dimension you are in, nearest first, with their coordinates |
 | `/seedvote [yes\|no]` | players | Call a vote for a new seed in the first minutes of a match, or vote in one |
+| `/parkour [leave]` | players | With a parkour task: to the [Parkour House](#the-parkour-house), and back to where you were |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -660,7 +663,7 @@ Every player holds three tasks at a time. They are in a file of their own,
 [`tasks.yml`](src/main/resources/tasks.yml), next to `config.yml`.
 
 - **Every task is done at a site.** A [site](#sites) is a marked place the plugin builds
-  near the players, and a task names the one it belongs to. There are four kinds of task:
+  near the players, and a task names the one it belongs to. There are five kinds of task:
 
   | Task | Done by |
   |---|---|
@@ -668,6 +671,7 @@ Every player holds three tasks at a time. They are in a file of their own,
   | **Signal fire** | Lighting the Signal Fire with flint and steel or a fire charge. If it is burning already, the same click keeps it going and counts |
   | **Dig** | Digging down through the marked ground of the Dig Site to the cache six blocks under it, and opening that |
   | **Bounty** | Killing the named mob that waits at the Bounty Den. See [Bounties](#bounties) |
+  | **Parkour** | Stepping on the start plate of the Parkour House and reaching its finish plate. `/parkour` takes you there and back. See [The Parkour House](#the-parkour-house) |
 
 - **Where it is, is on the tablet.** Hover over a task for its site, the coordinates and how
   far it is in which direction. The sidebar shows the same in short beside each task: "84m"
@@ -724,7 +728,8 @@ what is told and handed out at which percentage.
 ### Sites
 
 A site is a marked place where tasks are done: a few blocks, its name floating over it and a
-column of light above that. There are four kinds, and a set has one of each:
+column of light above that. There are four kinds that a set has one of each of, and a fifth,
+the [Parkour House](#the-parkour-house), that a match has one of:
 
 | Site | What it is | What is done there |
 |---|---|---|
@@ -742,7 +747,8 @@ column of light above that. There are four kinds, and a set has one of each:
   dimension.
 - **They are on the locator bar**, the strip above the hotbar, beside the other players, each
   with a texture of the game itself: the side of a barrel for the Depot, the campfire for the
-  Signal Fire, the iron shovel for the Dig Site and a bone for the Bounty Den. Turn towards
+  Signal Fire, the iron shovel for the Dig Site, a bone for the Bounty Den and golden boots
+  for the Parkour House. Turn towards
   one and walk. A site is on the bar from as far as a task for it is kept, 370 blocks with
   the distances as they ship, so the sites of a set that was left behind are off it.
   `sites.locator-bar: false` in `tasks.yml` takes them off the bar.
@@ -768,6 +774,76 @@ column of light above that. There are four kinds, and a set has one of each:
 locator bar (`locator-bar`), how long the fire burns and how deep the cache lies. `sites.enabled: false` builds none; a list that
 only has site tasks then deals nothing. A kind of site is only built when the list has a
 task for it.
+
+### The Parkour House
+
+A building with a course in it, and a kind of task of its own: "Finish the course at the
+Parkour House". One stands in the Overworld of a match, 50 to 120 blocks from the spawn like
+the first set of sites, with its name over the roof, a column of light and a place on the
+locator bar.
+
+- **The course** starts at a gold pressure plate and ends at an iron one. Step on the start,
+  reach the finish, and the task is done; the time it took is shown. Leaving the house, a
+  pearl, an elytra or a mount ends the attempt, and it starts again at the start plate. The
+  finish alone does nothing.
+- **There and back.** A player who holds the task is taken to the start plate with
+  `/parkour`, or with a click on the house in the tablet's list of sites. Two seconds after
+  the finish they are back where they were. `/parkour` again, or walking out of the house,
+  takes them back before that, and then there is a wait of 30 seconds before the next trip.
+  Only from the Overworld: the task is not dealt in the Nether or the End, and one that is
+  held there is replaced like any other task of the wrong dimension.
+- **Walking there works too.** Whoever walks in can run the course, and is not taken
+  anywhere afterwards.
+- **A meeting** seats a player who is in the house like everyone else and puts them back in
+  it afterwards. A player who leaves the server from the house joins again where they were
+  taken from.
+- **The house is spared.** Nothing in it can be broken, built on or blown up, no mob spawns
+  in it, and a fall in it does not hurt. The impostor can still kill there: it is a building
+  with one door and nobody else in it.
+- **Your own house.** Build one, select all of it with WorldEdit, `//copy`,
+  `//schem save <name>`, and copy the file from `plugins/WorldEdit/schematics` to
+  `plugins/SpeedrunImpostor/parkour`. A match pastes one of the files there, picked at
+  random. A house needs at least one start plate and one finish plate, is at most 64 blocks
+  across and 96 high, and its lowest layer is laid level with the ground. WorldEdit (or
+  FastAsyncWorldEdit) has to be on the server for this; `/impostor parkour` lists the files
+  and says which can be used, and why not for the others.
+- **With no schematic to use** the plugin builds a tower of its own: nine blocks across,
+  with blocks going round the inside of its walls and up, twelve jumps to a ledge under the
+  roof. Each jump is one or two blocks of air, on the level or one block up, and can be made
+  from a standing start. The course is laid out anew for every match.
+- **WorldGuard**, when it is on the server, gets a region over the house for as long as it
+  stands, `sri_parkour_1`. Nobody is a member, so nobody builds in it, and its flags are in
+  `tasks.yml`: plates and doors work (`interact: allow`), no mobs, no explosions, no fire.
+  WorldGuard keeps a folder of settings for every world, and a match world is a new one each
+  time; the plugin removes the folders of match worlds that are gone.
+- **Neither plugin is needed.** Without WorldEdit the house is the plugin's tower, and
+  without WorldGuard the plugin's own protection is all there is, which covers the same.
+
+`sites.parkour` in `tasks.yml`:
+
+```yaml
+sites:
+  parkour:
+    enabled: true
+    schematics: true              # use the .schem files in plugins/SpeedrunImpostor/parkour
+    built-in: true                # with no schematic to use, the plugin builds its tower
+    jumps: 12                     # how many jumps the tower has, 4 to 24
+    start: LIGHT_WEIGHTED_PRESSURE_PLATE   # the gold plate
+    finish: HEAVY_WEIGHTED_PRESSURE_PLATE  # the iron plate
+    fall-damage: false
+    teleport: true                # /parkour and the tablet take a player there and back
+    teleport-cooldown-seconds: 30
+    return-seconds: 2             # how long after the finish a player is taken back
+    worldguard:
+      enabled: true
+      flags: {interact: allow, pvp: allow, mob-spawning: deny, creeper-explosion: deny,
+              other-explosion: deny, tnt: deny, fire-spread: deny}
+```
+
+How often a new task is a parkour task is `mix.parkour`, 2 shares in 13 as it ships. A
+`tasks.yml` you have edited keeps its own list of tasks, which has no parkour task yet: add
+`- {id: parkour, name: "Finish the course at the Parkour House", type: PARKOUR, stage: overworld, difficulty: medium}`
+to its `pool`, and no house is built until you do.
 
 ### Bounties
 
@@ -879,6 +955,7 @@ chat; the log is kept either way.
 | `DELIVER` | Handing the items in at the Depot |
 | `LIGHT` | Lighting the Signal Fire |
 | `DIG` | Opening the cache of the Dig Site |
+| `PARKOUR` | Getting from the start plate of the [Parkour House](#the-parkour-house) to its finish plate |
 | `BOUNTY` | Killing the mob at the Bounty Den: `mob`, `title`, `health` in half hearts, `gear` (leather to netherite), `weapon`, and `amount` for more than one |
 | `COLLECT` | Holding the items at once |
 | `KILL` | Killing the mobs |
