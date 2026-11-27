@@ -62,6 +62,13 @@ sites:
   max-per-world: 6                # no more sets than this in one dimension
   beams: true                     # the column of light over each site
   locator-bar: true               # the sites on the locator bar, the strip above the hotbar
+  # What stands for each kind there: a texture of the game itself, named as in its files under
+  # assets/minecraft/textures, without ".png". The plugin has no pictures of its own for this.
+  locator-icons:
+    depot: block/barrel_side
+    fire: item/campfire
+    dig: item/iron_shovel
+    den: item/bone
   fire-seconds: 45                # how long the Signal Fire burns before it goes out
   dig-depth: 6                    # how deep the cache of a Dig Site lies, in blocks
 

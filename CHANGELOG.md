@@ -4,6 +4,31 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.12.1
+
+Version 1.6.12 is tagged and its jar kept; this one is `speedrunimpostor-1.6.12.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart.
+
+### Changed
+- **The sites on the locator bar are shown with the game's own textures.** 1.6.12 had four
+  small pictures drawn for it; those are gone. The Depot is the side of a barrel, the Signal
+  Fire the campfire, the Dig Site the iron shovel and the Bounty Den a bone.
+- **The plugin's pack has no picture for a site in it.** It tells the game which of its own
+  textures to draw on the bar, so a player sees them as their own resource pack has them.
+- `sites.locator-icons` in `tasks.yml` names another texture for a kind, as it is called in
+  the game's files under `assets/minecraft/textures`, for example `den: item/iron_sword`. A
+  `tasks.yml` you edited does not have the lines and gets the four above.
+
+### Tested
+- With bots: 15 checks, the ones of 1.6.12 and that the pack names a texture of the game for
+  each kind, has a style for each that asks for it, holds no picture of its own for a site,
+  and is built again when `tasks.yml` names another texture.
+- That the game takes such a pack was read out of the game's own code: it reads the list of
+  the bar's pictures from every pack and adds them up, and a line in it can name any one
+  texture. **It was not seen in a real client.** If it does not work there, a site shows as
+  a black and purple square on the bar: tell me, and `hud.locator-heads: false` makes them
+  coloured dots meanwhile.
+
 ## 2026-11-27: version 1.6.12
 
 Version 1.6.11.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.12.jar`.
@@ -12,8 +37,8 @@ pack once more when they join, because it has four new pictures in it.
 
 ### Added
 - **The sites are on the locator bar**, the strip above the hotbar, beside the other
-  players: a barrel for the Depot, a flame for the Signal Fire, a shovel for the Dig Site and
-  a skull for the Bounty Den. Turn towards one and walk.
+  players. Turn towards one and walk. (This version drew four small pictures for them;
+  1.6.12.1 uses the game's own textures instead.)
 - A site is on the bar from as far as a task for it is kept, 370 blocks with the distances
   as they ship. The sites of a set that was left behind drop off it, and those of a new set
   come onto it.

@@ -82,6 +82,8 @@ public final class Sites implements Listener {
         /** Half the width of what is built: 1 = three blocks across. */
         private final int radius;
         private final double labelHeight;
+        /** The texture of the game that stands for the kind on the locator bar, unless tasks.yml names another. */
+        private final String texture;
 
         Kind(String title, Material icon, int beam, String color, int radius, double labelHeight) {
             this.title = title;
@@ -90,6 +92,12 @@ public final class Sites implements Listener {
             this.color = color;
             this.radius = radius;
             this.labelHeight = labelHeight;
+            this.texture = switch (name()) {
+                case "DEPOT" -> "block/barrel_side";
+                case "FIRE" -> "item/campfire";
+                case "DIG" -> "item/iron_shovel";
+                default -> "item/bone";
+            };
         }
 
         public String configKey() {
@@ -232,6 +240,8 @@ public final class Sites implements Listener {
     private int maxPerWorld;
     private boolean beams;
     private boolean locator;
+    /** The texture of the game that stands for each kind on the locator bar: kind -> "minecraft:item/campfire". */
+    private Map<String, String> locatorIcons = Map.of();
     private int fireSeconds;
     private int digDepth;
 
@@ -248,6 +258,23 @@ public final class Sites implements Listener {
         maxPerWorld = Math.max(1, file.getInt("sites.max-per-world", 6));
         beams = file.getBoolean("sites.beams", true);
         locator = file.getBoolean("sites.locator-bar", true);
+        Map<String, String> icons = new LinkedHashMap<>();
+        for (Kind kind : Kind.values()) {
+            String asked = file.getString("sites.locator-icons." + kind.configKey(), kind.texture).trim().toLowerCase(Locale.ROOT);
+            if (asked.endsWith(".png")) {
+                asked = asked.substring(0, asked.length() - 4);
+            }
+            if (!asked.matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+")) {
+                plugin.getLogger().warning("tasks.yml: sites.locator-icons." + kind.configKey() + " is not the name of a texture (" + asked
+                        + "); the usual one is used: " + kind.texture);
+                asked = kind.texture;
+            }
+            icons.put(kind.configKey(), asked.contains(":") ? asked : "minecraft:" + asked);
+        }
+        locatorIcons = locator ? Map.copyOf(icons) : Map.of();
+        if (plugin.faces() != null) {
+            plugin.faces().sitesChanged();
+        }
         fireSeconds = Math.max(5, file.getInt("sites.fire-seconds", 45));
         digDepth = Math.max(2, Math.min(12, file.getInt("sites.dig-depth", 6)));
         used = false;
@@ -258,6 +285,11 @@ public final class Sites implements Listener {
 
     public boolean enabled() {
         return enabled && used && plugin.settings().tasksEnabled;
+    }
+
+    /** The texture of the game that stands for each kind of site on the locator bar; empty when the sites are not on it. */
+    public Map<String, String> locatorIcons() {
+        return locatorIcons;
     }
 
     /** How far from a site a task for it is still worth keeping. */

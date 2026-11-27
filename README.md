@@ -721,14 +721,19 @@ column of light above that. There are four kinds, and a set has one of each:
   portal in the Nether, on the way to the fortress, where the crew comes out for the
   stronghold. In the End it is around the middle of the main island. At most six sets in a
   dimension.
-- **They are on the locator bar**, the strip above the hotbar, beside the other players: a
-  barrel for the Depot, a flame for the Signal Fire, a shovel for the Dig Site and a skull
-  for the Bounty Den. Turn towards one and walk. A site is on the bar from as far as a task
-  for it is kept, 370 blocks with the distances as they ship, so the sites of a set that was
-  left behind are off it. Without the plugin's faces pack
-  ([Faces on the locator bar](#faces-on-the-locator-bar)) they are dots in the colour of
-  their column of light: yellow, orange, brown and red. `sites.locator-bar: false` in
-  `tasks.yml` takes them off the bar.
+- **They are on the locator bar**, the strip above the hotbar, beside the other players, each
+  with a texture of the game itself: the side of a barrel for the Depot, the campfire for the
+  Signal Fire, the iron shovel for the Dig Site and a bone for the Bounty Den. Turn towards
+  one and walk. A site is on the bar from as far as a task for it is kept, 370 blocks with
+  the distances as they ship, so the sites of a set that was left behind are off it.
+  `sites.locator-bar: false` in `tasks.yml` takes them off the bar.
+- **The plugin has no pictures of its own for them.** Its faces pack
+  ([Faces on the locator bar](#faces-on-the-locator-bar)) only tells the game which of its
+  own textures to draw, so a player sees them as their own resource pack has them.
+  `sites.locator-icons` in `tasks.yml` names another texture for a kind, as it is called in
+  the game's files under `assets/minecraft/textures`: `den: item/iron_sword`. Without the
+  faces pack the sites are dots in the colour of their column of light: yellow, orange,
+  brown and red.
 - **Everyone has the same sites.** The tablet's map tile, or `/sites`, lists the ones in
   your dimension, nearest first, with their coordinates, the way there and which of your
   tasks belong to each. A player who says where they were can be checked.
