@@ -31,6 +31,15 @@ match:
   # A player the impostor eliminates still drops everything (see kill.drop-victim-inventory).
   keep-inventory: true
 
+# The vote for a new seed. A living player calls it with /seedvote early in a match, and when
+# more than half of the living agree within the time, the match starts again in a new world.
+# Everyone keeps the role they had. Each player can call one vote in a match. It needs
+# world.fresh-each-match.
+seed-vote:
+  enabled: true
+  window-seconds: 300             # a vote can be called in the first 5 minutes of a match; 0 = at any time
+  vote-seconds: 60                # how long the players have to vote
+
 # Every match can be played in its own newly generated world (overworld, Nether and End), which
 # is deleted when the next match starts or on /impostor reset. The server's normal world is
 # then only the lobby players wait in.

@@ -198,6 +198,46 @@ public final class GameManager {
 
     /** True from /impostor start until the lobby map's datapacks are off and the match goes on to its world. */
     private boolean starting;
+    /** True while a match is being ended to start again on a new seed. */
+    private boolean reseeding;
+    /** The impostors of the match that was ended for a new seed, for the one that follows it; null otherwise. */
+    private Set<UUID> keptImpostors;
+    private long keptUntil;
+
+    /**
+     * The vote for a new seed has passed: the match ends without a word about who was what, and
+     * starts again at once in a new world, with the same roles.
+     */
+    public void reseed() {
+        if (!isActive() || !plugin.settings().freshWorld) {
+            return;
+        }
+        Set<UUID> impostors = new LinkedHashSet<>();
+        Map<UUID, SpecialRole> specials = new java.util.HashMap<>();
+        for (PlayerData pd : participants.values()) {
+            if (pd.role == Role.IMPOSTOR) {
+                impostors.add(pd.id);
+            }
+            if (pd.special != null) {
+                specials.put(pd.id, pd.special);
+            }
+        }
+        reseeding = true;
+        try {
+            end(Result.ABORTED, "A new seed was voted for.");
+        } finally {
+            reseeding = false;
+        }
+        keptImpostors = impostors;
+        // Only for the match that follows at once: roles are never carried into one started later.
+        keptUntil = System.currentTimeMillis() + 5 * 60_000L;
+        plugin.roles().keep(specials);
+        start(Bukkit.getConsoleSender(), true);
+        if (!starting && !plugin.worlds().preparing() && !isActive()) {
+            keptImpostors = null;
+            plugin.roles().keep(null);
+        }
+    }
 
     public void start(CommandSender sender, boolean force) {
         if (isActive()) {
@@ -278,6 +318,10 @@ public final class GameManager {
         emptySeconds = 0;
         emergencyLeft = settings.emergencyMeetings;
         plugin.roles().reset();
+        if (keptImpostors != null && System.currentTimeMillis() > keptUntil) {
+            keptImpostors = null;
+            plugin.roles().keep(null);
+        }
         assignRoles();
         plugin.roles().assign();
 
@@ -327,6 +371,26 @@ public final class GameManager {
     }
 
     private void assignRoles() {
+        if (keptImpostors != null) {
+            // The match after a vote for a new seed: whoever was the impostor is the impostor, and it is
+            // not counted as another turn.
+            Set<UUID> kept = keptImpostors;
+            keptImpostors = null;
+            boolean any = false;
+            for (UUID id : kept) {
+                PlayerData pd = participants.get(id);
+                if (pd != null) {
+                    pd.role = Role.IMPOSTOR;
+                    any = true;
+                }
+            }
+            if (any) {
+                preassigned.clear();
+                return;
+            }
+            // None of them is here any more: a match needs an impostor, so the roles are drawn after all.
+            plugin.roles().keep(null);
+        }
         Map<UUID, String> players = new java.util.LinkedHashMap<>();
         participants.forEach((id, pd) -> players.put(id, pd.name));
         int wanted = Math.min(plugin.settings().impostorCount, Math.max(0, players.size() - 1));
@@ -682,6 +746,7 @@ public final class GameManager {
         plugin.meetings().shutdown(previous == GameState.MEETING);
         plugin.checkpoints().reset();
         plugin.tasks().matchOver();
+        plugin.seedVote().matchOver();
         plugin.sabotage().clearEffects();
         plugin.disguises().reset();
         plugin.compass().reset();
@@ -693,45 +758,51 @@ public final class GameManager {
         plugin.compass().syncAll();
         restoreTab();
 
-        String headline = switch (result) {
-            case CREW_WIN -> "<green><bold>CREW WINS";
-            case IMPOSTOR_WIN -> "<red><bold>IMPOSTOR WINS";
-            case JESTER_WIN -> "<light_purple><bold>JESTER WINS";
-            case DRAW -> "<yellow><bold>NOBODY WINS";
-            case ABORTED -> "<gray><bold>MATCH STOPPED";
-        };
-        broadcastTitle(Text.mm(headline), Text.mm("<gray><reason>", "reason", reason), 6);
-        broadcast(Text.mm("<dark_gray><strikethrough>                                        "));
-        broadcast(Text.mm(headline + "</bold> <gray>- <reason>", "reason", reason));
-        List<PlayerData> imps = impostors();
-        if (imps.isEmpty()) {
-            broadcast(Text.mm("<gray>There was no impostor this match."));
+        if (reseeding) {
+            // The same players go on with the same roles: nothing is told about who was what.
+            broadcastTitle(Text.mm("<gold><bold>NEW SEED"), Text.mm("<gray>The vote passed. Everyone keeps their role."), 5);
+            broadcast(Text.prefixed("<gold>The vote passed: the match starts again in a new world. <gray>Everyone keeps their role."));
         } else {
-            for (PlayerData imp : imps) {
-                broadcast(Text.mm("<gray>The impostor was <red><name></red> (<role><kills><status>).", "name", imp.name,
-                        "role", plugin.roles().label(imp),
-                        "kills", imp.kills + (imp.kills == 1 ? " kill" : " kills"), "status", imp.alive ? "" : ", eliminated"));
+            String headline = switch (result) {
+                case CREW_WIN -> "<green><bold>CREW WINS";
+                case IMPOSTOR_WIN -> "<red><bold>IMPOSTOR WINS";
+                case JESTER_WIN -> "<light_purple><bold>JESTER WINS";
+                case DRAW -> "<yellow><bold>NOBODY WINS";
+                case ABORTED -> "<gray><bold>MATCH STOPPED";
+            };
+            broadcastTitle(Text.mm(headline), Text.mm("<gray><reason>", "reason", reason), 6);
+            broadcast(Text.mm("<dark_gray><strikethrough>                                        "));
+            broadcast(Text.mm(headline + "</bold> <gray>- <reason>", "reason", reason));
+            List<PlayerData> imps = impostors();
+            if (imps.isEmpty()) {
+                broadcast(Text.mm("<gray>There was no impostor this match."));
+            } else {
+                for (PlayerData imp : imps) {
+                    broadcast(Text.mm("<gray>The impostor was <red><name></red> (<role><kills><status>).", "name", imp.name,
+                            "role", plugin.roles().label(imp),
+                            "kills", imp.kills + (imp.kills == 1 ? " kill" : " kills"), "status", imp.alive ? "" : ", eliminated"));
+                }
             }
-        }
-        for (String line : roleLines) {
-            broadcast(Text.mm(line));
-        }
-        int[] meter = plugin.tasks().meter();
-        broadcast(Text.mm("<gray>Match time: <white><time></white>  Crew tasks: <white><done>/<total></white>  Sabotages: <white><sab></white>",
-                "time", Text.time(elapsed), "done", String.valueOf(meter[0]), "total", String.valueOf(meter[1]),
-                "sab", String.valueOf(plugin.sabotage().count())));
-        broadcast(Text.mm("<dark_gray><strikethrough>                                        "));
-        boolean anyGhost = false;
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            // Each player hears whether their own side won; onlookers hear the crew's result.
-            PlayerData mine = get(player);
-            boolean won = mine != null && mine.special == SpecialRole.JESTER ? result == Result.JESTER_WIN
-                    : mine != null && mine.isImpostor() ? result == Result.IMPOSTOR_WIN : result == Result.CREW_WIN;
-            (won ? Sfx.VICTORY : Sfx.DEFEAT).play(plugin, player);
-            anyGhost |= plugin.ghosts().isFlagged(player);
-        }
-        if (anyGhost) {
-            broadcast(Text.prefixed("<gray>Eliminated players stay in spectator mode until an admin runs <white>/impostor reset</white>."));
+            for (String line : roleLines) {
+                broadcast(Text.mm(line));
+            }
+            int[] meter = plugin.tasks().meter();
+            broadcast(Text.mm("<gray>Match time: <white><time></white>  Crew tasks: <white><done>/<total></white>  Sabotages: <white><sab></white>",
+                    "time", Text.time(elapsed), "done", String.valueOf(meter[0]), "total", String.valueOf(meter[1]),
+                    "sab", String.valueOf(plugin.sabotage().count())));
+            broadcast(Text.mm("<dark_gray><strikethrough>                                        "));
+            boolean anyGhost = false;
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                // Each player hears whether their own side won; onlookers hear the crew's result.
+                PlayerData mine = get(player);
+                boolean won = mine != null && mine.special == SpecialRole.JESTER ? result == Result.JESTER_WIN
+                        : mine != null && mine.isImpostor() ? result == Result.IMPOSTOR_WIN : result == Result.CREW_WIN;
+                (won ? Sfx.VICTORY : Sfx.DEFEAT).play(plugin, player);
+                anyGhost |= plugin.ghosts().isFlagged(player);
+            }
+            if (anyGhost) {
+                broadcast(Text.prefixed("<gray>Eliminated players stay in spectator mode until an admin runs <white>/impostor reset</white>."));
+            }
         }
 
         lastResult = result + " - " + reason + " (after " + Text.time(elapsed) + ")";
@@ -749,6 +820,8 @@ public final class GameManager {
             return;
         }
         preassigned.clear();
+        keptImpostors = null;
+        plugin.roles().keep(null);
         int restored = 0;
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (plugin.ghosts().isFlagged(player)) {

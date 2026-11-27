@@ -53,6 +53,10 @@ commands:
     description: Where the task sites are - the Depot, the Signal Fire, the Dig Site and the Bounty Den
     usage: /sites
     permission: speedrunimpostor.play
+  seedvote:
+    description: Call a vote for a new seed early in a match, or vote in one
+    usage: /seedvote [yes|no]
+    permission: speedrunimpostor.play
   hud:
     description: Show or hide the detailed sidebar
     usage: /hud

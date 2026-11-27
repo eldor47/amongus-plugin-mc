@@ -4,6 +4,39 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.13
+
+Version 1.6.12.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.13.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Added
+- **A vote for a new seed.** In the first five minutes of a match any living player can call
+  one with `/seedvote`. Everyone alive has one minute and votes with a click on **[Yes]** or
+  **[No]** in the chat, or with `/seedvote yes` and `/seedvote no`. A bar at the top of the
+  screen shows how many have agreed and how long is left.
+- **More than half of the living must agree**: 4 of 6, 3 of 5, 3 of 4. Whoever does not vote
+  counts as against, and the caller has voted yes. It is over the moment it is decided:
+  when enough have agreed, or when so many are against that it cannot pass.
+- **When it passes, the match starts again in a new world** on the next seed. **Everyone
+  keeps their role**, special roles included, nothing is said about who was what, and the
+  impostor's turn is not counted twice. Players who had died are alive again.
+- Each player can call one vote in a match. A vote makes one line in the chat when it is
+  called and one when it fails; single votes are only told to the voter.
+- `seed-vote` in `config.yml`: `enabled`, `window-seconds` (300; 0 = at any time) and
+  `vote-seconds` (60). It needs `world.fresh-each-match`.
+
+### Tested
+- With bots: 21 checks. No vote without a match; the call with its two buttons and the bar;
+  a vote against told to the voter only; two of four against end it at once; one call per
+  player; two of four in favour are not enough and three pass it at once; the match begins
+  again in a new world with nobody told who the impostor was, the same impostor and the
+  same special roles, and all four players there; a vote nobody answers fails after its
+  time; none can be called after the window; and the next match an admin starts draws its
+  roles anew.
+- Not tried: a vote while a meeting is on, a vote with dead players, and a vote that passes
+  with several impostors. The buttons were checked as text, not clicked in a real client.
+
 ## 2026-11-27: version 1.6.12.1
 
 Version 1.6.12 is tagged and its jar kept; this one is `speedrunimpostor-1.6.12.1.jar`.

@@ -134,6 +134,13 @@ public final class RoleManager implements Listener {
     private final NamespacedKey sizeKey;
     /** Asked for by an admin, for the next match. */
     private final Map<UUID, SpecialRole> forcedRoles = new LinkedHashMap<>();
+    /** The roles of a match that was ended for a new seed, for the one that follows it; null otherwise. */
+    private Map<UUID, SpecialRole> kept;
+
+    /** The next match deals these roles and no others; null takes that back. */
+    void keep(Map<UUID, SpecialRole> roles) {
+        kept = roles;
+    }
     private final Map<UUID, Walk> walks = new HashMap<>();
     private final Map<UUID, Track> tracks = new HashMap<>();
     /** Each Protector's protection, while one is up. */
@@ -190,6 +197,16 @@ public final class RoleManager implements Listener {
         List<PlayerData> all = new ArrayList<>(game.participants());
         Collections.shuffle(all);
         Set<SpecialRole> used = EnumSet.noneOf(SpecialRole.class);
+        if (kept != null) {
+            Map<UUID, SpecialRole> same = kept;
+            kept = null;
+            for (PlayerData pd : all) {
+                pd.special = same.get(pd.id);
+                pd.abilityReadyAt = 0;
+            }
+            forcedRoles.clear();
+            return;
+        }
         // What an admin asked for comes first, and does not care what is switched off.
         for (PlayerData pd : all) {
             pd.special = null;

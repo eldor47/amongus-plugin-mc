@@ -59,6 +59,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private com.eldor.speedrunimpostor.gui.HatStation hats;
     private com.eldor.speedrunimpostor.world.LobbyRules lobbyRules;
     private com.eldor.speedrunimpostor.world.LobbyDatapacks datapacks;
+    private com.eldor.speedrunimpostor.game.SeedVote seedVote;
     private com.eldor.speedrunimpostor.world.LobbyCourses courses;
     private MatchWorlds worlds;
     private BarterManager barter;
@@ -76,6 +77,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         settings = new Settings(this);
         crashGuard = new CrashGuard(this);
         game = new GameManager(this);
+        seedVote = new com.eldor.speedrunimpostor.game.SeedVote(this);
         ghosts = new GhostManager(this);
         bodies = new BodyManager(this);
         kills = new KillManager(this);
@@ -140,7 +142,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "role", "roles", "hud", "spectate", "morph", "ability", "track"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "role", "roles", "hud", "spectate", "morph", "ability", "track"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -241,6 +243,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         hats.load();
         lobbyRules.load();
         datapacks.load();
+        seedVote.load();
     }
 
     public void tag(Entity entity) {
@@ -329,6 +332,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public com.eldor.speedrunimpostor.world.LobbyDatapacks datapacks() {
         return datapacks;
+    }
+
+    public com.eldor.speedrunimpostor.game.SeedVote seedVote() {
+        return seedVote;
     }
 
     public com.eldor.speedrunimpostor.world.LobbyCourses courses() {

@@ -125,6 +125,22 @@ empty list every match gets a random seed.
 | `/impostor seed remove <seed or #position>` | Remove one |
 | `/impostor seed next <seed>` | Use this seed for the next match only, then carry on with the list |
 
+**Voting for a new seed.** In the first five minutes of a match any living player can call a
+vote with `/seedvote`: a bad spawn, no village, nothing but ocean. Everyone alive has one
+minute, and votes with a click on **[Yes]** or **[No]** in the chat, or with `/seedvote yes`
+and `/seedvote no`. A bar at the top of the screen shows how many have agreed and how long
+is left.
+
+- **More than half of the living must agree**: 4 of 6, 3 of 5, 3 of 4. Whoever does not vote
+  counts as against. The player who called it has voted yes.
+- **It is over as soon as it is decided**: the moment enough have agreed, or the moment so
+  many are against that it cannot pass.
+- **When it passes, the match starts again in a new world** with the next seed, as
+  `/impostor start` would. **Everyone keeps their role**: the impostor is the impostor, and
+  nothing is said about who was what. Players who had died are alive again.
+- Each player can call one vote in a match. `seed-vote` in `config.yml` has the five minutes
+  (`window-seconds`, 0 = at any time), the minute (`vote-seconds`) and the switch.
+
 The seed of each match is written to the server console when its world is generated.
 Game rules you changed in the lobby world do not carry over to match worlds; difficulty does.
 
@@ -625,6 +641,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/intel` | players | Read what the crew has learned so far: the clues and the pointers |
 | `/stats` | players | Everyone's numbers for the match: what they collected, killed, opened and traded |
 | `/sites` | players | The sites in the dimension you are in, nearest first, with their coordinates |
+| `/seedvote [yes\|no]` | players | Call a vote for a new seed in the first minutes of a match, or vote in one |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
