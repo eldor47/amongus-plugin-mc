@@ -4,6 +4,28 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.13.2
+
+Version 1.6.13.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.13.2.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Changed
+- **Back in the lobby with empty hands.** A player who took part in a match has the
+  inventory, the armour and the other hand emptied when they are back in the lobby: after
+  `/impostor reset`, and when they join again after a restart that ended their match. Until
+  then, in the match world after the match is over, they keep everything.
+- Players who only watched keep what they had, and what a player picks up in the lobby
+  afterwards stays. Experience and the ender chest are not touched.
+- `lobby.clear-inventory: false` lets everyone keep what they carried. It applies with
+  `world.fresh-each-match`, where the lobby is a world of its own.
+
+### Tested
+- With bots: 12 checks. Things carried in the match and after it; empty inventory, armour
+  and other hand back in the lobby; a watcher keeps theirs; what is given in the lobby
+  afterwards stays; a player who joins again after the server stopped in the middle of a
+  match has nothing; and with the setting off everyone keeps what they carried.
+
 ## 2026-11-27: version 1.6.13.1
 
 Version 1.6.13 is tagged and its jar kept; this one is `speedrunimpostor-1.6.13.1.jar`.

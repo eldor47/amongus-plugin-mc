@@ -1243,6 +1243,7 @@ lobby:
   peaceful: true        # the lobby world is kept on peaceful: no monsters, no hunger
   pvp: false            # players in the lobby cannot hurt each other
   hunger: false         # nobody gets hungry there, and whoever arrives hungry is fed
+  clear-inventory: true # whoever comes back from a match comes back with nothing
   gravity: 1.0          # 1.0 = as everywhere; 0.225 = the float of a space lobby
   datapacks-off-in-match: auto   # the lobby map's datapacks, switched off while a match is on
   void-rescue:
@@ -1253,6 +1254,11 @@ lobby:
 - **Peaceful, no fighting and no hunger** are how it is unless you change it. The match worlds do not
   become peaceful with the lobby: they are made on the difficulty the server's world had
   before, or on `world.difficulty` if you name one.
+- **Back from a match with empty hands.** A player who took part in a match has the
+  inventory, the armour and the other hand emptied when they are back in the lobby: after
+  `/impostor reset`, and when they join again after a restart that ended their match. Players
+  who only watched keep what they had, and a hat is put back at once.
+  `lobby.clear-inventory: false` lets everyone keep what they carried.
 - **Gravity and the rescue** are for a lobby map that wants them, and off until you set them.
 - **None of it goes into a match.** A player who is taken into a match has the game's own
   gravity from that moment, and the lobby's again when they are back.

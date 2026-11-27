@@ -578,6 +578,9 @@ lobby:
   peaceful: true                  # the lobby world is kept on peaceful: no monsters, no hunger
   pvp: false                      # false = players in the lobby cannot hurt each other
   hunger: false                   # false = nobody gets hungry in the lobby, and whoever arrives hungry is fed
+  # true = a player who comes back from a match comes back with nothing: the inventory, the
+  # armour and the other hand are emptied. Players who only watched keep what they had.
+  clear-inventory: true
   # How strongly players are pulled down in the lobby. 1.0 = as everywhere. 0.225 is the float
   # of a space lobby (the game's 0.08 made 0.018).
   #   A datapack that came with your lobby map may set a gravity too. Leave this at 1.0 and

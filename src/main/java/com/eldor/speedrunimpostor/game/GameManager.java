@@ -425,6 +425,7 @@ public final class GameManager {
     }
 
     private void preparePlayer(Player player, Location spawn) {
+        plugin.lobbyRules().entered(player);
         // Ghosts from the last match are floating in spectator mode, so they always go back to spawn.
         boolean wasGhost = plugin.ghosts().isFlagged(player);
         plugin.ghosts().clearFlag(player);

@@ -22,6 +22,7 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashSet;
@@ -49,9 +50,12 @@ public final class LobbyRules implements Listener {
     /** On the player: what makes up for a gravity that something else keeps setting. */
     private final NamespacedKey counterKey;
     private final NamespacedKey difficultyKey;
+    /** On the player: they were taken into a match, and still carry what they had there. */
+    private final NamespacedKey carriedKey;
     private boolean peaceful;
     private boolean pvp;
     private boolean hunger;
+    private boolean clearInventory;
     private double gravity;
     private boolean rescue;
     private int rescueBelow;
@@ -67,6 +71,7 @@ public final class LobbyRules implements Listener {
         this.gravityKey = new NamespacedKey(plugin, "lobby_gravity");
         this.counterKey = new NamespacedKey(plugin, "gravity_counterweight");
         this.difficultyKey = new NamespacedKey(plugin, "difficulty_before");
+        this.carriedKey = new NamespacedKey(plugin, "carried_from_match");
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
     }
@@ -83,6 +88,7 @@ public final class LobbyRules implements Listener {
         peaceful = own && c.getBoolean("lobby.peaceful", true);
         pvp = !own || c.getBoolean("lobby.pvp", false);
         hunger = !own || c.getBoolean("lobby.hunger", false);
+        clearInventory = own && c.getBoolean("lobby.clear-inventory", true);
         gravity = own ? Math.max(0.05, Math.min(4.0, c.getDouble("lobby.gravity", 1.0))) : 1.0;
         rescue = own && c.getBoolean("lobby.void-rescue.enabled", false);
         rescueBelow = c.getInt("lobby.void-rescue.below-y", 55);
@@ -142,6 +148,30 @@ public final class LobbyRules implements Listener {
         return player.getWorld() == lobby() && !(plugin.game().isActive() && plugin.game().get(player) != null);
     }
 
+    /** A player is taken into a match: what they carry from now on is the match's. */
+    public void entered(Player player) {
+        player.getPersistentDataContainer().set(carriedKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    /**
+     * Whoever comes back from a match comes back with empty hands: the inventory, the armour, the
+     * other hand and what was on the cursor. Once, the first time they stand in the lobby with no
+     * match of theirs on: after a reset, or after a start of the server that ended their match.
+     */
+    private void unpack(Player player) {
+        PersistentDataContainer own = player.getPersistentDataContainer();
+        if (!own.has(carriedKey, PersistentDataType.BYTE)) {
+            return;
+        }
+        own.remove(carriedKey);
+        if (clearInventory) {
+            // Closing first puts what lies in a crafting grid back, so that it goes with the rest.
+            player.closeInventory();
+            player.getInventory().clear();
+            player.setItemOnCursor(null);
+        }
+    }
+
     // ------------------------------------------------------------------ gravity and the way back
 
     private void tick() {
@@ -156,6 +186,9 @@ public final class LobbyRules implements Listener {
         AttributeInstance pull = player.getAttribute(Attribute.GRAVITY);
         if (pull != null && !probing.contains(player.getUniqueId())) {
             weigh(pull, here);
+        }
+        if (here && !player.isDead()) {
+            unpack(player);
         }
         if (here && !hunger && (player.getFoodLevel() < 20 || player.getSaturation() < 5.0f)) {
             // Whoever comes back from a match hungry is fed, and stays fed.
