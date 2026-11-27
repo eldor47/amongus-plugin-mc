@@ -88,6 +88,8 @@ it and a column of light above that:
 | **Bounty Den** | Kill the named mob that waits there |
 | **Parkour House** | Run the course from the gold plate to the iron plate. `/parkour` takes you there and back |
 
+<Shot file="04b-parkour" alt="The Parkour House: a stone tower with its name and a column of light over the roof" />
+
 Finishing a task gives you an item for the run (food, iron, pearls, blaze rods...) and a new
 task. Everyone has the same sites, so "I was at the Depot" is something the others can check.
 
@@ -131,6 +133,8 @@ people skipping, ejects nobody. Afterwards everyone goes back to exactly where t
   within 3 blocks. Or type `/eliminate`. The sword on the strip shows when you can kill again.
 - **Sabotage**: the button on your tablet, or `/sabotage`. Blackouts, earthquakes, a jammed
   task meter and more. See [Sabotages](/guide/sabotages).
+
+<Shot file="10b-sabotage" alt="The sabotage menu, with the sabotages in three columns and the time until the first one unlocks" />
 - **Do your fake tasks.** Standing at a site is a good alibi, and they pay you items like
   anyone else.
 - **Talk.** Nobody saw you, and the meeting is where you prove it.

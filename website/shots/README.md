@@ -1,5 +1,9 @@
 # Screenshots for "Your first match"
 
+The pictures here were taken in a real Minecraft 26.3 client on a superflat test world, with
+the plugin's resource pack, in matches against test players. To take one again, replace the
+file with a new one of the same name.
+
 The page `website/getting-started.md` shows a picture from this folder wherever it has a
 `<Shot file="..." />`. Until a file is here, the page shows a frame saying what is to come.
 Drop a PNG (or JPG/WebP) here with the name below, push, and the website picks it up on the
