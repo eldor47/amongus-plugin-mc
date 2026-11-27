@@ -371,11 +371,16 @@ The server runs in online mode, so each tester needs their own Minecraft account
   the number keys) jumps them to any living player. They still have something to do: an
   eliminated crewmate gets [ghost tasks](#ghost-tasks), and an eliminated impostor can go on
   [sabotaging](#eliminated-impostors-keep-sabotaging) from a menu of their own.
-- **Tasks**: every player holds three at a time, dealt from a list of about 60 to fit where
-  they are: something to collect or something to kill (4 hay bales, 3 beds, 10 obsidian, a
-  piglin brute...). Finishing one pays an item, better the harder the task was, and brings a
-  new task, so players who are not carrying the run always have something useful to do.
-  Every finished task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %.
+- **Tasks**: every player holds three at a time, and each one is done at a
+  [site](#sites): a marked place near the players. Bring 16 logs to the Depot, light the
+  Signal Fire, dig up the cache at the Dig Site, kill the bounty at the Bounty Den.
+  Finishing one pays an item, better the harder the task was, and brings a new task, so
+  players who are not carrying the run always have something useful to do. Every finished
+  task fills a shared meter that pays out clues at 25 / 50 / 75 / 100 %.
+- **Sites and bounties**: everyone has the same sites, and the tablet lists where they are,
+  so "I was at the Depot" can be checked. A new set goes up wherever the run moves on to:
+  the Nether, the way to the stronghold, the End. Every few minutes an
+  [open bounty](#bounties) is called out to everyone, and the first to kill it is paid well.
 - **Stats and clues**: the plugin counts what everyone collects, kills, opens and trades,
   and anyone can look the numbers up on the tablet. A clue is about them: "The impostor has
   grabbed 2 or more beds." Several players always fit, so it is something to argue about.
@@ -602,6 +607,8 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor role <player> <name\|none>` | admin | Give a special role: for the next match, or at once in a running one |
 | `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
 | `/impostor stats` | admin | Every player's numbers for the match in progress, a line for each stat. See [Player stats and clues](#player-stats-and-clues) |
+| `/impostor sites` | admin | Where the [sites](#sites) of the match in progress are, set by set |
+| `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
 | `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
@@ -617,6 +624,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/track [player]` | Tracker | Follow that player; with no name, the screen of heads |
 | `/intel` | players | Read what the crew has learned so far: the clues and the pointers |
 | `/stats` | players | Everyone's numbers for the match: what they collected, killed, opened and traded |
+| `/sites` | players | The sites in the dimension you are in, nearest first, with their coordinates |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -632,37 +640,49 @@ crew objectives, which the crew shares.
 Every player holds three tasks at a time. They are in a file of their own,
 [`tasks.yml`](src/main/resources/tasks.yml), next to `config.yml`.
 
-- **Collect something, or kill something.** Every task the plugin comes with is one of the
-  two: "Collect 4 hay bales", "Collect 3 beds", "Kill 3 blazes". A collect task is done the
-  moment you hold that many at once.
+- **Every task is done at a site.** A [site](#sites) is a marked place the plugin builds
+  near the players, and a task names the one it belongs to. There are four kinds of task:
+
+  | Task | Done by |
+  |---|---|
+  | **Delivery** | Gathering what it asks for and right-clicking the Depot's barrel with it on you. The Depot takes the items. "Bring 16 logs to the Depot" |
+  | **Signal fire** | Lighting the Signal Fire with flint and steel or a fire charge. If it is burning already, the same click keeps it going and counts |
+  | **Dig** | Digging down through the marked ground of the Dig Site to the cache six blocks under it, and opening that |
+  | **Bounty** | Killing the named mob that waits at the Bounty Den. See [Bounties](#bounties) |
+
+- **Where it is, is on the tablet.** Hover over a task for its site, the coordinates and how
+  far it is in which direction. The sidebar shows the same in short beside each task: "84m"
+  and an arrow that points there from where you are looking.
 - **Dealt to fit where you are.** A task belongs to the Overworld, the Nether, the End or
-  anywhere, and you are only dealt tasks for the dimension you are in. Some wait for the crew
-  to get somewhere first: killing blazes waits for the fortress objective, a piglin brute for
-  the bastion. Some need what they are about close by: you are only asked for hay bales
-  while a village is within 250 blocks, and to kill an iron golem while one is within 64.
+  anywhere, and you are only dealt tasks for the dimension you are in, at the sites nearest
+  to you. Some wait for the crew to get somewhere first: nether wart waits for the fortress
+  objective, blackstone for the bastion. Hay bales are only asked for while a village is
+  within 250 blocks.
+- **One at a time at each site**, except the Depot, which can have two deliveries waiting.
+  So a player's three tasks send them to at least two places.
 - **A new one for each one finished.** Finishing a task pays its reward and deals the next
-  task at once. You get no task twice in a match as long as there are others, and never one
-  you would finish on the spot.
-- **They follow you.** A task for another dimension than the one you are in is replaced by
-  one that fits after 60 seconds there. One line in chat says so: "Tasks refreshed for the
-  Nether: 3 new."
+  task at once: one you have not had this match, as long as there is one of that kind.
+- **They follow you.** A task for another dimension than the one you are in, or for a site
+  you have left more than about 430 blocks behind, is replaced by one that fits after 60
+  seconds. One line in chat says so: "Tasks refreshed for the Nether: 3 new."
 - **Swap one you do not want.** Click a task on the tablet to trade it for another. You can
   do that once every 90 seconds.
 - **The harder the task, the better the reward:**
 
   | Difficulty | Examples | Pays one of |
   |---|---|---|
-  | Easy | Collect 16 logs, 4 hay bales, a bed, 3 raw iron; kill 4 animals | Food, iron or gold ingots, 2-3 obsidian, a flint and steel, a water bucket, a bed, an ender pearl |
-  | Medium | Collect 3 beds, 5 iron ingots, 6 bread, 8 gold ingots; kill a creeper, 2 piglins | 2-3 ender pearls, 4-6 obsidian, a fire resistance potion, 10-14 gold, a blaze rod, 2 beds, a bow with 16 arrows, iron gear |
-  | Hard | Collect 6 beds, 10 obsidian, 4 blaze rods, 4 eyes of ender; kill 3 blazes, an enderman | 2-3 eyes of ender, 2-3 blaze rods, 4-6 ender pearls, 10 obsidian with a flint and steel, 3-4 beds, 2 golden apples, a long fire resistance potion, enchanted gear |
-  | Extreme | Kill a piglin brute, kill a ghast, collect ancient debris, collect 3 diamonds | 5-6 eyes of ender, an enchanted golden apple, a Power IV bow, 6 beds, enchanted diamond gear |
+  | Easy | Bring 16 logs, 32 cobblestone, 4 hay bales, 3 raw iron, 32 netherrack | Food, iron or gold ingots, 2-3 obsidian, a flint and steel, a water bucket, a bed, an ender pearl |
+  | Medium | The Signal Fire, the Dig Site; bring 5 iron ingots, 6 bread, 8 gold ingots; the bounties on The Brood and The Deserter | 2-3 ender pearls, 4-6 obsidian, a fire resistance potion, 10-14 gold, a blaze rod, 2 beds, a bow with 16 arrows, iron gear |
+  | Hard | Most bounties: The Butcher, The Marksman, The Hag, Cinder, The Warden; bring a diamond, 3 emeralds | 2-3 eyes of ender, 2-3 blaze rods, 4-6 ender pearls, 10 obsidian with a flint and steel, 3-4 beds, 2 golden apples, a long fire resistance potion, enchanted gear |
+  | Extreme | The bounties on The Beast and The Enforcer; bring 3 diamonds, ancient debris | 5-6 eyes of ender, an enchanted golden apple, a Power IV bow, 6 beds, enchanted diamond gear |
 
   Most of these are things the run itself is short of, so a player who is not carrying the
-  run still brings it forward.
+  run still brings it forward. What a delivery asks for is never something the run needs:
+  logs, cobblestone, bread, gold, netherrack, not blaze rods or eyes of ender.
 
-  Easy and medium tasks come up most. In the Overworld about one task in ten is hard and
-  one in a hundred extreme; in the Nether, where most of the extreme ones are, about one in
-  five and one in twenty. `weights` in `tasks.yml` changes that.
+  What kind a new task is, is decided first: 4 in 11 are deliveries, 3 are bounties, 2 are
+  fires and 2 are digs (`mix` in `tasks.yml`). Among the tasks of that kind the easy and
+  medium ones come up most (`weights`).
 - **The impostor** gets tasks and rewards like anyone, so neither shows who is who. Theirs
   never add to the crew meter.
 
@@ -681,6 +701,66 @@ impostor too:
 
 The tablet's crew row lists both. `milestones` and `milestone-rewards` in `tasks.yml` say
 what is told and handed out at which percentage.
+
+### Sites
+
+A site is a marked place where tasks are done: a few blocks, its name floating over it and a
+column of light above that. There are four kinds, and a set has one of each:
+
+| Site | What it is | What is done there |
+|---|---|---|
+| **Depot** | A barrel with a lantern on it | Deliveries are handed in with a right-click. It never opens |
+| **Signal Fire** | A campfire on a hay bale | It is lit. The smoke rises high and shows from far off, so everyone knows somebody was just there. It goes out by itself after 45 seconds |
+| **Dig Site** | Marked ground, three blocks across, over a buried barrel | The ground is dug out and the barrel opened. A few seconds later the ground is back, and whoever stood in the hole stands on top of it |
+| **Bounty Den** | A floor of stone with a lantern post at each corner | The mob of a bounty waits here |
+
+- **A set is placed around the spawn** while the match counts down, each site 50 to 120
+  blocks from the middle and in its own direction, on ground that is fairly level and dry.
+- **A new set wherever the run moves on to.** A living player who is more than 250 blocks
+  from the middle of every set in their dimension gets a new one around them: around the
+  portal in the Nether, on the way to the fortress, where the crew comes out for the
+  stronghold. In the End it is around the middle of the main island. At most six sets in a
+  dimension.
+- **Everyone has the same sites.** The tablet's map tile, or `/sites`, lists the ones in
+  your dimension, nearest first, with their coordinates, the way there and which of your
+  tasks belong to each. A player who says where they were can be checked.
+- **They cannot be broken.** Not with a pickaxe, fire, a creeper, a bed or a piston, and
+  nothing can be built on them. The ground over a cache is the exception: it is there to be
+  dug out, gives no blocks and comes back.
+- **The impostor uses them like anyone.** They can light a fire nobody asked for, or stand
+  at the Depot with nothing to bring. A player digging has their head in a hole.
+- **In a world that is kept** (`world.fresh-each-match: false`) the ground is put back the
+  way it was when the match ends.
+
+`sites` in `tasks.yml` has the distances, the reach, the column of light (`beams`), how long
+the fire burns and how deep the cache lies. `sites.enabled: false` builds none; a list that
+only has site tasks then deals nothing. A kind of site is only built when the list has a
+task for it.
+
+### Bounties
+
+A bounty is a named mob that is tougher than its kind, glows through walls, and waits at
+the Bounty Den.
+
+| Where | Bounties |
+|---|---|
+| Overworld | The Brood (3 cave spiders), The Deserter (a pillager), The Butcher (a zombie in iron with an axe), The Marksman (a skeleton), The Hag (a witch), The Raider (a vindicator), The Beast (a ravager) |
+| Nether | Cinder (a blaze), The Warden (a wither skeleton), Tusk (a hoglin), The Enforcer (a piglin brute) |
+| End | The Swarm (3 endermites), The Tall One (an enderman) |
+
+- **As a task** it is yours alone. The mob appears when you come within 40 blocks of the
+  den. If something else kills it, another player included, it does not count and it is
+  back 10 seconds later. It does not burn in daylight, and a mob that strays more than 44
+  blocks is put back at the den.
+- **Open bounties** are for everyone. The first comes 4 minutes into the match and the next
+  6 minutes after the last was taken or lapsed: "Open bounty: The Butcher at the Bounty Den,
+  120, 64, -80. The first kill takes it." It is at the den most players are around, and it
+  stands for 5 minutes. Whoever kills it is named to everyone and paid two rewards from the
+  extreme list. It does not move the crew meter, so it gives nobody away.
+- **What it wears is its own.** A bounty drops what its kind drops, never its armour.
+
+`bounties.open` in `tasks.yml` has the times and what an open bounty pays; `enabled: false`
+there leaves only the ones that are tasks. `/impostor bounty` calls one out at once.
 
 ### Player stats and clues
 
@@ -758,11 +838,16 @@ chat; the log is kept either way.
 **Changing the tasks.** Each line of `pool` in `tasks.yml` is one task:
 
 ```yaml
-- {id: hay, name: "Collect 4 hay bales", type: COLLECT, amount: 4, targets: [HAY_BLOCK], stage: overworld, difficulty: easy, near: village}
+- {id: hay, name: "Bring 4 hay bales to the Depot", type: DELIVER, amount: 4, targets: [HAY_BLOCK], stage: overworld, difficulty: easy, near: village}
+- {id: butcher, name: "Bounty: The Butcher", type: BOUNTY, mob: ZOMBIE, title: "The Butcher", health: 40, gear: iron, weapon: IRON_AXE, stage: overworld, difficulty: hard}
 ```
 
 | Type | Finished by |
 |---|---|
+| `DELIVER` | Handing the items in at the Depot |
+| `LIGHT` | Lighting the Signal Fire |
+| `DIG` | Opening the cache of the Dig Site |
+| `BOUNTY` | Killing the mob at the Bounty Den: `mob`, `title`, `health` in half hearts, `gear` (leather to netherite), `weapon`, and `amount` for more than one |
 | `COLLECT` | Holding the items at once |
 | `KILL` | Killing the mobs |
 | `CRAFT`, `SMELT`, `MINE` | Crafting them, taking them out of a furnace, breaking the blocks |
@@ -772,7 +857,8 @@ chat; the log is kept either way.
 | `PEARL` | Throwing an ender pearl `distance` blocks |
 | `FIND_STRUCTURE`, `ENTER` | Standing inside the structure, being in the dimension |
 
-The plugin's own list only uses the first two; the others are there for a list of your own.
+The plugin's own list only uses the first four, the ones done at a site. The others are
+done anywhere and are there for a list of your own; how often they come up is `mix.plain`.
 `stage` is where it can be done (`overworld`, `nether`, `end`, `any`), `difficulty` what it
 pays, `after` the crew objective it waits for, `nearby: true` keeps it back until its mob
 is close, and `near: village` until a structure of that kind is. The comments in the file
@@ -836,6 +922,7 @@ Right-clicking it opens:
 
 - **Tasks** (normally): the tasks you hold with their progress (hover for difficulty and reward, click to swap one), the crew meter (click it for the intel log), the shared objectives,
   a spyglass at the start of the objectives row for [everyone's stats](#player-stats-and-clues),
+  a map beside it for the list of [sites](#sites),
   and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
   The impostor's version is headed "Fake tasks"; the Morphling's has a head button for Morph. A compass left
   of the objectives takes you to the [checkpoint](#checkpoints). A player whose [role](#roles) has

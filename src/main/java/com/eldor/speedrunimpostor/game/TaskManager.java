@@ -75,6 +75,8 @@ public final class TaskManager implements Listener {
 
     public enum TaskType {
         COLLECT, MINE, SMELT, CRAFT, KILL, FIND_STRUCTURE, ENTER, SHEAR, RIDE, TRADE, BREED, PEARL,
+        /** Done at a site: bring items to the depot, light the signal fire, dig up the cache, kill the mob at the den. */
+        DELIVER, LIGHT, DIG, BOUNTY,
         /** Ghosts only: stay close to living players. */
         WATCH,
         /** Ghosts only: fly into a block. */
@@ -148,6 +150,12 @@ public final class TaskManager implements Listener {
         private boolean edible;
         private boolean hostile;
         private boolean animal;
+        /** BOUNTY: the mob, what it is called, and how it is made tougher than its kind. */
+        EntityType mob;
+        public String title;
+        double health;
+        String gear;
+        Material weapon;
 
         private TaskDef(String id, TaskType type, String name, int amount, Stage stage, Difficulty difficulty) {
             this.id = id;
@@ -168,8 +176,25 @@ public final class TaskManager implements Listener {
         }
 
         private boolean hasTargets() {
-            return type == TaskType.PEARL || type == TaskType.WATCH || edible || hostile || animal || !materials.isEmpty() || !entities.isEmpty()
+            return type == TaskType.PEARL || type == TaskType.WATCH || type == TaskType.LIGHT || type == TaskType.DIG
+                    || mob != null || edible || hostile || animal || !materials.isEmpty() || !entities.isEmpty()
                     || !structures.isEmpty() || !dimensions.isEmpty();
+        }
+
+        /** The name without the words that only say where it is done, for where there is little room. */
+        public String brief() {
+            return site() == null ? name : name.replace(" to the Depot", "").replace(" at the Dig Site", "");
+        }
+
+        /** The kind of site this task is done at, or null for a task that is done anywhere. */
+        public Sites.Kind site() {
+            return switch (type) {
+                case DELIVER -> Sites.Kind.DEPOT;
+                case LIGHT -> Sites.Kind.FIRE;
+                case DIG -> Sites.Kind.DIG;
+                case BOUNTY -> Sites.Kind.DEN;
+                default -> null;
+            };
         }
 
         /** True for tasks that are finished by being somewhere rather than by doing something. */
@@ -213,6 +238,14 @@ public final class TaskManager implements Listener {
                     return Material.ENDER_PEARL;
                 case WATCH:
                     return Material.SPYGLASS;
+                case LIGHT:
+                    return Material.FLINT_AND_STEEL;
+                case DIG:
+                    return Material.IRON_SHOVEL;
+                case BOUNTY: {
+                    Material egg = mob == null ? null : Material.matchMaterial(mob.name() + "_SPAWN_EGG");
+                    return egg != null ? egg : Material.IRON_SWORD;
+                }
                 case KILL: {
                     // The mob's spawn egg, which is the closest thing the game has to a picture of it.
                     Material egg = entities.stream().min(Comparator.comparing(Enum::name))
@@ -233,6 +266,8 @@ public final class TaskManager implements Listener {
     public static final class PlayerTask {
         public final TaskDef def;
         public int progress;
+        /** The site this task is done at, or null for a task that is done anywhere. */
+        public Sites.Site site;
         /** Match seconds the player has spent somewhere this task cannot be done. */
         int away;
         /** WATCH: the seconds a ghost has spent with each living player. */
@@ -248,6 +283,12 @@ public final class TaskManager implements Listener {
     private final SpeedrunImpostorPlugin plugin;
     private final GhostTasks ghosts;
     private final MatchStats stats;
+    private final Sites sites;
+    private final Bounties bounties;
+    /** How often a new task is one for each kind of site, against the others. */
+    private final Map<Sites.Kind, Integer> mix = new EnumMap<>(Sites.Kind.class);
+    /** The same for tasks that are done anywhere. */
+    private int mixPlain;
     /** What the last clue adds to the log and not to the screen: the numbers it was said about. */
     private String clueNote;
     private final List<TaskDef> pool = new ArrayList<>();
@@ -298,6 +339,8 @@ public final class TaskManager implements Listener {
         this.plugin = plugin;
         this.ghosts = new GhostTasks(plugin, this);
         this.stats = new MatchStats(plugin, this);
+        this.sites = new Sites(plugin, this);
+        this.bounties = new Bounties(plugin, this);
         loadDefinitions();
     }
 
@@ -311,6 +354,15 @@ public final class TaskManager implements Listener {
     /** Everyone's numbers for the match, which the clues are about. */
     public MatchStats stats() {
         return stats;
+    }
+
+    /** The marked places where tasks are done. */
+    public Sites sites() {
+        return sites;
+    }
+
+    public Bounties bounties() {
+        return bounties;
     }
 
     public void loadDefinitions() {
@@ -414,6 +466,13 @@ public final class TaskManager implements Listener {
         }
         ghosts.load(file);
         stats.load(file);
+        sites.load(file);
+        bounties.load(file);
+        mix.clear();
+        for (Sites.Kind kind : Sites.Kind.values()) {
+            mix.put(kind, Math.max(0, file.getInt("mix." + kind.configKey(), 1)));
+        }
+        mixPlain = Math.max(0, file.getInt("mix.plain", 1));
         if (plugin.getConfig().contains("tasks.pool", true)) {
             plugin.getLogger().info("config.yml still has a tasks.pool list. It is no longer read: the personal tasks, their"
                     + " rewards and the clue milestones are in tasks.yml now.");
@@ -463,7 +522,7 @@ public final class TaskManager implements Listener {
             return null;
         }
         int amount = raw.get("amount") instanceof Number number ? Math.max(1, number.intValue()) : 1;
-        if (type == TaskType.FIND_STRUCTURE || type == TaskType.ENTER) {
+        if (type == TaskType.FIND_STRUCTURE || type == TaskType.ENTER || type == TaskType.LIGHT || type == TaskType.DIG) {
             amount = 1;
         }
         Stage stage = Stage.ANY;
@@ -489,6 +548,36 @@ public final class TaskManager implements Listener {
         if (raw.get("targets") instanceof List<?> targets) {
             for (Object target : targets) {
                 addTarget(def, String.valueOf(target).trim());
+            }
+        }
+        if (type == TaskType.BOUNTY) {
+            NamespacedKey mobKey = raw.get("mob") == null ? null
+                    : NamespacedKey.fromString(String.valueOf(raw.get("mob")).trim().toLowerCase(Locale.ROOT));
+            EntityType mob = mobKey != null ? Registry.ENTITY_TYPE.get(mobKey) : null;
+            if (mob == null || mob == EntityType.PLAYER || mob.getEntityClass() == null
+                    || !LivingEntity.class.isAssignableFrom(mob.getEntityClass())) {
+                plugin.getLogger().warning(source + ": bounty '" + id + "' needs a \"mob\" that is a living thing, not '" + raw.get("mob") + "'; skipping.");
+                return null;
+            }
+            def.mob = mob;
+            def.title = raw.get("title") != null ? String.valueOf(raw.get("title")) : "the " + Text.pretty(mob.name());
+            def.health = raw.get("health") instanceof Number number ? Math.max(1, Math.min(1024, number.doubleValue())) : 0;
+            if (raw.get("gear") != null) {
+                String gear = String.valueOf(raw.get("gear")).trim().toUpperCase(Locale.ROOT);
+                gear = gear.equals("GOLD") ? "GOLDEN" : gear.equals("CHAIN") ? "CHAINMAIL" : gear;
+                if (Material.matchMaterial(gear + "_HELMET") != null) {
+                    def.gear = gear;
+                } else if (!gear.equals("NONE")) {
+                    plugin.getLogger().warning(source + ": bounty '" + id + "': unknown gear '" + raw.get("gear")
+                            + "' (use leather, chainmail, iron, golden, diamond or netherite).");
+                }
+            }
+            if (raw.get("weapon") != null) {
+                def.weapon = Material.matchMaterial(String.valueOf(raw.get("weapon")));
+                if (def.weapon == null || !def.weapon.isItem()) {
+                    plugin.getLogger().warning(source + ": bounty '" + id + "': unknown weapon '" + raw.get("weapon") + "'.");
+                    def.weapon = null;
+                }
             }
         }
         if (!def.hasTargets()) {
@@ -615,6 +704,15 @@ public final class TaskManager implements Listener {
         jammedUntil = -1;
         stats.reset();
         plugin.locks().reset();
+        bounties.reset();
+        // The first set of sites goes up around the spawn while the match counts down.
+        Location start = plugin.worlds().hasWorlds() ? plugin.worlds().spawnPoint() : null;
+        for (PlayerData pd : plugin.game().participants()) {
+            if (start == null && pd.player() != null) {
+                start = pd.player().getLocation();
+            }
+        }
+        sites.begin(plugin.settings().tasksEnabled && !pool.isEmpty() ? start : null);
         if (!plugin.settings().tasksEnabled || pool.isEmpty()) {
             return;
         }
@@ -625,6 +723,43 @@ public final class TaskManager implements Listener {
                 fill(pd, player, false, null);
             }
         }
+    }
+
+    /** The match is over: the bounties and the sites go, and in a world that stays the ground is put back. */
+    void matchOver() {
+        bounties.reset();
+        sites.clear(!plugin.worlds().hasWorlds());
+    }
+
+    /** A set of sites has been built: tasks that were waiting for one can be dealt. */
+    void sitesReady(World world) {
+        if (!plugin.game().isActive() || !plugin.settings().tasksEnabled) {
+            return;
+        }
+        // The first set is ready while the match is still counting down: those tasks need no announcing.
+        boolean announce = plugin.game().isRunning() && plugin.game().elapsed() > 5;
+        for (PlayerData pd : plugin.game().living()) {
+            Player player = pd.player();
+            if (player != null && player.getWorld() == world) {
+                fill(pd, player, announce, null);
+            }
+        }
+    }
+
+    /** True when the list has a task that is done at this kind of site, which is why one is built. */
+    boolean usesSite(Sites.Kind kind) {
+        return pool.stream().anyMatch(def -> def.site() == kind);
+    }
+
+    /** The bounties that fit a dimension right now. */
+    List<TaskDef> bounties(World.Environment where) {
+        List<TaskDef> fitting = new ArrayList<>();
+        for (TaskDef def : pool) {
+            if (def.type == TaskType.BOUNTY && def.stage.fits(where) && (def.after == null || specialDone.contains(def.after))) {
+                fitting.add(def);
+            }
+        }
+        return fitting;
     }
 
     /** What the crew has been told this match, oldest first. */
@@ -671,6 +806,14 @@ public final class TaskManager implements Listener {
         tellCrew(message, placeholders);
     }
 
+    /** Something everyone is told that is no intel: the log does not keep it. */
+    void tellAll(String message, String... placeholders) {
+        Bukkit.getConsoleSender().sendMessage(Text.prefixed(message, placeholders));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            note(player, plugin.settings().noticeSeconds, message, placeholders);
+        }
+    }
+
     private void remember(String message, String... placeholders) {
         intel.add(new Intel(plugin.game().elapsed(), PlainTextComponentSerializer.plainText().serialize(Text.mm(message, placeholders))));
         Bukkit.getConsoleSender().sendMessage(Text.prefixed(message, placeholders));
@@ -682,15 +825,15 @@ public final class TaskManager implements Listener {
      */
     private void fill(PlayerData pd, Player player, boolean announce, String justDone) {
         while (pd.tasks.size() < active) {
-            TaskDef def = choose(pd, player, justDone);
-            if (def == null) {
+            PlayerTask task = choose(pd, player, justDone);
+            if (task == null) {
                 return;
             }
-            pd.tasks.add(new PlayerTask(def));
-            pd.taskHistory.add(def.id);
+            pd.tasks.add(task);
+            pd.taskHistory.add(task.def.id);
             if (announce) {
                 taskNote(player, "<gray>New task: <white><task></white> <dark_gray>(<level>)",
-                        "task", def.name, "level", def.difficulty.display);
+                        "task", task.def.name, "level", task.def.difficulty.display);
             }
         }
     }
@@ -700,35 +843,87 @@ public final class TaskManager implements Listener {
      * would not finish on the spot and, as long as there is a choice, have not had this match.
      * Harder tasks come up less often (the weights in tasks.yml).
      */
-    private TaskDef choose(PlayerData pd, Player player, String except) {
+    private PlayerTask choose(PlayerData pd, Player player, String except) {
         World.Environment where = player.getWorld().getEnvironment();
-        for (int pass = 0; pass < 2; pass++) {
-            List<TaskDef> fitting = new ArrayList<>();
-            int total = 0;
-            for (TaskDef def : pool) {
-                int weight = weights.getOrDefault(def.difficulty, 1);
-                if (weight <= 0 || def.id.equals(except) || !def.stage.fits(where)
-                        || (def.after != null && !specialDone.contains(def.after))
-                        || (pass == 0 && pd.taskHistory.contains(def.id))
-                        || pd.tasks.stream().anyMatch(task -> task.def.id.equals(def.id))
-                        || finishedOnTheSpot(player, def)) {
-                    continue;
+        // The site of each kind this player can be sent to, as long as they have room for another task there:
+        // one at a time at the fire, the dig and the den, two at the depot.
+        Map<Sites.Kind, Sites.Site> open = new EnumMap<>(Sites.Kind.class);
+        if (sites.enabled()) {
+            for (Sites.Kind kind : Sites.Kind.values()) {
+                Sites.Site site = sites.nearest(player.getLocation(), kind);
+                if (site != null && pd.tasks.stream().filter(task -> task.site == site).count() < (kind == Sites.Kind.DEPOT ? 2 : 1)) {
+                    open.put(kind, site);
                 }
-                fitting.add(def);
-                total += weight;
             }
-            while (!fitting.isEmpty()) {
-                int roll = ThreadLocalRandom.current().nextInt(total);
-                int at = 0;
-                while (roll >= weights.getOrDefault(fitting.get(at).difficulty, 1)) {
-                    roll -= weights.getOrDefault(fitting.get(at).difficulty, 1);
-                    at++;
+        }
+        // Sorted by where they are done; the key is null for tasks that are done anywhere.
+        Map<Sites.Kind, List<TaskDef>> groups = new HashMap<>();
+        for (TaskDef def : pool) {
+            Sites.Kind kind = def.site();
+            if (weights.getOrDefault(def.difficulty, 1) <= 0 || share(kind) <= 0 || def.id.equals(except) || !def.stage.fits(where)
+                    || (kind != null && !open.containsKey(kind))
+                    || (def.after != null && !specialDone.contains(def.after))
+                    || pd.tasks.stream().anyMatch(task -> task.def.id.equals(def.id))
+                    || finishedOnTheSpot(player, def)) {
+                continue;
+            }
+            groups.computeIfAbsent(kind, key -> new ArrayList<>()).add(def);
+        }
+        while (!groups.isEmpty()) {
+            // First what kind of task it is, by the mix; then which one of that kind.
+            List<Sites.Kind> kinds = new ArrayList<>(groups.keySet());
+            int total = 0;
+            for (Sites.Kind kind : kinds) {
+                total += share(kind);
+            }
+            int roll = ThreadLocalRandom.current().nextInt(total);
+            Sites.Kind picked = kinds.get(0);
+            for (Sites.Kind kind : kinds) {
+                roll -= share(kind);
+                if (roll < 0) {
+                    picked = kind;
+                    break;
                 }
-                TaskDef def = fitting.remove(at);
-                total -= weights.getOrDefault(def.difficulty, 1);
-                if ((!def.nearby && def.near.isEmpty()) || isNearby(player, def)) {
-                    return def;
-                }
+            }
+            List<TaskDef> group = groups.remove(picked);
+            // One the player has not had this match, as long as there is one.
+            List<TaskDef> fresh = new ArrayList<>(group);
+            fresh.removeIf(def -> pd.taskHistory.contains(def.id));
+            group.removeAll(fresh);
+            TaskDef def = draw(player, fresh);
+            if (def == null) {
+                def = draw(player, group);
+            }
+            if (def != null) {
+                PlayerTask task = new PlayerTask(def);
+                task.site = picked == null ? null : open.get(picked);
+                return task;
+            }
+        }
+        return null;
+    }
+
+    private int share(Sites.Kind kind) {
+        return kind == null ? mixPlain : mix.getOrDefault(kind, 1);
+    }
+
+    /** One of these tasks, the harder ones less often (the weights in tasks.yml), that can be done near the player. */
+    private TaskDef draw(Player player, List<TaskDef> fitting) {
+        int total = 0;
+        for (TaskDef def : fitting) {
+            total += weights.getOrDefault(def.difficulty, 1);
+        }
+        while (!fitting.isEmpty()) {
+            int roll = ThreadLocalRandom.current().nextInt(total);
+            int at = 0;
+            while (roll >= weights.getOrDefault(fitting.get(at).difficulty, 1)) {
+                roll -= weights.getOrDefault(fitting.get(at).difficulty, 1);
+                at++;
+            }
+            TaskDef def = fitting.remove(at);
+            total -= weights.getOrDefault(def.difficulty, 1);
+            if ((!def.nearby && def.near.isEmpty()) || isNearby(player, def)) {
+                return def;
             }
         }
         return null;
@@ -776,15 +971,18 @@ public final class TaskManager implements Listener {
      * other task fits. Without a message the player is not told: the caller does that.
      */
     private boolean replace(PlayerData pd, Player player, PlayerTask task, String message) {
-        TaskDef next = choose(pd, player, task.def.id);
+        // Looked for with the old task out of the way, so that its site has room for the new one.
+        int slot = pd.tasks.indexOf(task);
+        pd.tasks.remove(slot);
+        PlayerTask next = choose(pd, player, task.def.id);
         if (next == null) {
+            pd.tasks.add(slot, task);
             return false;
         }
-        int slot = pd.tasks.indexOf(task);
-        pd.tasks.set(slot, new PlayerTask(next));
-        pd.taskHistory.add(next.id);
+        pd.tasks.add(slot, next);
+        pd.taskHistory.add(next.def.id);
         if (message != null) {
-            taskNote(player, message, "old", task.def.name, "task", next.name, "level", next.difficulty.display);
+            taskNote(player, message, "old", task.def.name, "task", next.def.name, "level", next.def.difficulty.display);
         }
         return true;
     }
@@ -974,10 +1172,12 @@ public final class TaskManager implements Listener {
     void tick() {
         stats.tick();
         plugin.locks().check();
+        int now = plugin.game().elapsed();
+        sites.tick(now);
+        bounties.tick(now);
         if (!plugin.settings().tasksEnabled || jammed()) {
             return;
         }
-        int now = plugin.game().elapsed();
         boolean checkStructures = now % 2 == 0;
         ghosts.tick(checkStructures);
         for (PlayerData pd : plugin.game().living()) {
@@ -991,13 +1191,18 @@ public final class TaskManager implements Listener {
             for (PlayerTask task : List.copyOf(pd.tasks)) {
                 if (task.def.type == TaskType.COLLECT) {
                     advance(pd, task, countItems(player, task.def));
+                } else if (task.def.type == TaskType.DELIVER) {
+                    // What they are carrying right now. It only counts once it is handed in at the depot.
+                    task.progress = Math.min(task.def.amount, countItems(player, task.def));
                 } else if (task.def.isPlace() && reached(player, task.def, checkStructures)) {
                     advance(pd, task, 1);
                 }
                 if (!pd.tasks.contains(task)) {
                     continue;
                 }
-                task.away = task.def.stage.fits(where) ? 0 : task.away + 1;
+                // Out of place: in the wrong dimension, or its site left far behind.
+                boolean misplaced = !task.def.stage.fits(where) || (task.site != null && sites.leftBehind(player, task.site));
+                task.away = misplaced ? task.away + 1 : 0;
                 if (awaySeconds > 0 && task.away >= awaySeconds) {
                     if (replace(pd, player, task, null)) {
                         refreshed++;
@@ -1091,9 +1296,7 @@ public final class TaskManager implements Listener {
             if (!table.isEmpty()) {
                 List<ItemStack> reward = Loot.pick(table).rollAll();
                 message = message.append(Text.mm(" <gray>Reward: ")).append(Loot.describe(reward));
-                for (ItemStack left : player.getInventory().addItem(reward.toArray(new ItemStack[0])).values()) {
-                    player.getWorld().dropItemNaturally(player.getLocation(), left);
-                }
+                give(player, reward);
             }
             player.sendMessage(message);
             Sfx.TASK.play(plugin, player);
@@ -1104,6 +1307,143 @@ public final class TaskManager implements Listener {
         if (!pd.isImpostor()) {
             checkMilestones();
         }
+    }
+
+    private static void give(Player player, List<ItemStack> items) {
+        for (ItemStack left : player.getInventory().addItem(items.toArray(new ItemStack[0])).values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), left);
+        }
+    }
+
+    /** Hands a player what a task of this difficulty pays, a number of times over, and tells them. */
+    void pay(Player player, Difficulty difficulty, int rolls, String lead) {
+        List<Loot> table = rewards.getOrDefault(difficulty, List.of());
+        if (table.isEmpty()) {
+            return;
+        }
+        List<ItemStack> all = new ArrayList<>();
+        for (int i = 0; i < rolls; i++) {
+            all.addAll(Loot.pick(table).rollAll());
+        }
+        give(player, all);
+        player.sendMessage(Text.prefixed(lead + " ").append(Loot.describe(all)));
+        Sfx.TASK.play(plugin, player);
+    }
+
+    // ------------------------------------------------------------------ at a site
+
+    /** The player's record if what they do right now can count, or null. */
+    private PlayerData doer(Player player, boolean tell) {
+        PlayerData pd = plugin.game().get(player);
+        if (pd == null || !pd.alive || !plugin.game().isRunning() || !plugin.settings().tasksEnabled) {
+            return null;
+        }
+        if (jammed()) {
+            if (tell) {
+                player.sendMessage(Text.prefixed("<red>Resource Crisis: <gray>nothing counts until it is over."));
+            }
+            return null;
+        }
+        return pd;
+    }
+
+    /** True when the player holds a task that is done at this site. */
+    boolean holds(Player player, Sites.Site site) {
+        PlayerData pd = plugin.game().get(player);
+        return pd != null && pd.tasks.stream().anyMatch(task -> task.site == site);
+    }
+
+    /** The depot was clicked: every delivery for it that the player carries enough for is handed in. */
+    void deliver(Player player, Sites.Site site) {
+        PlayerData pd = doer(player, true);
+        if (pd == null) {
+            return;
+        }
+        PlayerTask lacking = null;
+        boolean handedIn = false;
+        for (PlayerTask task : List.copyOf(pd.tasks)) {
+            if (task.def.type != TaskType.DELIVER || task.site != site) {
+                continue;
+            }
+            if (countItems(player, task.def) < task.def.amount) {
+                lacking = lacking == null ? task : lacking;
+                continue;
+            }
+            take(player, task.def, task.def.amount);
+            advance(pd, task, task.def.amount);
+            handedIn = true;
+        }
+        if (handedIn) {
+            return;
+        }
+        if (lacking != null) {
+            player.sendMessage(Text.prefixed("<gray>The Depot is waiting for <white><task></white>: you are carrying <white><held></white> of <white><amount></white>.",
+                    "task", lacking.def.name, "held", String.valueOf(countItems(player, lacking.def)), "amount", String.valueOf(lacking.def.amount)));
+        } else {
+            player.sendMessage(Text.prefixed("<gray>None of your tasks brings anything to this depot."));
+        }
+    }
+
+    private void take(Player player, TaskDef def, int amount) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length && amount > 0; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || !def.matches(item.getType())) {
+                continue;
+            }
+            int used = Math.min(amount, item.getAmount());
+            amount -= used;
+            if (used >= item.getAmount()) {
+                player.getInventory().setItem(slot, null);
+            } else {
+                item.setAmount(item.getAmount() - used);
+                player.getInventory().setItem(slot, item);
+            }
+        }
+    }
+
+    /** The signal fire was lit, or kept going, by this player. */
+    void lit(Player player, Sites.Site site) {
+        PlayerData pd = doer(player, true);
+        if (pd == null) {
+            return;
+        }
+        for (PlayerTask task : List.copyOf(pd.tasks)) {
+            if (task.def.type == TaskType.LIGHT && task.site == site) {
+                advance(pd, task, 1);
+            }
+        }
+    }
+
+    /** The cache of a dig site was opened. True when that was a task of this player's. */
+    boolean dug(Player player, Sites.Site site) {
+        PlayerData pd = doer(player, true);
+        if (pd == null) {
+            return false;
+        }
+        boolean any = false;
+        for (PlayerTask task : List.copyOf(pd.tasks)) {
+            if (task.def.type == TaskType.DIG && task.site == site) {
+                advance(pd, task, 1);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** A bounty mob was killed. True when the killer was after it, and it counted. */
+    boolean bountyKill(Player killer, TaskDef def, Sites.Site den) {
+        PlayerData pd = doer(killer, false);
+        if (pd == null) {
+            return false;
+        }
+        for (PlayerTask task : List.copyOf(pd.tasks)) {
+            if (task.def == def && task.site == den) {
+                advance(pd, task, task.progress + 1);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void completeSpecial(TaskDef def, PlayerData pd) {

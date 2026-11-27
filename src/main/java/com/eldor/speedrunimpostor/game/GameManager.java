@@ -666,6 +666,7 @@ public final class GameManager {
 
         plugin.meetings().shutdown(previous == GameState.MEETING);
         plugin.checkpoints().reset();
+        plugin.tasks().matchOver();
         plugin.sabotage().clearEffects();
         plugin.disguises().reset();
         plugin.compass().reset();

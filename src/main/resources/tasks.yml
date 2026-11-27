@@ -1,6 +1,8 @@
-# SpeedrunImpostor: personal tasks, player stats and clues
+# SpeedrunImpostor: personal tasks, sites, bounties, player stats and clues
 #
-# Every player holds a few tasks at a time: something to collect, or something to kill.
+# Every player holds a few tasks at a time, and each of them is done at a site: a marked place
+# the plugin builds near the players. Bring something to the Depot, light the Signal Fire, dig
+# up the cache at the Dig Site, kill the bounty that waits at the Bounty Den.
 # Finishing one pays an item and brings a new task. Every task a crewmate finishes fills the
 # crew's meter, which pays out clues about the impostor and items for everyone, and can open
 # the way to the next part of the run (tasks.locks in config.yml).
@@ -26,9 +28,10 @@ swap:
   enabled: true
   cooldown-seconds: 90            # the wait before the same player can swap again
 
-# A task that belongs to another dimension than the one its player is in is replaced by one
-# that fits, once the player has been away this long. One line in chat says so ("Tasks
-# refreshed for the Nether: 3 new."). 0 = tasks are only replaced by hand.
+# A task that belongs to another dimension than the one its player is in, or whose site the
+# player has left far behind, is replaced by one that fits once the player has been away this
+# long. One line in chat says so ("Tasks refreshed for the Nether: 3 new."). 0 = tasks are
+# only replaced by hand.
 out-of-place-seconds: 60
 
 # Tasks marked "nearby: true" or "near: <structure>" are only dealt while what they need is
@@ -37,7 +40,53 @@ nearby:
   mob-range: 64                   # blocks, for tasks about a mob (an iron golem to kill)
   structure-range: 250            # blocks, for tasks about a structure (hay bales, with "near: village")
 
-# How often each difficulty comes up when a task is dealt. A task with weight 4 is four times
+# Sites: the marked places where tasks are done. A set of them is built around the spawn when
+# a match starts, and a new set whenever a living player is further than "reach" from the
+# middle of every set in their dimension: around the portal in the Nether, on the way to the
+# fortress, where the crew comes out for the stronghold, on the main island of the End.
+# Everyone sees the same sites. Each has its name floating over it and a column of light, and
+# the tablet lists them with their coordinates (the map tile, or /sites).
+#   Depot        a barrel. Right-click it carrying what a DELIVER task asks for; it is taken.
+#   Signal Fire  a campfire on a hay bale. A LIGHT task wants it lit with flint and steel or a
+#                fire charge. Its smoke shows from far off, and it goes out again by itself.
+#   Dig Site     a cache buried under marked ground. A DIG task wants it dug up and opened.
+#                The ground is put back afterwards.
+#   Bounty Den   where the mob of a BOUNTY task waits.
+# A kind of site is only built when the list of tasks has one for it. The blocks of a site
+# cannot be broken. In a world that is kept after the match the ground is put back as it was.
+sites:
+  enabled: true
+  min-distance: 50                # how far from the middle of its set a site is placed, in blocks
+  max-distance: 120
+  reach: 250                      # a new set for a player who is further than this from every set
+  max-per-world: 6                # no more sets than this in one dimension
+  beams: true                     # the column of light over each site
+  fire-seconds: 45                # how long the Signal Fire burns before it goes out
+  dig-depth: 6                    # how deep the cache of a Dig Site lies, in blocks
+
+# What kind a new task is. These are shares: with the numbers below, 4 tasks in 11 are
+# deliveries, 3 are bounties, 2 are fires and 2 are digs. "plain" is for tasks that are done
+# anywhere (COLLECT, KILL and so on), which the plugin's own list does not have. 0 = never.
+mix:
+  depot: 4
+  den: 3
+  fire: 2
+  dig: 2
+  plain: 4
+
+# Bounties. A bounty that comes up as a task is its player's alone: the mob appears at the den
+# when they get close, and it comes back if anything else kills it. An open bounty is called
+# out to everyone with the den's coordinates, and the first to kill it is paid.
+bounties:
+  open:
+    enabled: true
+    first-after-seconds: 240      # the first one comes this long into the match
+    every-seconds: 360            # the next one, this long after the last was taken or lapsed
+    lasts-seconds: 300            # how long one stands before it lapses
+    pays: extreme                 # the reward list it pays from (easy, medium, hard, extreme)...
+    rolls: 2                      # ...and how many lines of that list
+
+# How often each difficulty comes up when a task of one kind is dealt. A task with weight 4 is four times
 # as likely as one with weight 1. 0 = tasks of that difficulty are never dealt.
 weights:
   easy: 4
@@ -216,8 +265,7 @@ ghosts:
     - {id: ghost_bastion, name: "Visit a bastion", type: FIND_STRUCTURE, targets: [bastion], stage: nether}
     - {id: ghost_pillar, name: "Touch an obsidian pillar", type: TOUCH, targets: [OBSIDIAN], stage: end}
 
-# The tasks. The ones the plugin comes with are all of two kinds: collect something, or kill
-# something. The other types still work for a list of your own.
+# The tasks. The ones the plugin comes with are all done at a site.
 #   id          a name of your own for the task; each one once
 #   name        what the player reads
 #   type        what has to be done, see below
@@ -231,10 +279,21 @@ ghosts:
 #               stronghold). The task is not dealt before the crew has completed it.
 #   nearby      true = only dealt while one of its mobs, or its structure, is close to the player
 #   near        the start of a structure's name (village). The task is only dealt while one is
-#               close to the player: hay bales and beds are found in a village.
+#               close to the player: hay bales are found in a village.
 #   icon        the item shown beside it on the tablet, when the plugin's own choice is wrong
+# A BOUNTY also takes:
+#   mob         what it is (ZOMBIE, WITHER_SKELETON...)
+#   title       what it is called, over its head and when an open bounty is called out
+#   health      its health in half hearts (a zombie has 20); left out = what its kind has
+#   gear        the armour it wears: leather, chainmail, iron, golden, diamond or netherite
+#   weapon      what it holds (IRON_AXE)
+#   amount      how many of them there are to kill
 #
-# Types:
+# Types that are done at a site:
+#   DELIVER  bring <amount> matching items to the Depot and right-click its barrel; they are taken
+#   LIGHT    light the Signal Fire          DIG      dig up the cache at the Dig Site and open it
+#   BOUNTY   kill the mob that waits at the Bounty Den
+# Types that are done anywhere, for a list of your own (their share is "plain" under "mix"):
 #   COLLECT  hold <amount> matching items at once      KILL     kill matching mobs
 #   CRAFT    craft matching items                      SMELT    take matching items out of a furnace
 #   MINE     break matching blocks                     SHEAR    shear matching mobs
@@ -244,78 +303,76 @@ ghosts:
 # Targets: item, block and mob names; "#tag" (a vanilla item or block tag); "@edible" (any food);
 #          "@hostile" (any monster); "@animal" (any animal); the start of a structure's name
 #          (village, fortress, bastion, stronghold).
-# A player is never dealt a task they hold already or one they would finish on the spot, and
-# no task twice in a match as long as there are others.
+# A player is never dealt a task they hold already, holds one task at a time for the fire, the
+# dig and the den and up to two for the depot, and gets a task they have not had this match as
+# long as there is one of that kind.
 pool:
-  # ---- Overworld, easy: the first minutes of a run ----
-  - {id: logs, name: "Collect 16 logs", type: COLLECT, amount: 16, targets: ["#logs"], stage: overworld, difficulty: easy, icon: OAK_LOG}
-  - {id: planks, name: "Collect 24 planks", type: COLLECT, amount: 24, targets: ["#planks"], stage: overworld, difficulty: easy, icon: OAK_PLANKS}
-  - {id: cobblestone, name: "Collect 32 cobblestone", type: COLLECT, amount: 32, targets: [COBBLESTONE, COBBLED_DEEPSLATE], stage: overworld, difficulty: easy, icon: COBBLESTONE}
-  - {id: food, name: "Collect 8 pieces of food", type: COLLECT, amount: 8, targets: ["@edible"], stage: overworld, difficulty: easy, icon: COOKED_BEEF}
-  - {id: flowers, name: "Collect 6 flowers", type: COLLECT, amount: 6, targets: ["#small_flowers"], stage: overworld, difficulty: easy, icon: POPPY}
-  - {id: wool, name: "Collect 4 wool", type: COLLECT, amount: 4, targets: ["#wool"], stage: overworld, difficulty: easy, icon: WHITE_WOOL}
-  - {id: flint, name: "Collect 3 flint", type: COLLECT, amount: 3, targets: [FLINT], stage: overworld, difficulty: easy}
-  - {id: seeds, name: "Collect 12 wheat seeds", type: COLLECT, amount: 12, targets: [WHEAT_SEEDS], stage: overworld, difficulty: easy}
-  - {id: coal, name: "Collect 6 coal", type: COLLECT, amount: 6, targets: [COAL, CHARCOAL], stage: overworld, difficulty: easy, icon: COAL}
-  - {id: raw_iron, name: "Collect 3 raw iron", type: COLLECT, amount: 3, targets: [RAW_IRON], stage: overworld, difficulty: easy}
-  - {id: gravel, name: "Collect 12 gravel", type: COLLECT, amount: 12, targets: [GRAVEL], stage: overworld, difficulty: easy}
-  - {id: hay, name: "Collect 4 hay bales", type: COLLECT, amount: 4, targets: [HAY_BLOCK], stage: overworld, difficulty: easy, near: village}
-  - {id: bed, name: "Collect a bed", type: COLLECT, targets: ["#beds"], stage: overworld, difficulty: easy, icon: WHITE_BED}
-  - {id: animals, name: "Kill 4 animals", type: KILL, amount: 4, targets: ["@animal"], stage: overworld, difficulty: easy, nearby: true, icon: BEEF}
-  # ---- Overworld, medium: needs iron, a mob or a village ----
-  - {id: iron_ingots, name: "Collect 5 iron ingots", type: COLLECT, amount: 5, targets: [IRON_INGOT], stage: overworld, difficulty: medium}
-  - {id: bread, name: "Collect 6 bread", type: COLLECT, amount: 6, targets: [BREAD], stage: overworld, difficulty: medium}
-  - {id: hay_many, name: "Collect 10 hay bales", type: COLLECT, amount: 10, targets: [HAY_BLOCK], stage: overworld, difficulty: medium, near: village}
-  - {id: beds, name: "Collect 3 beds", type: COLLECT, amount: 3, targets: ["#beds"], stage: overworld, difficulty: medium, icon: WHITE_BED}
-  - {id: lava, name: "Collect a bucket of lava", type: COLLECT, targets: [LAVA_BUCKET], stage: overworld, difficulty: medium}
-  - {id: string, name: "Collect 3 string", type: COLLECT, amount: 3, targets: [STRING], stage: overworld, difficulty: medium}
-  - {id: leather, name: "Collect 3 leather", type: COLLECT, amount: 3, targets: [LEATHER], stage: overworld, difficulty: medium}
-  - {id: bones, name: "Collect 4 bones", type: COLLECT, amount: 4, targets: [BONE], stage: overworld, difficulty: medium}
-  - {id: gunpowder, name: "Collect 2 gunpowder", type: COLLECT, amount: 2, targets: [GUNPOWDER], stage: overworld, difficulty: medium}
-  - {id: arrows, name: "Collect 8 arrows", type: COLLECT, amount: 8, targets: [ARROW], stage: overworld, difficulty: medium}
-  - {id: creeper, name: "Kill a creeper", type: KILL, targets: [CREEPER], stage: overworld, difficulty: medium}
-  - {id: zombies, name: "Kill 3 zombies", type: KILL, amount: 3, targets: [ZOMBIE, ZOMBIE_VILLAGER, HUSK, DROWNED], stage: overworld, difficulty: medium}
-  - {id: skeletons, name: "Kill 2 skeletons", type: KILL, amount: 2, targets: [SKELETON, STRAY, BOGGED], stage: overworld, difficulty: medium}
-  - {id: spiders, name: "Kill 2 spiders", type: KILL, amount: 2, targets: [SPIDER, CAVE_SPIDER], stage: overworld, difficulty: medium}
-  # ---- Overworld, hard ----
-  - {id: beds_many, name: "Collect 6 beds", type: COLLECT, amount: 6, targets: ["#beds"], stage: overworld, difficulty: hard, icon: WHITE_BED}
-  - {id: redstone, name: "Collect 8 redstone dust", type: COLLECT, amount: 8, targets: [REDSTONE], stage: overworld, difficulty: hard}
-  - {id: diamond, name: "Collect a diamond", type: COLLECT, targets: [DIAMOND], stage: overworld, difficulty: hard}
-  - {id: golem, name: "Kill an iron golem", type: KILL, targets: [IRON_GOLEM], stage: overworld, difficulty: hard, nearby: true}
-  # ---- Anywhere ----
-  - {id: hostile, name: "Kill 5 hostile mobs", type: KILL, amount: 5, targets: ["@hostile"], stage: any, difficulty: medium}
-  - {id: blaze_powder, name: "Collect 2 blaze powder", type: COLLECT, amount: 2, targets: [BLAZE_POWDER], stage: any, difficulty: medium, after: fortress}
-  - {id: obsidian, name: "Collect 10 obsidian", type: COLLECT, amount: 10, targets: [OBSIDIAN], stage: any, difficulty: hard}
-  - {id: golden_apple, name: "Collect a golden apple", type: COLLECT, targets: [GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE], stage: any, difficulty: hard, icon: GOLDEN_APPLE}
-  - {id: enderman, name: "Kill an enderman", type: KILL, targets: [ENDERMAN], stage: any, difficulty: hard}
-  - {id: pearls, name: "Collect 6 ender pearls", type: COLLECT, amount: 6, targets: [ENDER_PEARL], stage: any, difficulty: hard, after: nether}
-  - {id: eyes, name: "Collect 4 eyes of ender", type: COLLECT, amount: 4, targets: [ENDER_EYE], stage: any, difficulty: hard, after: fortress}
-  - {id: diamonds, name: "Collect 3 diamonds", type: COLLECT, amount: 3, targets: [DIAMOND], stage: any, difficulty: extreme}
-  # ---- Nether, easy ----
-  - {id: netherrack, name: "Collect 32 netherrack", type: COLLECT, amount: 32, targets: [NETHERRACK], stage: nether, difficulty: easy}
-  - {id: quartz, name: "Collect 6 nether quartz", type: COLLECT, amount: 6, targets: [QUARTZ], stage: nether, difficulty: easy}
-  - {id: gold_nuggets, name: "Collect 12 gold nuggets", type: COLLECT, amount: 12, targets: [GOLD_NUGGET], stage: nether, difficulty: easy}
-  - {id: stems, name: "Collect 6 crimson or warped stems", type: COLLECT, amount: 6, targets: ["#crimson_stems", "#warped_stems"], stage: nether, difficulty: easy, icon: CRIMSON_STEM}
-  - {id: magma_blocks, name: "Collect 4 magma blocks", type: COLLECT, amount: 4, targets: [MAGMA_BLOCK], stage: nether, difficulty: easy}
-  - {id: soul_sand, name: "Collect 8 soul sand", type: COLLECT, amount: 8, targets: [SOUL_SAND, SOUL_SOIL], stage: nether, difficulty: easy, icon: SOUL_SAND}
-  # ---- Nether, medium ----
-  - {id: gold, name: "Collect 8 gold ingots", type: COLLECT, amount: 8, targets: [GOLD_INGOT], stage: nether, difficulty: medium}
-  - {id: glowstone, name: "Collect 6 glowstone dust", type: COLLECT, amount: 6, targets: [GLOWSTONE_DUST], stage: nether, difficulty: medium}
-  - {id: crying_obsidian, name: "Collect 3 crying obsidian", type: COLLECT, amount: 3, targets: [CRYING_OBSIDIAN], stage: nether, difficulty: medium}
-  - {id: blackstone, name: "Collect 16 blackstone", type: COLLECT, amount: 16, targets: [BLACKSTONE], stage: nether, difficulty: medium, after: bastion}
-  - {id: piglins, name: "Kill 2 piglins", type: KILL, amount: 2, targets: [PIGLIN], stage: nether, difficulty: medium}
-  - {id: zombified_piglins, name: "Kill 2 zombified piglins", type: KILL, amount: 2, targets: [ZOMBIFIED_PIGLIN], stage: nether, difficulty: medium}
-  - {id: magma_cube, name: "Kill a magma cube", type: KILL, targets: [MAGMA_CUBE], stage: nether, difficulty: medium}
-  # ---- Nether, hard ----
-  - {id: hoglin, name: "Kill a hoglin", type: KILL, targets: [HOGLIN], stage: nether, difficulty: hard}
-  - {id: blazes, name: "Kill 3 blazes", type: KILL, amount: 3, targets: [BLAZE], stage: nether, difficulty: hard, after: fortress}
-  - {id: blaze_rods, name: "Collect 4 blaze rods", type: COLLECT, amount: 4, targets: [BLAZE_ROD], stage: nether, difficulty: hard, after: fortress}
-  - {id: wither_skeleton, name: "Kill a wither skeleton", type: KILL, targets: [WITHER_SKELETON], stage: nether, difficulty: hard, after: fortress}
-  - {id: gilded_blackstone, name: "Collect 2 gilded blackstone", type: COLLECT, amount: 2, targets: [GILDED_BLACKSTONE], stage: nether, difficulty: hard, after: bastion}
-  # ---- Nether, extreme: what an enchanted golden apple is for ----
-  - {id: piglin_brute, name: "Kill a piglin brute", type: KILL, targets: [PIGLIN_BRUTE], stage: nether, difficulty: extreme, after: bastion}
-  - {id: ghast, name: "Kill a ghast", type: KILL, targets: [GHAST], stage: nether, difficulty: extreme}
-  - {id: ancient_debris, name: "Collect ancient debris", type: COLLECT, targets: [ANCIENT_DEBRIS], stage: nether, difficulty: extreme}
-  # ---- The End ----
-  - {id: end_stone, name: "Collect 16 end stone", type: COLLECT, amount: 16, targets: [END_STONE], stage: end, difficulty: easy}
-  - {id: endermen, name: "Kill 3 endermen", type: KILL, amount: 3, targets: [ENDERMAN], stage: end, difficulty: hard}
+  # ---- The Signal Fire and the Dig Site: the same in every dimension ----
+  - {id: signal_fire, name: "Light the Signal Fire", type: LIGHT, stage: any, difficulty: medium}
+  - {id: dig_cache, name: "Dig up the cache at the Dig Site", type: DIG, stage: any, difficulty: medium}
+
+  # ---- Deliveries, Overworld, easy: the first minutes of a run ----
+  - {id: logs, name: "Bring 16 logs to the Depot", type: DELIVER, amount: 16, targets: ["#logs"], stage: overworld, difficulty: easy, icon: OAK_LOG}
+  - {id: planks, name: "Bring 24 planks to the Depot", type: DELIVER, amount: 24, targets: ["#planks"], stage: overworld, difficulty: easy, icon: OAK_PLANKS}
+  - {id: cobblestone, name: "Bring 32 cobblestone to the Depot", type: DELIVER, amount: 32, targets: [COBBLESTONE, COBBLED_DEEPSLATE], stage: overworld, difficulty: easy, icon: COBBLESTONE}
+  - {id: food, name: "Bring 8 pieces of food to the Depot", type: DELIVER, amount: 8, targets: ["@edible"], stage: overworld, difficulty: easy, icon: COOKED_BEEF}
+  - {id: flowers, name: "Bring 6 flowers to the Depot", type: DELIVER, amount: 6, targets: ["#small_flowers"], stage: overworld, difficulty: easy, icon: POPPY}
+  - {id: wool, name: "Bring 4 wool to the Depot", type: DELIVER, amount: 4, targets: ["#wool"], stage: overworld, difficulty: easy, icon: WHITE_WOOL}
+  - {id: flint, name: "Bring 3 flint to the Depot", type: DELIVER, amount: 3, targets: [FLINT], stage: overworld, difficulty: easy}
+  - {id: seeds, name: "Bring 12 wheat seeds to the Depot", type: DELIVER, amount: 12, targets: [WHEAT_SEEDS], stage: overworld, difficulty: easy}
+  - {id: coal, name: "Bring 6 coal to the Depot", type: DELIVER, amount: 6, targets: [COAL, CHARCOAL], stage: overworld, difficulty: easy, icon: COAL}
+  - {id: raw_iron, name: "Bring 3 raw iron to the Depot", type: DELIVER, amount: 3, targets: [RAW_IRON], stage: overworld, difficulty: easy}
+  - {id: gravel, name: "Bring 12 gravel to the Depot", type: DELIVER, amount: 12, targets: [GRAVEL], stage: overworld, difficulty: easy}
+  - {id: sand, name: "Bring 16 sand to the Depot", type: DELIVER, amount: 16, targets: [SAND, RED_SAND], stage: overworld, difficulty: easy, icon: SAND}
+  - {id: hay, name: "Bring 4 hay bales to the Depot", type: DELIVER, amount: 4, targets: [HAY_BLOCK], stage: overworld, difficulty: easy, near: village}
+  # ---- Deliveries, Overworld, medium: needs iron, a mob or a village ----
+  - {id: iron_ingots, name: "Bring 5 iron ingots to the Depot", type: DELIVER, amount: 5, targets: [IRON_INGOT], stage: overworld, difficulty: medium}
+  - {id: bread, name: "Bring 6 bread to the Depot", type: DELIVER, amount: 6, targets: [BREAD], stage: overworld, difficulty: medium}
+  - {id: hay_many, name: "Bring 10 hay bales to the Depot", type: DELIVER, amount: 10, targets: [HAY_BLOCK], stage: overworld, difficulty: medium, near: village}
+  - {id: lava, name: "Bring a bucket of lava to the Depot", type: DELIVER, targets: [LAVA_BUCKET], stage: overworld, difficulty: medium}
+  - {id: string, name: "Bring 3 string to the Depot", type: DELIVER, amount: 3, targets: [STRING], stage: overworld, difficulty: medium}
+  - {id: leather, name: "Bring 3 leather to the Depot", type: DELIVER, amount: 3, targets: [LEATHER], stage: overworld, difficulty: medium}
+  - {id: bones, name: "Bring 4 bones to the Depot", type: DELIVER, amount: 4, targets: [BONE], stage: overworld, difficulty: medium}
+  - {id: gunpowder, name: "Bring 2 gunpowder to the Depot", type: DELIVER, amount: 2, targets: [GUNPOWDER], stage: overworld, difficulty: medium}
+  - {id: arrows, name: "Bring 8 arrows to the Depot", type: DELIVER, amount: 8, targets: [ARROW], stage: overworld, difficulty: medium}
+  - {id: rotten_flesh, name: "Bring 6 rotten flesh to the Depot", type: DELIVER, amount: 6, targets: [ROTTEN_FLESH], stage: overworld, difficulty: medium}
+  # ---- Deliveries, Overworld, hard ----
+  - {id: redstone, name: "Bring 8 redstone dust to the Depot", type: DELIVER, amount: 8, targets: [REDSTONE], stage: overworld, difficulty: hard}
+  - {id: emeralds, name: "Bring 3 emeralds to the Depot", type: DELIVER, amount: 3, targets: [EMERALD], stage: overworld, difficulty: hard}
+  - {id: diamond, name: "Bring a diamond to the Depot", type: DELIVER, targets: [DIAMOND], stage: overworld, difficulty: hard}
+  - {id: diamonds, name: "Bring 3 diamonds to the Depot", type: DELIVER, amount: 3, targets: [DIAMOND], stage: overworld, difficulty: extreme}
+  # ---- Deliveries, Nether ----
+  - {id: netherrack, name: "Bring 32 netherrack to the Depot", type: DELIVER, amount: 32, targets: [NETHERRACK], stage: nether, difficulty: easy}
+  - {id: quartz, name: "Bring 6 nether quartz to the Depot", type: DELIVER, amount: 6, targets: [QUARTZ], stage: nether, difficulty: easy}
+  - {id: gold_nuggets, name: "Bring 12 gold nuggets to the Depot", type: DELIVER, amount: 12, targets: [GOLD_NUGGET], stage: nether, difficulty: easy}
+  - {id: stems, name: "Bring 6 crimson or warped stems to the Depot", type: DELIVER, amount: 6, targets: ["#crimson_stems", "#warped_stems"], stage: nether, difficulty: easy, icon: CRIMSON_STEM}
+  - {id: magma_blocks, name: "Bring 4 magma blocks to the Depot", type: DELIVER, amount: 4, targets: [MAGMA_BLOCK], stage: nether, difficulty: easy}
+  - {id: soul_sand, name: "Bring 8 soul sand to the Depot", type: DELIVER, amount: 8, targets: [SOUL_SAND, SOUL_SOIL], stage: nether, difficulty: easy, icon: SOUL_SAND}
+  - {id: gold, name: "Bring 8 gold ingots to the Depot", type: DELIVER, amount: 8, targets: [GOLD_INGOT], stage: nether, difficulty: medium}
+  - {id: glowstone, name: "Bring 6 glowstone dust to the Depot", type: DELIVER, amount: 6, targets: [GLOWSTONE_DUST], stage: nether, difficulty: medium}
+  - {id: crying_obsidian, name: "Bring 3 crying obsidian to the Depot", type: DELIVER, amount: 3, targets: [CRYING_OBSIDIAN], stage: nether, difficulty: medium}
+  - {id: magma_cream, name: "Bring 2 magma cream to the Depot", type: DELIVER, amount: 2, targets: [MAGMA_CREAM], stage: nether, difficulty: medium}
+  - {id: blackstone, name: "Bring 16 blackstone to the Depot", type: DELIVER, amount: 16, targets: [BLACKSTONE], stage: nether, difficulty: medium, after: bastion}
+  - {id: nether_wart, name: "Bring 4 nether wart to the Depot", type: DELIVER, amount: 4, targets: [NETHER_WART], stage: nether, difficulty: medium, after: fortress}
+  - {id: gilded_blackstone, name: "Bring 2 gilded blackstone to the Depot", type: DELIVER, amount: 2, targets: [GILDED_BLACKSTONE], stage: nether, difficulty: hard, after: bastion}
+  - {id: ancient_debris, name: "Bring ancient debris to the Depot", type: DELIVER, targets: [ANCIENT_DEBRIS], stage: nether, difficulty: extreme}
+  # ---- Deliveries, the End ----
+  - {id: end_stone, name: "Bring 16 end stone to the Depot", type: DELIVER, amount: 16, targets: [END_STONE], stage: end, difficulty: easy}
+  - {id: end_obsidian, name: "Bring 4 obsidian to the Depot", type: DELIVER, amount: 4, targets: [OBSIDIAN], stage: end, difficulty: medium}
+
+  # ---- Bounties, Overworld ----
+  - {id: brood, name: "Bounty: The Brood", type: BOUNTY, mob: CAVE_SPIDER, title: "The Brood", amount: 3, health: 16, stage: overworld, difficulty: medium}
+  - {id: deserter, name: "Bounty: The Deserter", type: BOUNTY, mob: PILLAGER, title: "The Deserter", health: 36, stage: overworld, difficulty: medium}
+  - {id: butcher, name: "Bounty: The Butcher", type: BOUNTY, mob: ZOMBIE, title: "The Butcher", health: 40, gear: iron, weapon: IRON_AXE, stage: overworld, difficulty: hard}
+  - {id: marksman, name: "Bounty: The Marksman", type: BOUNTY, mob: SKELETON, title: "The Marksman", health: 30, gear: chainmail, stage: overworld, difficulty: hard}
+  - {id: hag, name: "Bounty: The Hag", type: BOUNTY, mob: WITCH, title: "The Hag", health: 40, stage: overworld, difficulty: hard}
+  - {id: raider, name: "Bounty: The Raider", type: BOUNTY, mob: VINDICATOR, title: "The Raider", health: 36, stage: overworld, difficulty: hard}
+  - {id: beast, name: "Bounty: The Beast", type: BOUNTY, mob: RAVAGER, title: "The Beast", health: 70, stage: overworld, difficulty: extreme}
+  # ---- Bounties, Nether ----
+  - {id: cinder, name: "Bounty: Cinder", type: BOUNTY, mob: BLAZE, title: "Cinder", health: 30, stage: nether, difficulty: hard}
+  - {id: warden, name: "Bounty: The Warden", type: BOUNTY, mob: WITHER_SKELETON, title: "The Warden", health: 40, stage: nether, difficulty: hard}
+  - {id: tusk, name: "Bounty: Tusk", type: BOUNTY, mob: HOGLIN, title: "Tusk", health: 50, stage: nether, difficulty: hard}
+  - {id: enforcer, name: "Bounty: The Enforcer", type: BOUNTY, mob: PIGLIN_BRUTE, title: "The Enforcer", health: 60, stage: nether, difficulty: extreme}
+  # ---- Bounties, the End ----
+  - {id: swarm, name: "Bounty: The Swarm", type: BOUNTY, mob: ENDERMITE, title: "The Swarm", amount: 3, health: 12, stage: end, difficulty: medium}
+  - {id: tall_one, name: "Bounty: The Tall One", type: BOUNTY, mob: ENDERMAN, title: "The Tall One", health: 60, stage: end, difficulty: hard}

@@ -438,7 +438,9 @@ public final class HudManager {
             lines.add(Text.mm("<aqua>Your tasks"));
             for (PlayerTask task : pd.tasks) {
                 String progress = task.def.amount > 1 ? " " + task.progress + "/" + task.def.amount : "";
-                lines.add(Text.mm("<white><task><gray><progress>", "task", task.def.name, "progress", progress));
+                // How far its site is, and which way from where the player is looking.
+                String way = task.site == null ? "" : " " + com.eldor.speedrunimpostor.game.Sites.pointer(viewer.getLocation(), task.site);
+                lines.add(Text.mm("<white><task><gray><progress><dark_aqua><way>", "task", task.def.brief(), "progress", progress, "way", way));
             }
         }
         return lines;

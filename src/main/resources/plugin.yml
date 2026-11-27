@@ -8,7 +8,7 @@ author: eldor
 commands:
   impostor:
     description: Admin controls for the Speedrun Impostor game
-    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|reload|set|unset>
+    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|sites|bounty|reload|set|unset>
     aliases: [sri, speedrunimpostor]
     permission: speedrunimpostor.admin
   eliminate:
@@ -48,6 +48,10 @@ commands:
   stats:
     description: Everyone's numbers for the match - items collected, mobs killed and more
     usage: /stats
+    permission: speedrunimpostor.play
+  sites:
+    description: Where the task sites are - the Depot, the Signal Fire, the Dig Site and the Bounty Den
+    usage: /sites
     permission: speedrunimpostor.play
   hud:
     description: Show or hide the detailed sidebar

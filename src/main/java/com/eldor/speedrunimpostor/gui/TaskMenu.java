@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.GameManager;
 import com.eldor.speedrunimpostor.game.PlayerData;
 import com.eldor.speedrunimpostor.game.RoleManager;
+import com.eldor.speedrunimpostor.game.Sites;
 import com.eldor.speedrunimpostor.game.SplitLocks;
 import com.eldor.speedrunimpostor.game.TaskManager;
 import com.eldor.speedrunimpostor.game.TaskManager.PlayerTask;
@@ -58,7 +59,7 @@ public final class TaskMenu implements ClickMenu {
             String progress = task.def.amount > 1 ? task.progress + "/" + task.def.amount : null;
             rows.add(overflow
                     ? new MenuLayouts.TaskRow("+ " + (mine.size() - i) + " more (hover)", null, false)
-                    : new MenuLayouts.TaskRow(task.def.name, progress, false));
+                    : new MenuLayouts.TaskRow(task.def.brief(), progress, false));
         }
         // A task can be traded for another one with a click, every so often.
         boolean swaps = pd.alive && game.isRunning() && tasks.swappingAllowed();
@@ -93,6 +94,8 @@ public final class TaskMenu implements ClickMenu {
 
         // Everyone's numbers for the match, which the clues are about.
         boolean stats = tasks.stats().enabled();
+        // Where the tasks are done: every site of this dimension, with its place.
+        boolean sites = tasks.sites().enabled();
 
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
                 objectivesDone, objectives.size(), "My role", rightButton, !canVote && !canSkip && canSabotage,
@@ -100,7 +103,7 @@ public final class TaskMenu implements ClickMenu {
                 !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT,
                 !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT,
                 ability == null ? -1 : !ability.ready() ? MenuLayouts.FAINT : fake ? MenuLayouts.RED : MenuLayouts.GREEN,
-                stats ? MenuLayouts.AQUA : -1);
+                stats ? MenuLayouts.AQUA : -1, sites ? MenuLayouts.YELLOW : -1);
         Component title = hasPack
                 ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
                 : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
@@ -121,12 +124,19 @@ public final class TaskMenu implements ClickMenu {
                 name = taskLine(task);
                 lore.add(Icons.line("<gray>Difficulty: " + task.def.difficulty.color + task.def.difficulty.display
                         + (task.def.stage == TaskManager.Stage.ANY ? "" : " <dark_gray>| <gray>" + task.def.stage.display)));
+                if (task.site != null) {
+                    lore.add(Icons.line("<gray>Where: " + task.site.kind.color + "<site> <gray>at <white><coords>",
+                            "site", task.site.name(), "coords", task.site.coords()));
+                    lore.add(Icons.line("<dark_gray><away>", "away", Sites.away(player.getLocation(), task.site)));
+                    lore.add(Icons.line("<gray>" + SitesMenu.about(task.site.kind)));
+                }
                 String pays = tasks.rewardAbout(task.def.difficulty);
                 if (!pays.isEmpty()) {
                     lore.add(Icons.line("<gray>Reward: <white><pays>", "pays", pays));
                 }
                 if (task.def.amount > 1) {
-                    lore.add(Icons.line("<gray>Progress: <aqua>" + task.progress + "/" + task.def.amount));
+                    lore.add(Icons.line((task.def.type == TaskManager.TaskType.DELIVER ? "<gray>Carrying: <aqua>" : "<gray>Progress: <aqua>")
+                            + task.progress + "/" + task.def.amount));
                 }
                 lore.add(Icons.line("<gray>Finishing it gets you a new task."));
                 if (swaps) {
@@ -229,6 +239,15 @@ public final class TaskMenu implements ClickMenu {
                             "<gray>The crew's clues are about these numbers.",
                             "<green>Click to compare.")));
             menu.actions.put(slot, () -> StatsMenu.open(plugin, player));
+        }
+        if (sites) {
+            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.SITES_COL);
+            menu.inventory.setItem(slot, Icons.item(Material.FILLED_MAP, Icons.line("<yellow>Sites"),
+                    Icons.lines("<gray>Where tasks are done: the Depot, the Signal",
+                            "<gray>Fire, the Dig Site and the Bounty Den, each",
+                            "<gray>with its place. Everyone has the same ones.",
+                            "<green>Click for the list.")));
+            menu.actions.put(slot, () -> SitesMenu.open(plugin, player));
         }
         if (bell) {
             int left = plugin.meetings().callsLeft(player);

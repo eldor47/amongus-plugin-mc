@@ -115,6 +115,8 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new GameListener(this), this);
         Bukkit.getPluginManager().registerEvents(tasks, this);
         Bukkit.getPluginManager().registerEvents(tasks.stats(), this);
+        Bukkit.getPluginManager().registerEvents(tasks.sites(), this);
+        Bukkit.getPluginManager().registerEvents(tasks.bounties(), this);
         Bukkit.getPluginManager().registerEvents(locks, this);
         Bukkit.getPluginManager().registerEvents(pack, this);
         Bukkit.getPluginManager().registerEvents(tablet, this);
@@ -135,7 +137,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "role", "roles", "hud", "spectate", "morph", "ability", "track"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "role", "roles", "hud", "spectate", "morph", "ability", "track"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");

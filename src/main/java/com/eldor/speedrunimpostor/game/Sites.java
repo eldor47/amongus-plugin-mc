@@ -1,0 +1,994 @@
+package com.eldor.speedrunimpostor.game;
+
+import com.destroystokyo.paper.ParticleBuilder;
+import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
+import com.eldor.speedrunimpostor.util.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.HeightMap;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.Campfire;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Sites: marked places where tasks are done. A set of them (a depot, a signal fire, a dig site
+ * and a bounty den) is built around wherever the run has got to, and a new set whenever a
+ * player has moved out of reach of every set there is: around spawn, around the portal in the
+ * Nether, on the way to the stronghold, on the main island of the End. Everyone sees the same
+ * sites, which is what makes "I was at the Depot" something that can be checked.
+ *
+ * <p>A site is a few blocks, a name floating above it and a column of particles. Its blocks
+ * cannot be broken, burnt or blown up, and in a world that outlives the match they are put
+ * back the way they were when it ends.
+ */
+public final class Sites implements Listener {
+
+    public enum Kind {
+        DEPOT("Depot", Material.BARREL, 0xE8C05A, "<yellow>", 1, 3.5),
+        FIRE("Signal Fire", Material.CAMPFIRE, 0xFF8A3D, "<gold>", 1, 3.9),
+        DIG("Dig Site", Material.IRON_SHOVEL, 0xB98A5A, "<#c9a27a>", 1, 2.4),
+        DEN("Bounty Den", Material.SKELETON_SKULL, 0xE0483A, "<red>", 2, 4.4);
+
+        /** "Depot": what the site is called. In a sentence it is "the Depot". */
+        public final String title;
+        public final Material icon;
+        private final Color beam;
+        /** The MiniMessage colour its name is written in. */
+        public final String color;
+        /** Half the width of what is built: 1 = three blocks across. */
+        private final int radius;
+        private final double labelHeight;
+
+        Kind(String title, Material icon, int beam, String color, int radius, double labelHeight) {
+            this.title = title;
+            this.icon = icon;
+            this.beam = Color.fromRGB(beam);
+            this.color = color;
+            this.radius = radius;
+            this.labelHeight = labelHeight;
+        }
+
+        public String configKey() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private record Pos(UUID world, int x, int y, int z) {
+        static Pos of(Block block) {
+            return new Pos(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ());
+        }
+    }
+
+    /** What a set of sites is built from, which differs with the dimension. */
+    private record Palette(Material depotFloor, Material fireFloor, Material[] denFloor, Material post, Material light,
+                           Material foundation, Material digTop, Material digDeep) {
+    }
+
+    private static final Palette OVERWORLD = new Palette(Material.SPRUCE_PLANKS, Material.COBBLESTONE,
+            new Material[] {Material.COBBLESTONE, Material.MOSSY_COBBLESTONE, Material.COBBLED_DEEPSLATE},
+            Material.COBBLESTONE_WALL, Material.SOUL_LANTERN, Material.COBBLESTONE, Material.COARSE_DIRT, Material.COBBLESTONE);
+    private static final Palette NETHER = new Palette(Material.POLISHED_BLACKSTONE_BRICKS, Material.BLACKSTONE,
+            new Material[] {Material.NETHER_BRICKS, Material.CRACKED_NETHER_BRICKS, Material.BLACKSTONE},
+            Material.NETHER_BRICK_WALL, Material.SOUL_LANTERN, Material.BLACKSTONE, Material.SOUL_SOIL, Material.BLACKSTONE);
+    private static final Palette END = new Palette(Material.PURPUR_BLOCK, Material.END_STONE_BRICKS,
+            new Material[] {Material.END_STONE_BRICKS, Material.OBSIDIAN, Material.PURPUR_BLOCK},
+            Material.END_STONE_BRICK_WALL, Material.SOUL_LANTERN, Material.END_STONE, Material.END_STONE, Material.END_STONE);
+
+    /** One marked place. */
+    public final class Site {
+        public final Kind kind;
+        /** "2-depot": the set it belongs to and what it is. */
+        public final String id;
+        private final World world;
+        /** The ground block in the middle of the site; what is built stands on it. */
+        private final int x;
+        private final int y;
+        private final int z;
+        /** What was here before, so that it can be put back. */
+        private final Map<Pos, BlockData> before = new LinkedHashMap<>();
+        /** What the site is made of. */
+        private final Map<Pos, BlockData> built = new LinkedHashMap<>();
+        /** DIG: the blocks over the cache, which are there to be dug out. */
+        private final Set<Pos> fill = new HashSet<>();
+        /** The block that is clicked: the depot's barrel, the fire, the buried cache. */
+        private Pos feature;
+        private UUID label;
+        /** FIRE: the match second at which it goes out by itself, or -1. */
+        private int burnUntil = -1;
+        /** DIG: the match second at which the ground is put back, or -1. */
+        private int refillAt = -1;
+        /** DIG: true from the moment the cache is taken until the ground is back. */
+        private boolean emptied;
+
+        private Site(Kind kind, int set, Block ground) {
+            this.kind = kind;
+            this.id = set + "-" + kind.configKey();
+            this.world = ground.getWorld();
+            this.x = ground.getX();
+            this.y = ground.getY();
+            this.z = ground.getZ();
+        }
+
+        public World world() {
+            return world;
+        }
+
+        /** Where a player stands when they are there. */
+        public Location location() {
+            return new Location(world, x + 0.5, y + 1, z + 0.5);
+        }
+
+        /** "120, 64, -80" */
+        public String coords() {
+            return x + ", " + (y + 1) + ", " + z;
+        }
+
+        /** "the Depot" */
+        public String name() {
+            return "the " + kind.title;
+        }
+
+        public boolean burning() {
+            return burnUntil >= 0;
+        }
+
+        /** True for a block inside the space the site takes up, built on or not. */
+        private boolean covers(Block block) {
+            if (block.getWorld() != world || Math.abs(block.getX() - x) > kind.radius || Math.abs(block.getZ() - z) > kind.radius) {
+                return false;
+            }
+            return block.getY() >= y - (kind == Kind.DIG ? digDepth : 0) && block.getY() <= y + 5;
+        }
+    }
+
+    private final class Zone {
+        final int number;
+        final World world;
+        final Location centre;
+        final List<Site> sites = new ArrayList<>();
+        boolean ready;
+
+        Zone(int number, Location centre) {
+            this.number = number;
+            this.world = centre.getWorld();
+            this.centre = centre;
+        }
+    }
+
+    private static final String[] COMPASS = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
+    private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+    /** How many spots are tried for one site before it is left out of its set. */
+    private static final int ATTEMPTS = 40;
+    /** Sites of one world keep at least this far apart. */
+    private static final int APART = 30;
+    /** How far a site's column of particles is shown. */
+    private static final int BEAM_RANGE = 200;
+    /** Seconds without digging and without anyone near before a dig site that was left half dug is put back. */
+    private static final int ABANDONED = 30;
+    /** Seconds between a cache being taken and its ground being put back. */
+    private static final int REBURY = 6;
+
+    private final SpeedrunImpostorPlugin plugin;
+    private final TaskManager tasks;
+    private final List<Zone> zones = new ArrayList<>();
+    private final Map<Pos, Site> owned = new HashMap<>();
+    /** Counts up whenever the sites are cleared, so that a set still being placed knows it is no longer wanted. */
+    private int generation;
+    /** When each player was last given a hint at a site, so that clicking is not a stream of messages. */
+    private final Map<UUID, Long> told = new HashMap<>();
+
+    private boolean enabled;
+    /** False when the list of tasks has none that is done at a site: then there is nothing to build. */
+    private boolean used;
+    private int minDistance;
+    private int maxDistance;
+    private int reach;
+    private int maxPerWorld;
+    private boolean beams;
+    private int fireSeconds;
+    private int digDepth;
+
+    Sites(SpeedrunImpostorPlugin plugin, TaskManager tasks) {
+        this.plugin = plugin;
+        this.tasks = tasks;
+    }
+
+    void load(YamlConfiguration file) {
+        enabled = file.getBoolean("sites.enabled", true);
+        minDistance = Math.max(16, Math.min(400, file.getInt("sites.min-distance", 50)));
+        maxDistance = Math.max(minDistance + 10, file.getInt("sites.max-distance", 120));
+        reach = Math.max(maxDistance + 40, file.getInt("sites.reach", 250));
+        maxPerWorld = Math.max(1, file.getInt("sites.max-per-world", 6));
+        beams = file.getBoolean("sites.beams", true);
+        fireSeconds = Math.max(5, file.getInt("sites.fire-seconds", 45));
+        digDepth = Math.max(2, Math.min(12, file.getInt("sites.dig-depth", 6)));
+        used = false;
+        for (Kind kind : Kind.values()) {
+            used |= tasks.usesSite(kind);
+        }
+    }
+
+    public boolean enabled() {
+        return enabled && used && plugin.settings().tasksEnabled;
+    }
+
+    /** How far from a site a task for it is still worth keeping. */
+    public int leaveRange() {
+        return reach + maxDistance;
+    }
+
+    // ------------------------------------------------------------------ a match
+
+    /** A new match: nothing is left of the last one's sites, and the first set goes up around the spawn. */
+    void begin(Location spawn) {
+        clear(false);
+        if (enabled() && spawn != null && spawn.getWorld() != null) {
+            found(anchor(spawn));
+        }
+    }
+
+    /**
+     * Takes every site away. In a world that is deleted after the match there is nothing to put
+     * back; in one that stays, the ground is restored to what it was.
+     */
+    void clear(boolean restore) {
+        generation++;
+        for (Zone zone : zones) {
+            for (Site site : zone.sites) {
+                Entity label = site.label == null ? null : Bukkit.getEntity(site.label);
+                if (label != null) {
+                    label.remove();
+                }
+                if (restore && Bukkit.getWorld(site.world.getUID()) != null) {
+                    for (Map.Entry<Pos, BlockData> was : site.before.entrySet()) {
+                        Pos pos = was.getKey();
+                        site.world.getBlockAt(pos.x(), pos.y(), pos.z()).setBlockData(was.getValue(), false);
+                    }
+                }
+            }
+        }
+        zones.clear();
+        owned.clear();
+        told.clear();
+    }
+
+    private boolean inMatch(World world) {
+        return !plugin.worlds().hasWorlds() || plugin.worlds().isMatchWorld(world);
+    }
+
+    /** The middle of a new set for someone standing here. In the End that is the middle of the main island. */
+    private static Location anchor(Location at) {
+        if (at.getWorld().getEnvironment() == World.Environment.THE_END && Math.hypot(at.getX(), at.getZ()) < 300) {
+            return new Location(at.getWorld(), 0.5, 64, 0.5);
+        }
+        return at.clone();
+    }
+
+    private static double flat(Location a, Location b) {
+        return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ());
+    }
+
+    /** Once per match second. */
+    void tick(int now) {
+        if (!enabled()) {
+            return;
+        }
+        if (now % 5 == 0) {
+            lookForNewGround();
+        }
+        for (Zone zone : zones) {
+            for (Site site : zone.sites) {
+                if (site.burnUntil >= 0 && now >= site.burnUntil) {
+                    site.burnUntil = -1;
+                    light(site, false);
+                }
+                if (site.refillAt >= 0 && now >= site.refillAt) {
+                    rebury(site, now);
+                }
+                if (beams) {
+                    beam(site);
+                }
+            }
+        }
+    }
+
+    /** A new set of sites for any living player who is out of reach of every set in their world. */
+    private void lookForNewGround() {
+        for (PlayerData pd : plugin.game().living()) {
+            Player player = pd.player();
+            if (player == null || player.isDead() || !inMatch(player.getWorld())) {
+                continue;
+            }
+            Location here = anchor(player.getLocation());
+            int inWorld = 0;
+            boolean covered = false;
+            for (Zone zone : zones) {
+                if (zone.world == here.getWorld()) {
+                    inWorld++;
+                    covered |= flat(zone.centre, here) <= reach;
+                }
+            }
+            if (!covered && inWorld < maxPerWorld) {
+                found(here);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ placing
+
+    private void found(Location centre) {
+        Zone zone = new Zone(zones.size() + 1, centre);
+        zones.add(zone);
+        List<Kind> kinds = new ArrayList<>();
+        for (Kind kind : Kind.values()) {
+            if (tasks.usesSite(kind)) {
+                kinds.add(kind);
+            }
+        }
+        place(zone, kinds, 0, 0, ThreadLocalRandom.current().nextDouble(Math.PI * 2), generation);
+    }
+
+    /**
+     * Places the sites of a set one after the other, each in its own direction from the middle.
+     * A spot is looked at once its chunk is there, which the server fetches in the background.
+     */
+    private void place(Zone zone, List<Kind> kinds, int index, int attempt, double turn, int serial) {
+        if (serial != generation || Bukkit.getWorld(zone.world.getUID()) == null) {
+            return;
+        }
+        if (index >= kinds.size()) {
+            zone.ready = true;
+            StringBuilder list = new StringBuilder();
+            for (Site site : zone.sites) {
+                list.append(list.isEmpty() ? "" : "; ").append(site.kind.title).append(" at ").append(site.coords());
+            }
+            plugin.getLogger().info("Sites, set " + zone.number + " in " + zone.world.getName() + ": " + (list.isEmpty() ? "none" : list));
+            tasks.sitesReady(zone.world);
+            return;
+        }
+        Kind kind = kinds.get(index);
+        if (attempt >= ATTEMPTS) {
+            plugin.getLogger().warning("Sites: found no ground for a " + kind.title + " around " + zone.centre.getBlockX() + ", "
+                    + zone.centre.getBlockZ() + " in " + zone.world.getName() + "; this set has none.");
+            place(zone, kinds, index + 1, 0, turn, serial);
+            return;
+        }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double slice = Math.PI * 2 / kinds.size();
+        // Its own direction first; when that keeps failing (a lake, a cliff, the edge of an island), any.
+        double angle = attempt < ATTEMPTS / 2 ? turn + slice * index + (random.nextDouble() - 0.5) * slice * 0.8
+                : random.nextDouble(Math.PI * 2);
+        double distance = minDistance + random.nextDouble() * (maxDistance - minDistance);
+        int rawX = (int) Math.floor(zone.centre.getX() + Math.cos(angle) * distance);
+        int rawZ = (int) Math.floor(zone.centre.getZ() + Math.sin(angle) * distance);
+        // Away from the chunk's edge, so that the whole site lies in the one chunk that is fetched.
+        int x = (rawX >> 4 << 4) + Math.max(3, Math.min(12, rawX & 15));
+        int z = (rawZ >> 4 << 4) + Math.max(3, Math.min(12, rawZ & 15));
+        zone.world.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {
+            Runnable next = () -> {
+                if (serial != generation || Bukkit.getWorld(zone.world.getUID()) == null) {
+                    return;
+                }
+                Block ground = ground(zone, kind, x, z);
+                if (ground != null) {
+                    build(zone, kind, ground);
+                    place(zone, kinds, index + 1, 0, turn, serial);
+                } else {
+                    place(zone, kinds, index, attempt + 1, turn, serial);
+                }
+            };
+            if (Bukkit.isPrimaryThread()) {
+                next.run();
+            } else {
+                Bukkit.getScheduler().runTask(plugin, next);
+            }
+        });
+    }
+
+    /** The ground block a site of this kind can stand on in this column, or null when it is no place for one. */
+    private Block ground(Zone zone, Kind kind, int x, int z) {
+        World world = zone.world;
+        for (int[] corner : new int[][] {{-6, -6}, {6, 6}, {-6, 6}, {6, -6}}) {
+            if (!world.getWorldBorder().isInside(new Location(world, x + corner[0], 64, z + corner[1]))) {
+                return null;
+            }
+        }
+        for (Zone other : zones) {
+            for (Site site : other.sites) {
+                if (site.world == world && Math.hypot(site.x - x, site.z - z) < APART) {
+                    return null;
+                }
+            }
+        }
+        Block ground;
+        if (world.getEnvironment() == World.Environment.NETHER) {
+            ground = netherFloor(world, x, z, zone.centre.getBlockY());
+        } else {
+            ground = world.getBlockAt(x, world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES), z);
+            if (Tag.LOGS.isTagged(ground.getType())) {
+                return null;
+            }
+        }
+        if (ground == null || !ground.isSolid() || ground.getY() - digDepth - 3 <= world.getMinHeight()
+                || ground.getY() + 8 >= world.getMaxHeight()) {
+            return null;
+        }
+        // A site is cut into a slope or built out from it, up to three blocks either way. It is
+        // not put in water or lava, into a cliff or over a drop.
+        for (int dx = -kind.radius; dx <= kind.radius; dx++) {
+            for (int dz = -kind.radius; dz <= kind.radius; dz++) {
+                Block top = ground.getRelative(dx, 0, dz);
+                boolean footing = false;
+                for (int down = 0; down <= 3; down++) {
+                    Block under = top.getRelative(0, -down, 0);
+                    if (under.isLiquid()) {
+                        return null;
+                    }
+                    if (under.isSolid()) {
+                        footing = true;
+                        break;
+                    }
+                }
+                if (!footing) {
+                    return null;
+                }
+                for (int up = 1; up <= 4; up++) {
+                    Block space = top.getRelative(0, up, 0);
+                    if (space.isLiquid() || (up == 4 && hard(space))) {
+                        return null;
+                    }
+                }
+            }
+        }
+        return ground;
+    }
+
+    /** True for a block that is ground or rock, and not a tree, which may be cut into. */
+    private static boolean hard(Block block) {
+        return !block.isPassable() && !Tag.LEAVES.isTagged(block.getType()) && !Tag.LOGS.isTagged(block.getType());
+    }
+
+    /** The Nether has a roof, so the ground is looked for from the height of the set's middle, up and down. */
+    private static Block netherFloor(World world, int x, int z, int near) {
+        int from = Math.max(34, Math.min(110, near));
+        for (int step = 0; step <= 48; step++) {
+            for (int sign = 1; sign >= -1; sign -= 2) {
+                int y = from + step * sign;
+                if (y < 32 || y > 112) {
+                    continue;
+                }
+                Block floor = world.getBlockAt(x, y, z);
+                if (floor.isSolid() && floor.getType() != Material.BEDROCK && open(floor)) {
+                    return floor;
+                }
+                if (step == 0) {
+                    break;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean open(Block floor) {
+        for (int up = 1; up <= 4; up++) {
+            Block space = floor.getRelative(0, up, 0);
+            if (!space.isPassable() || space.isLiquid()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ building
+
+    private void set(Site site, Block block, BlockData data) {
+        Pos pos = Pos.of(block);
+        site.before.putIfAbsent(pos, block.getBlockData());
+        block.setBlockData(data, false);
+        if (data.getMaterial().isAir()) {
+            site.built.remove(pos);
+            owned.remove(pos);
+        } else {
+            site.built.put(pos, data);
+            owned.put(pos, site);
+        }
+    }
+
+    private void set(Site site, Block block, Material material) {
+        set(site, block, material.createBlockData());
+    }
+
+    private void build(Zone zone, Kind kind, Block ground) {
+        Site site = new Site(kind, zone.number, ground);
+        Palette palette = switch (ground.getWorld().getEnvironment()) {
+            case NETHER -> NETHER;
+            case THE_END -> END;
+            default -> OVERWORLD;
+        };
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int dx = -kind.radius; dx <= kind.radius; dx++) {
+            for (int dz = -kind.radius; dz <= kind.radius; dz++) {
+                Block top = ground.getRelative(dx, 0, dz);
+                for (int down = 1; down <= 3; down++) {
+                    Block under = top.getRelative(0, -down, 0);
+                    if (under.isSolid()) {
+                        break;
+                    }
+                    set(site, under, palette.foundation());
+                }
+                set(site, top, switch (kind) {
+                    case DEPOT -> palette.depotFloor();
+                    case FIRE -> palette.fireFloor();
+                    case DIG -> palette.digTop();
+                    case DEN -> palette.denFloor()[random.nextInt(palette.denFloor().length)];
+                });
+                for (int up = 1; up <= 4; up++) {
+                    Block space = top.getRelative(0, up, 0);
+                    if (!space.getType().isAir()) {
+                        set(site, space, Material.AIR);
+                    }
+                }
+            }
+        }
+        BlockData barrel = Material.BARREL.createBlockData(data -> ((Directional) data).setFacing(BlockFace.UP));
+        switch (kind) {
+            case DEPOT -> {
+                set(site, ground.getRelative(0, 1, 0), barrel);
+                set(site, ground.getRelative(0, 2, 0), Material.LANTERN);
+                site.feature = Pos.of(ground.getRelative(0, 1, 0));
+            }
+            case FIRE -> {
+                // A campfire on a hay bale is a signal fire: its smoke rises far higher.
+                set(site, ground.getRelative(0, 1, 0), Material.HAY_BLOCK);
+                set(site, ground.getRelative(0, 2, 0), Material.CAMPFIRE.createBlockData(data -> {
+                    ((Campfire) data).setLit(false);
+                    ((Campfire) data).setSignalFire(true);
+                }));
+                site.feature = Pos.of(ground.getRelative(0, 2, 0));
+            }
+            case DIG -> {
+                for (int down = 0; down < digDepth; down++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            Block block = ground.getRelative(dx, -down, dz);
+                            set(site, block, down < 2 ? palette.digTop() : palette.digDeep());
+                            site.fill.add(Pos.of(block));
+                        }
+                    }
+                }
+                set(site, ground.getRelative(0, -digDepth, 0), barrel);
+                site.feature = Pos.of(ground.getRelative(0, -digDepth, 0));
+            }
+            case DEN -> {
+                for (int[] corner : new int[][] {{-2, -2}, {2, 2}, {-2, 2}, {2, -2}}) {
+                    Block foot = ground.getRelative(corner[0], 1, corner[1]);
+                    set(site, foot, palette.post());
+                    set(site, foot.getRelative(BlockFace.UP), palette.post());
+                    set(site, foot.getRelative(0, 2, 0), palette.light());
+                }
+            }
+        }
+        site.label = ground.getWorld().spawn(site.location().add(0, kind.labelHeight - 1, 0), TextDisplay.class, entity -> {
+            entity.text(Text.mm(kind.color + "<bold>" + kind.title));
+            entity.setBillboard(Display.Billboard.CENTER);
+            entity.setSeeThrough(true);
+            entity.setShadowed(true);
+            entity.setBrightness(new Display.Brightness(15, 15));
+            entity.setViewRange(4f);
+            entity.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(2.2f, 2.2f, 2.2f), new AxisAngle4f()));
+            entity.setPersistent(true);
+            plugin.tag(entity);
+        }).getUniqueId();
+        zone.sites.add(site);
+    }
+
+    private void light(Site site, boolean lit) {
+        if (site.feature == null) {
+            return;
+        }
+        Block block = site.world.getBlockAt(site.feature.x(), site.feature.y(), site.feature.z());
+        if (block.getBlockData() instanceof Campfire fire && fire.isLit() != lit) {
+            fire.setLit(lit);
+            block.setBlockData(fire, false);
+        }
+    }
+
+    /**
+     * Puts the ground of a dig site back. After a cache was taken that happens whoever is in the
+     * hole: they are set on top of it. A hole that was only started is left alone while someone
+     * is near.
+     */
+    private void rebury(Site site, int now) {
+        Location middle = site.location();
+        List<Player> inside = new ArrayList<>();
+        boolean near = false;
+        for (Player player : site.world.getPlayers()) {
+            Location at = player.getLocation();
+            double side = Math.max(Math.abs(at.getX() - middle.getX()), Math.abs(at.getZ() - middle.getZ()));
+            near |= side <= 6 && Math.abs(at.getY() - middle.getY()) <= digDepth + 6;
+            if (side <= 1.8 && at.getY() < middle.getY() - 0.1 && at.getY() >= middle.getY() - digDepth - 2) {
+                inside.add(player);
+            }
+        }
+        if (!site.emptied && near) {
+            site.refillAt = now + 10;
+            return;
+        }
+        for (Pos pos : site.fill) {
+            Block block = site.world.getBlockAt(pos.x(), pos.y(), pos.z());
+            BlockData data = site.built.get(pos);
+            if (data != null && !block.getBlockData().matches(data)) {
+                block.setBlockData(data, false);
+            }
+        }
+        for (Player player : inside) {
+            Location up = middle.clone();
+            up.setYaw(player.getLocation().getYaw());
+            up.setPitch(player.getLocation().getPitch());
+            player.teleport(up);
+        }
+        site.refillAt = -1;
+        site.emptied = false;
+    }
+
+    private void beam(Site site) {
+        List<Player> near = new ArrayList<>();
+        for (Player player : site.world.getPlayers()) {
+            Location at = player.getLocation();
+            if (Math.hypot(at.getX() - site.x, at.getZ() - site.z) <= BEAM_RANGE) {
+                near.add(player);
+            }
+        }
+        if (near.isEmpty()) {
+            return;
+        }
+        Location middle = new Location(site.world, site.x + 0.5, site.y + 17, site.z + 0.5);
+        new ParticleBuilder(Particle.DUST).location(middle).offset(0.15, 7, 0.15).count(36).extra(0)
+                .color(site.kind.beam, 2.6f).force(true).receivers(near).spawn();
+        new ParticleBuilder(Particle.END_ROD).location(middle).offset(0.1, 7, 0.1).count(8).extra(0)
+                .force(true).receivers(near).spawn();
+    }
+
+    // ------------------------------------------------------------------ questions
+
+    /** The nearest finished site of this kind that is close enough to send this player to, or null. */
+    public Site nearest(Location from, Kind kind) {
+        Site best = null;
+        double bestDistance = leaveRange();
+        for (Zone zone : zones) {
+            if (!zone.ready || zone.world != from.getWorld()) {
+                continue;
+            }
+            for (Site site : zone.sites) {
+                double distance = flat(site.location(), from);
+                if (site.kind == kind && distance < bestDistance) {
+                    best = site;
+                    bestDistance = distance;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** True when the site is too far from the player for a task there to be kept: another world, or left behind. */
+    public boolean leftBehind(Player player, Site site) {
+        return player.getWorld() != site.world || flat(player.getLocation(), site.location()) > leaveRange() + 60;
+    }
+
+    /** Every finished site in this world, nearest first. */
+    public List<Site> sitesIn(Location from) {
+        List<Site> found = new ArrayList<>();
+        for (Zone zone : zones) {
+            if (zone.ready && zone.world == from.getWorld()) {
+                found.addAll(zone.sites);
+            }
+        }
+        found.sort((a, b) -> Double.compare(flat(a.location(), from), flat(b.location(), from)));
+        return found;
+    }
+
+    /** The den of the set that has the most living players around it, or null. */
+    Site busiestDen() {
+        Site best = null;
+        int most = 0;
+        for (Zone zone : zones) {
+            Site den = zone.ready ? zone.sites.stream().filter(site -> site.kind == Kind.DEN).findFirst().orElse(null) : null;
+            if (den == null) {
+                continue;
+            }
+            int count = 0;
+            for (PlayerData pd : plugin.game().living()) {
+                Player player = pd.player();
+                if (player != null && player.getWorld() == zone.world && flat(player.getLocation(), zone.centre) <= reach) {
+                    count++;
+                }
+            }
+            if (count > most) {
+                most = count;
+                best = den;
+            }
+        }
+        return best;
+    }
+
+    /** "84 blocks north-east" */
+    public static String away(Location from, Site site) {
+        if (from.getWorld() != site.world) {
+            return "in another dimension";
+        }
+        Location to = site.location();
+        int distance = (int) Math.round(flat(from, to));
+        if (distance < 4) {
+            return "right here";
+        }
+        double bearing = Math.atan2(to.getX() - from.getX(), -(to.getZ() - from.getZ()));
+        return distance + " blocks " + COMPASS[Math.floorMod((int) Math.round(bearing / (Math.PI / 4)), 8)];
+    }
+
+    /** "84m" and an arrow that points to the site from where the player is looking. */
+    public static String pointer(Location from, Site site) {
+        if (from.getWorld() != site.world) {
+            return "";
+        }
+        Location to = site.location();
+        int distance = (int) Math.round(flat(from, to));
+        if (distance < 4) {
+            return "here";
+        }
+        // Yaw 0 looks south (+z) and grows turning right.
+        double bearing = Math.toDegrees(Math.atan2(-(to.getX() - from.getX()), to.getZ() - from.getZ()));
+        int turn = Math.floorMod((int) Math.round((bearing - from.getYaw()) / 45.0), 8);
+        return distance + "m " + ARROWS[turn];
+    }
+
+    /** /impostor sites: where everything is, for whoever runs the match. */
+    public void report(CommandSender sender) {
+        if (!plugin.game().isActive()) {
+            sender.sendMessage(Text.prefixed("<gray>There is no match in progress."));
+            return;
+        }
+        if (zones.isEmpty()) {
+            sender.sendMessage(Text.prefixed(enabled() ? "<gray>No sites have been placed yet." : "<gray>Sites are switched off (tasks.yml, sites.enabled)."));
+            return;
+        }
+        for (Zone zone : zones) {
+            sender.sendMessage(Text.prefixed("<yellow>Set <n></yellow> <gray>in <world> around <x>, <z><state>", "n", String.valueOf(zone.number),
+                    "world", zone.world.getName(), "x", String.valueOf(zone.centre.getBlockX()), "z", String.valueOf(zone.centre.getBlockZ()),
+                    "state", zone.ready ? "" : " (being placed)"));
+            for (Site site : zone.sites) {
+                sender.sendMessage(Text.mm("<gray>  " + site.kind.color + "<title> <white><coords> <dark_gray><id><state>",
+                        "title", site.kind.title, "coords", site.coords(), "id", site.id,
+                        "state", site.burning() ? " burning" : site.emptied ? " emptied" : ""));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ what players do there
+
+    private boolean playing(Player player) {
+        PlayerData pd = plugin.game().get(player);
+        return pd != null && pd.alive && plugin.game().isRunning();
+    }
+
+    private void hint(Player player, String message, String... placeholders) {
+        long now = System.currentTimeMillis();
+        Long last = told.get(player.getUniqueId());
+        if (last != null && now - last < 1500) {
+            return;
+        }
+        told.put(player.getUniqueId(), now);
+        player.sendMessage(Text.prefixed(message, placeholders));
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) {
+            return;
+        }
+        Pos pos = Pos.of(event.getClickedBlock());
+        Site site = owned.get(pos);
+        if (site == null || !pos.equals(site.feature)) {
+            return;
+        }
+        if (event.getHand() != EquipmentSlot.HAND) {
+            // The click of the other hand: it does nothing more, and it does not open the barrel either.
+            if (site.kind != Kind.FIRE) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        Player player = event.getPlayer();
+        boolean playing = playing(player);
+        switch (site.kind) {
+            case DEPOT -> {
+                // Nobody opens it: it takes what is brought, and that is all it does.
+                event.setCancelled(true);
+                if (playing) {
+                    tasks.deliver(player, site);
+                }
+            }
+            case DIG -> {
+                event.setCancelled(true);
+                if (!playing) {
+                    return;
+                }
+                if (site.emptied) {
+                    hint(player, "<gray>This cache was emptied a moment ago. It is buried again shortly.");
+                } else if (tasks.dug(player, site)) {
+                    site.emptied = true;
+                    site.refillAt = plugin.game().elapsed() + REBURY;
+                } else {
+                    hint(player, "<gray>There is nothing in here for you: none of your tasks is a dig at this site.");
+                }
+            }
+            case FIRE -> {
+                if (!playing || !(event.getClickedBlock().getBlockData() instanceof Campfire fire)) {
+                    return;
+                }
+                ItemStack held = event.getItem();
+                boolean lighter = held != null && (held.getType() == Material.FLINT_AND_STEEL || held.getType() == Material.FIRE_CHARGE);
+                if (!lighter) {
+                    if (!fire.isLit() && tasks.holds(player, site)) {
+                        hint(player, "<gray>Light it with <white>flint and steel</white> or a fire charge.");
+                    }
+                    return;
+                }
+                if (fire.isLit()) {
+                    // Burning already: keeping it going counts as lighting it, so nobody has to wait for it to go out.
+                    event.setCancelled(true);
+                    site.burnUntil = plugin.game().elapsed() + fireSeconds;
+                    tasks.lit(player, site);
+                    return;
+                }
+                Block block = event.getClickedBlock();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (block.getBlockData() instanceof Campfire now && now.isLit() && plugin.game().isRunning()) {
+                        site.burnUntil = plugin.game().elapsed() + fireSeconds;
+                        tasks.lit(player, site);
+                    }
+                });
+            }
+            default -> {
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ protection
+
+    private Site covering(Block block) {
+        for (Zone zone : zones) {
+            if (zone.world != block.getWorld()) {
+                continue;
+            }
+            for (Site site : zone.sites) {
+                if (site.covers(block)) {
+                    return site;
+                }
+            }
+        }
+        return null;
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        Pos pos = Pos.of(event.getBlock());
+        Site site = owned.get(pos);
+        if (site == null) {
+            return;
+        }
+        if (site.fill.contains(pos)) {
+            // The ground over a cache is there to be dug out. It gives nothing, and it comes back.
+            event.setDropItems(false);
+            event.setExpToDrop(0);
+            if (!site.emptied) {
+                site.refillAt = plugin.game().elapsed() + ABANDONED;
+            }
+            return;
+        }
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        Site site = covering(event.getBlock());
+        // In the hole of a dig site blocks are how a player gets out again.
+        if (site == null || site.kind == Kind.DIG) {
+            return;
+        }
+        // To the server, lighting a campfire with flint and steel is placing the lit one.
+        if (site.kind == Kind.FIRE && Pos.of(event.getBlock()).equals(site.feature) && event.getBlockPlaced().getBlockData() instanceof Campfire) {
+            return;
+        }
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBucket(PlayerBucketEmptyEvent event) {
+        Site site = covering(event.getBlock());
+        if (site != null && site.kind != Kind.DIG) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(block -> owned.containsKey(Pos.of(block)));
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(block -> owned.containsKey(Pos.of(block)));
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBurn(BlockBurnEvent event) {
+        if (owned.containsKey(Pos.of(event.getBlock()))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityChange(EntityChangeBlockEvent event) {
+        // An enderman that fancies a block of the depot. A fire may still be lit by a burning arrow.
+        if (owned.containsKey(Pos.of(event.getBlock())) && !(event.getBlock().getBlockData() instanceof Campfire)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        if (event.getBlocks().stream().anyMatch(block -> owned.containsKey(Pos.of(block)))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        if (event.getBlocks().stream().anyMatch(block -> owned.containsKey(Pos.of(block)))) {
+            event.setCancelled(true);
+        }
+    }
+}

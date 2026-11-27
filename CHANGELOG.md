@@ -4,6 +4,62 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-26: version 1.6.11
+
+Version 1.6.10 is tagged and its jar kept; this one is `speedrunimpostor-1.6.11.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+**`tasks.yml`** is replaced by the new one by itself if you never edited it. If you did, it
+is left alone and you keep the collect and kill tasks of 1.6.10: delete it (or move it away)
+and restart to get the sites and the bounties, then make your changes again.
+
+### Added
+- **Sites.** Tasks are done at marked places the plugin builds near the players: the
+  **Depot** (a barrel), the **Signal Fire** (a campfire on a hay bale), the **Dig Site**
+  (marked ground over a buried cache) and the **Bounty Den**. Each has its name floating
+  over it and a column of light. A set goes up around the spawn when the match starts, 50
+  to 120 blocks out, and a new set wherever a player gets more than 250 blocks from every
+  set there is: in the Nether, on the way to the stronghold, on the main island of the End.
+  Everyone has the same sites. Their blocks cannot be broken, and in a world that is kept
+  after the match the ground is put back.
+- **Four kinds of task, one for each site.** A delivery ("Bring 16 logs to the Depot") is
+  handed in with a right-click on the barrel, which takes the items. The Signal Fire is lit
+  with flint and steel, and its smoke shows from far off. The cache of the Dig Site is dug
+  up, six blocks down, and opened. A bounty is killed at its den.
+- **Bounties.** Thirteen named mobs that are tougher than their kind and glow: The Butcher,
+  The Marksman, The Hag, The Beast, Cinder, The Warden, The Enforcer, The Tall One and more.
+  One that comes up as a task is its player's alone and appears when they get near the den.
+- **Open bounties.** Every few minutes one is called out to everyone with the den's
+  coordinates. The first to kill it is named and paid two rewards from the extreme list.
+- **Where a task is.** The tablet says which site a task belongs to, its coordinates and how
+  far it is in which direction, and the sidebar shows the distance and an arrow beside each
+  task. A map tile on the tablet, or `/sites`, lists every site of the dimension.
+- `/impostor sites` prints where the sites are; `/impostor bounty` calls out an open bounty.
+
+### Changed
+- **No task is finished by wandering any more.** The plugin's list is 43 deliveries, 13
+  bounties, the fire and the dig. The plain collect and kill tasks are gone from it; a list
+  of your own can still use them (`mix.plain`).
+- A delivery never asks for something the run needs: logs, cobblestone, bread, gold and
+  netherrack, not blaze rods, pearls or eyes of ender.
+- A player holds one task at a time for the fire, the dig and the den, and up to two for
+  the Depot, so three tasks are at least two places.
+- What kind a new task is, is decided by `mix` in `tasks.yml` before the difficulty: 4 in 11
+  are deliveries, 3 bounties, 2 fires, 2 digs.
+- A task whose site has been left far behind is replaced, the way a task for another
+  dimension already was.
+
+### Tested
+- With bots, in a world of the server's own: 56 checks on where the sites are placed and
+  what they are made of, each kind of task from start to finish, the protection of the
+  blocks, bounties and open bounties, the tablet, a second set 600 blocks on, and the ground
+  being put back when the match ends.
+- With bots, in a fresh match world with the shipped list: 9 checks that the Overworld, the
+  Nether and the End each get their set and that tasks move to the sites of the dimension a
+  player is in.
+- Not seen in a real client: the column of light, the floating names, the smoke of the fire
+  and the new tile on the drawn tablet screen.
+
 ## 2026-11-26: version 1.6.10
 
 Version 1.6.9 is tagged and its jar kept; this one is `speedrunimpostor-1.6.10.jar`. Remove

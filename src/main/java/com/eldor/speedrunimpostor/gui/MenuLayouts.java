@@ -43,6 +43,8 @@ public final class MenuLayouts {
     public static final int ABILITY_COL = 2;
     /** The first slot of the objectives row: everyone's numbers for the match. */
     public static final int STATS_COL = 0;
+    /** Beside it: the sites, where tasks are done. */
+    public static final int SITES_COL = 1;
 
     // ---- sabotage menu: narrow cards, three to a row over the first five rows, a status line on the last ----
     public static final int SABOTAGE_CARDS = 15;
@@ -79,12 +81,13 @@ public final class MenuLayouts {
     }
 
     /**
-     * meetingColor, checkpointColor, morphColor, abilityColor and statsColor are the colours of
-     * those slots, or -1 when the menu has no such button.
+     * meetingColor, checkpointColor, morphColor, abilityColor, statsColor and sitesColor are the
+     * colours of those slots, or -1 when the menu has no such button.
      */
     public record Tasks(boolean fake, List<TaskRow> rows, int crewDone, int crewTotal, boolean jammed,
                         int objectivesDone, int objectivesTotal, String leftButton, String rightButton, boolean rightDanger,
-                        int meetingColor, int checkpointColor, int morphColor, int abilityColor, int statsColor) {
+                        int meetingColor, int checkpointColor, int morphColor, int abilityColor, int statsColor,
+                        int sitesColor) {
     }
 
     public static List<Segment> tasks(HudFont font, Tasks data) {
@@ -123,10 +126,11 @@ public final class MenuLayouts {
         // Crew objectives: label on the left, one slot per objective on the right.
         int shown = Math.min(MAX_OBJECTIVES, data.objectivesTotal());
         if (shown > 0) {
-            // The stats slot, the Morph slot and the ability slot take the room the full word needs.
-            boolean stats = data.statsColor() >= 0;
+            // The stats slot, the sites slot, the Morph slot and the ability slot take the room the full word needs.
+            int tiles = (data.statsColor() >= 0 ? 1 : 0) + (data.sitesColor() >= 0 ? 1 : 0);
+            boolean stats = tiles > 0;
             String heading = stats || data.morphColor() >= 0 || data.abilityColor() >= 0 ? "Goals" : "Objectives";
-            int headingLeft = MenuCanvas.GRID_LEFT + 4 + (stats ? MenuCanvas.SLOT : 0);
+            int headingLeft = MenuCanvas.GRID_LEFT + 4 + tiles * MenuCanvas.SLOT;
             String tally = data.objectivesDone() + "/" + data.objectivesTotal();
             int countLeft = headingLeft + HudFont.textWidth(heading) + 4;
             int firstSlot = data.abilityColor() >= 0 ? ABILITY_COL : data.morphColor() >= 0 ? MORPH_COL
@@ -148,6 +152,9 @@ public final class MenuLayouts {
 
         if (data.statsColor() >= 0) {
             canvas.plate(OBJECTIVE_ROW, STATS_COL, HudFont.PLATE_SLOT, data.statsColor());
+        }
+        if (data.sitesColor() >= 0) {
+            canvas.plate(OBJECTIVE_ROW, SITES_COL, HudFont.PLATE_SLOT, data.sitesColor());
         }
         if (data.checkpointColor() >= 0) {
             canvas.plate(OBJECTIVE_ROW, CHECKPOINT_COL, HudFont.PLATE_SLOT, data.checkpointColor());
