@@ -70,6 +70,52 @@ public final class LocatorFaces {
     /** No more faces than this are kept: the newest ones, should a server ever see that many players. */
     private static final int KEPT = 300;
 
+    /** The pictures for the sites of the tasks, nine pixels square: a letter for each colour, a dot for nothing. */
+    private static final Map<String, String[]> SITE_ART = Map.of(
+            "depot", new String[] {
+                    ".BBBBBBB.",
+                    "BYYYYYYYB",
+                    "BBBBBBBBB",
+                    "BYYYYYYYB",
+                    "BYYYYYYYB",
+                    "BYYYYYYYB",
+                    "BBBBBBBBB",
+                    "BYYYYYYYB",
+                    ".BBBBBBB."},
+            "fire", new String[] {
+                    "....R....",
+                    "...RR....",
+                    "...ROR...",
+                    "..ROOR.R.",
+                    ".RROYORR.",
+                    ".ROYYYOR.",
+                    ".ROYWYOR.",
+                    ".RROYORR.",
+                    "..RRRRR.."},
+            "dig", new String[] {
+                    "......SS.",
+                    ".....SSSS",
+                    ".....SSSS",
+                    "....HSSS.",
+                    "...HH.S..",
+                    "..HH.....",
+                    ".HH......",
+                    "HH.......",
+                    "H........"},
+            "den", new String[] {
+                    ".WWWWWWW.",
+                    "WWWWWWWWW",
+                    "WWWWWWWWW",
+                    "WRRWWWRRW",
+                    "WRRWWWRRW",
+                    "WWWWKWWWW",
+                    ".WWWWWWW.",
+                    ".WKWKWKW.",
+                    "..WWWWW.."});
+    private static final Map<Character, Integer> SITE_INK = Map.of(
+            'B', 0xFF5A3A1E, 'Y', 0xFFE8C05A, 'R', 0xFFD8421E, 'O', 0xFFFF8A3D, 'W', 0xFFF2EEE6,
+            'S', 0xFFD8D8D8, 'H', 0xFFB98A5A, 'K', 0xFF2A1A1A);
+
     private final SpeedrunImpostorPlugin plugin;
     /** Every face there is a picture for: key -> eight pixels square. */
     private final Map<String, BufferedImage> faces = new TreeMap<>();
@@ -333,6 +379,16 @@ public final class LocatorFaces {
             files.put("assets/" + NAMESPACE + "/waypoint_style/" + face.getKey() + ".json",
                     ("{\"sprites\":[" + sprites + "]}").getBytes(StandardCharsets.UTF_8));
         }
+        for (Map.Entry<String, String[]> art : SITE_ART.entrySet()) {
+            StringBuilder sprites = new StringBuilder();
+            for (int i = 0; i < SIZES.length; i++) {
+                String sprite = "site_" + art.getKey() + "_" + i;
+                files.put("assets/" + NAMESPACE + "/textures/gui/sprites/hud/locator_bar_dot/" + sprite + ".png", png(siteIcon(art.getValue(), SIZES[i])));
+                sprites.append(i > 0 ? "," : "").append('"').append(NAMESPACE).append(':').append(sprite).append('"');
+            }
+            files.put("assets/" + NAMESPACE + "/waypoint_style/site_" + art.getKey() + ".json",
+                    ("{\"sprites\":[" + sprites + "]}").getBytes(StandardCharsets.UTF_8));
+        }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream out = new ZipOutputStream(bytes)) {
             for (Map.Entry<String, byte[]> file : files.entrySet()) {
@@ -359,6 +415,21 @@ public final class LocatorFaces {
         for (int x = 0; x < size; x++) {
             for (int y = 0; y < size; y++) {
                 icon.setRGB(edge + x, edge + y, face.getRGB(Math.min(7, x * 8 / size), Math.min(7, y * 8 / size)));
+            }
+        }
+        return icon;
+    }
+
+    /** A site's picture at this size in the middle of the bar's nine pixels, each pixel taken from the nearest one of the nine. */
+    private static BufferedImage siteIcon(String[] art, int size) {
+        BufferedImage icon = new BufferedImage(ICON, ICON, BufferedImage.TYPE_INT_ARGB);
+        int edge = (ICON - size) / 2;
+        for (int x = 0; x < size; x++) {
+            for (int y = 0; y < size; y++) {
+                Integer ink = SITE_INK.get(art[Math.min(ICON - 1, (y * ICON + ICON / 2) / size)].charAt(Math.min(ICON - 1, (x * ICON + ICON / 2) / size)));
+                if (ink != null) {
+                    icon.setRGB(edge + x, edge + y, ink);
+                }
             }
         }
         return icon;
@@ -406,6 +477,18 @@ public final class LocatorFaces {
         reach(body, SHOWN);
         icon(body, plain ? null : key(player.getPlayerProfile()), active());
         refresh(player);
+    }
+
+    /**
+     * A site of the tasks on the bar, seen from this many blocks: with a picture of its kind when the
+     * faces pack is there, and otherwise as a dot in the colour of its column of light.
+     */
+    public void site(LivingEntity entity, String kind, int color, double blocks) {
+        reach(entity, blocks);
+        boolean pictured = active() && SITE_ART.containsKey(kind);
+        String who = entity.getUniqueId().toString();
+        Bukkit.dispatchCommand(quiet, "waypoint modify " + who + (pictured ? " style set " + NAMESPACE + ":site_" + kind : " style reset"));
+        Bukkit.dispatchCommand(quiet, "waypoint modify " + who + " color hex " + (pictured ? "FFFFFF" : String.format("%06X", color & 0xFFFFFF)));
     }
 
     private static void reach(LivingEntity entity, double blocks) {

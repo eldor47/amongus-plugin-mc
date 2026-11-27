@@ -4,6 +4,40 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.12
+
+Version 1.6.11.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.12.jar`.
+Remove the older jar from `plugins` when you upload it. One restart. Players load the faces
+pack once more when they join, because it has four new pictures in it.
+
+### Added
+- **The sites are on the locator bar**, the strip above the hotbar, beside the other
+  players: a barrel for the Depot, a flame for the Signal Fire, a shovel for the Dig Site and
+  a skull for the Bounty Den. Turn towards one and walk.
+- A site is on the bar from as far as a task for it is kept, 370 blocks with the distances
+  as they ship. The sites of a set that was left behind drop off it, and those of a new set
+  come onto it.
+- Without the faces pack (`hud.locator-heads: false`, or a `resource-pack.url` of your own)
+  a site is a dot in the colour of its column of light: yellow, orange, brown, red.
+- `sites.locator-bar: false` in `tasks.yml` takes the sites off the bar. A `tasks.yml` you
+  edited does not have the line and has them on it.
+
+### How it is done
+- The bar shows living things only, so each site has an armour stand in its middle that
+  cannot be seen, touched or hurt. The bar also shows only what is in a loaded chunk, so the
+  chunk of each site stays loaded while the site is there: at most 24 chunks in a dimension.
+
+### Tested
+- With bots: 12 checks. Each of the four sites has its marker with the picture of its kind
+  and the range of 370 blocks, and the server lists all four as waypoints; the pack holds a
+  style and three pictures for each kind; a site stays on the server's list with every
+  player 1500 blocks away, and a new set there comes onto it; nothing is left when the
+  match ends; without the faces pack each is a dot in its colour; and with
+  `sites.locator-bar: false` the sites are built and none is on the bar.
+- **Not seen in a real client.** The test bots speak an older version of the game that has
+  no locator bar, so what was checked is what the server holds and sends, and the pictures
+  were looked at as files. How they sit on the bar next to the faces is for you to see.
+
 ## 2026-11-27: version 1.6.11.2
 
 Version 1.6.11.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.11.2.jar`.

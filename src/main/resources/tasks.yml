@@ -61,6 +61,7 @@ sites:
   reach: 250                      # a new set for a player who is further than this from every set
   max-per-world: 6                # no more sets than this in one dimension
   beams: true                     # the column of light over each site
+  locator-bar: true               # the sites on the locator bar, the strip above the hotbar
   fire-seconds: 45                # how long the Signal Fire burns before it goes out
   dig-depth: 6                    # how deep the cache of a Dig Site lies, in blocks
 

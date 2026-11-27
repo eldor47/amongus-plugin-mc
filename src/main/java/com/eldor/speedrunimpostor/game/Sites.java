@@ -18,6 +18,7 @@ import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Campfire;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -136,6 +137,8 @@ public final class Sites implements Listener {
         /** The block that is clicked: the depot's barrel, the fire, the buried cache. */
         private Pos feature;
         private UUID label;
+        /** What stands for the site on the locator bar: something that cannot be seen, in the middle of it. */
+        private UUID mark;
         /** FIRE: the match second at which it goes out by itself, or -1. */
         private int burnUntil = -1;
         /** DIG: the match second at which the ground is put back, or -1. */
@@ -228,6 +231,7 @@ public final class Sites implements Listener {
     private int reach;
     private int maxPerWorld;
     private boolean beams;
+    private boolean locator;
     private int fireSeconds;
     private int digDepth;
 
@@ -243,6 +247,7 @@ public final class Sites implements Listener {
         reach = Math.max(maxDistance + 40, file.getInt("sites.reach", 250));
         maxPerWorld = Math.max(1, file.getInt("sites.max-per-world", 6));
         beams = file.getBoolean("sites.beams", true);
+        locator = file.getBoolean("sites.locator-bar", true);
         fireSeconds = Math.max(5, file.getInt("sites.fire-seconds", 45));
         digDepth = Math.max(2, Math.min(12, file.getInt("sites.dig-depth", 6)));
         used = false;
@@ -281,6 +286,13 @@ public final class Sites implements Listener {
                 Entity label = site.label == null ? null : Bukkit.getEntity(site.label);
                 if (label != null) {
                     label.remove();
+                }
+                Entity mark = site.mark == null ? null : Bukkit.getEntity(site.mark);
+                if (mark != null) {
+                    mark.remove();
+                }
+                if (site.mark != null && Bukkit.getWorld(site.world.getUID()) != null) {
+                    site.world.removePluginChunkTicket(site.x >> 4, site.z >> 4, plugin);
                 }
                 if (restore && Bukkit.getWorld(site.world.getUID()) != null) {
                     for (Map.Entry<Pos, BlockData> was : site.before.entrySet()) {
@@ -622,7 +634,32 @@ public final class Sites implements Listener {
             entity.setPersistent(true);
             plugin.tag(entity);
         }).getUniqueId();
+        if (locator) {
+            mark(site);
+        }
         zone.sites.add(site);
+    }
+
+    /**
+     * Puts the site on the locator bar. The bar shows living things, so what stands for a site is an
+     * armour stand nobody can see or touch; and it only shows what is in a chunk the server has
+     * loaded, so the site's chunk is kept loaded for as long as the site is there.
+     */
+    private void mark(Site site) {
+        site.world.addPluginChunkTicket(site.x >> 4, site.z >> 4, plugin);
+        ArmorStand stand = site.world.spawn(site.location(), ArmorStand.class, entity -> {
+            entity.setMarker(true);
+            entity.setInvisible(true);
+            entity.setGravity(false);
+            entity.setInvulnerable(true);
+            entity.setSilent(true);
+            entity.setCollidable(false);
+            entity.setPersistent(true);
+            plugin.tag(entity);
+        });
+        site.mark = stand.getUniqueId();
+        // As far as a task for the site is kept: the sites of a set left behind are off the bar.
+        plugin.faces().site(stand, site.kind.configKey(), site.kind.beam.asRGB(), leaveRange());
     }
 
     private void light(Site site, boolean lit) {

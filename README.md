@@ -721,6 +721,14 @@ column of light above that. There are four kinds, and a set has one of each:
   portal in the Nether, on the way to the fortress, where the crew comes out for the
   stronghold. In the End it is around the middle of the main island. At most six sets in a
   dimension.
+- **They are on the locator bar**, the strip above the hotbar, beside the other players: a
+  barrel for the Depot, a flame for the Signal Fire, a shovel for the Dig Site and a skull
+  for the Bounty Den. Turn towards one and walk. A site is on the bar from as far as a task
+  for it is kept, 370 blocks with the distances as they ship, so the sites of a set that was
+  left behind are off it. Without the plugin's faces pack
+  ([Faces on the locator bar](#faces-on-the-locator-bar)) they are dots in the colour of
+  their column of light: yellow, orange, brown and red. `sites.locator-bar: false` in
+  `tasks.yml` takes them off the bar.
 - **Everyone has the same sites.** The tablet's map tile, or `/sites`, lists the ones in
   your dimension, nearest first, with their coordinates, the way there and which of your
   tasks belong to each. A player who says where they were can be checked.
@@ -732,8 +740,8 @@ column of light above that. There are four kinds, and a set has one of each:
 - **In a world that is kept** (`world.fresh-each-match: false`) the ground is put back the
   way it was when the match ends.
 
-`sites` in `tasks.yml` has the distances, the reach, the column of light (`beams`), how long
-the fire burns and how deep the cache lies. `sites.enabled: false` builds none; a list that
+`sites` in `tasks.yml` has the distances, the reach, the column of light (`beams`), the
+locator bar (`locator-bar`), how long the fire burns and how deep the cache lies. `sites.enabled: false` builds none; a list that
 only has site tasks then deals nothing. A kind of site is only built when the list has a
 task for it.
 
