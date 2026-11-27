@@ -81,13 +81,14 @@ public final class MenuLayouts {
     }
 
     /**
-     * meetingColor, checkpointColor, morphColor, abilityColor, statsColor and sitesColor are the
-     * colours of those slots, or -1 when the menu has no such button.
+     * meetingColor, checkpointColor, morphColor, abilityColor, statsColor, sitesColor and seedColor
+     * are the colours of those slots, or -1 when the menu has no such button. The vote for a new
+     * seed has no column of its own: seedCol is the first that the role buttons leave free.
      */
     public record Tasks(boolean fake, List<TaskRow> rows, int crewDone, int crewTotal, boolean jammed,
                         int objectivesDone, int objectivesTotal, String leftButton, String rightButton, boolean rightDanger,
                         int meetingColor, int checkpointColor, int morphColor, int abilityColor, int statsColor,
-                        int sitesColor) {
+                        int sitesColor, int seedColor, int seedCol) {
     }
 
     public static List<Segment> tasks(HudFont font, Tasks data) {
@@ -128,6 +129,11 @@ public final class MenuLayouts {
         if (shown > 0) {
             // The stats slot, the sites slot, the Morph slot and the ability slot take the room the full word needs.
             int tiles = (data.statsColor() >= 0 ? 1 : 0) + (data.sitesColor() >= 0 ? 1 : 0);
+            // The vote for a new seed is one more of them when it stands right beside them.
+            boolean seedBeside = data.seedColor() >= 0 && data.seedCol() == tiles;
+            if (seedBeside) {
+                tiles++;
+            }
             boolean stats = tiles > 0;
             String heading = stats || data.morphColor() >= 0 || data.abilityColor() >= 0 ? "Goals" : "Objectives";
             int headingLeft = MenuCanvas.GRID_LEFT + 4 + tiles * MenuCanvas.SLOT;
@@ -135,6 +141,9 @@ public final class MenuLayouts {
             int countLeft = headingLeft + HudFont.textWidth(heading) + 4;
             int firstSlot = data.abilityColor() >= 0 ? ABILITY_COL : data.morphColor() >= 0 ? MORPH_COL
                     : data.checkpointColor() >= 0 ? CHECKPOINT_COL : 9 - shown;
+            if (data.seedColor() >= 0 && !seedBeside) {
+                firstSlot = Math.min(firstSlot, data.seedCol());
+            }
             int room = MenuCanvas.GRID_LEFT + firstSlot * MenuCanvas.SLOT - 1;
             // Beside the stats slot the word is only written where it does not run into the next slot.
             boolean written = !stats || countLeft - 4 <= room;
@@ -155,6 +164,9 @@ public final class MenuLayouts {
         }
         if (data.sitesColor() >= 0) {
             canvas.plate(OBJECTIVE_ROW, SITES_COL, HudFont.PLATE_SLOT, data.sitesColor());
+        }
+        if (data.seedColor() >= 0) {
+            canvas.plate(OBJECTIVE_ROW, data.seedCol(), HudFont.PLATE_SLOT, data.seedColor());
         }
         if (data.checkpointColor() >= 0) {
             canvas.plate(OBJECTIVE_ROW, CHECKPOINT_COL, HudFont.PLATE_SLOT, data.checkpointColor());

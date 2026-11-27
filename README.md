@@ -126,7 +126,9 @@ empty list every match gets a random seed.
 | `/impostor seed next <seed>` | Use this seed for the next match only, then carry on with the list |
 
 **Voting for a new seed.** In the first five minutes of a match any living player can call a
-vote with `/seedvote`: a bad spawn, no village, nothing but ocean. Everyone alive has one
+vote with `/seedvote` or with the **New seed?** tile on the tablet (the wheat seeds): a bad
+spawn, no village, nothing but ocean. The tile is there for those five minutes and while a
+vote is on; a click on it during a vote votes for it, and a second click turns that around. Everyone alive has one
 minute, and votes with a click on **[Yes]** or **[No]** in the chat, or with `/seedvote yes`
 and `/seedvote no`. A bar at the top of the screen shows how many have agreed and how long
 is left.

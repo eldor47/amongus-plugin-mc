@@ -4,6 +4,26 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.13.1
+
+Version 1.6.13 is tagged and its jar kept; this one is `speedrunimpostor-1.6.13.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Added
+- **The vote for a new seed is on the tablet**: a **New seed?** tile, the wheat seeds, beside
+  the stats and the sites. It is there for the first five minutes of a match, the time in
+  which a vote can be called, and for as long as a vote is on.
+- A click on it calls the vote. While a vote is on, the tile says how many have agreed and
+  how long is left; a click votes for it, and a second click turns that around.
+- A player with a role button in that place has the tile one slot further on.
+
+### Tested
+- With bots: 10 checks. Where the tile is and what it says; its place for a player with a
+  role button; a click calls the vote, votes for it and turns the vote around; the tile
+  counts the votes; and it is gone after the window, with the row as it was before.
+- Not seen in a real client: the tile on the drawn tablet screen.
+
 ## 2026-11-27: version 1.6.13
 
 Version 1.6.12.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.13.jar`.

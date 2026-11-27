@@ -71,15 +71,68 @@ public final class SeedVote {
         }
     }
 
-    private void call(Player player) {
+    /** Why this player cannot call a vote right now, or null when they can. */
+    public String refusal(Player player) {
         GameManager game = plugin.game();
-        String refusal = !enabled ? "Votes for a new seed are switched off on this server."
+        return !enabled ? "Votes for a new seed are switched off on this server."
                 : !game.isActive() ? "There is no match to vote a new seed for."
                 : !plugin.settings().freshWorld ? "Every match is played in the same world here: there is no seed to change."
                 : !game.isLiving(player.getUniqueId()) ? "Only players who are alive in the match can call a vote."
                 : window > 0 && game.elapsed() > window ? "A new seed can only be voted for in the first " + Text.time(window) + " of a match."
                 : called.contains(player.getUniqueId()) ? "You have already called a vote in this match."
                 : null;
+    }
+
+    /**
+     * True while the tablet has the tile for this player: someone alive in a match, while a vote
+     * is on or one can still be called.
+     */
+    public boolean offered(Player player) {
+        GameManager game = plugin.game();
+        return enabled && plugin.settings().freshWorld && game.isActive() && game.isLiving(player.getUniqueId())
+                && (running || window == 0 || game.elapsed() <= window);
+    }
+
+    /** The tile on the tablet: calls the vote, votes for it, or turns a vote already given around. */
+    public void click(Player player) {
+        if (!running) {
+            call(player);
+        } else {
+            vote(player, !yes.contains(player.getUniqueId()));
+        }
+    }
+
+    /** True for a vote for it, false for one against, null for none yet. */
+    public Boolean voted(Player player) {
+        return yes.contains(player.getUniqueId()) ? Boolean.TRUE : no.contains(player.getUniqueId()) ? Boolean.FALSE : null;
+    }
+
+    public int agreed() {
+        return count(yes);
+    }
+
+    /** How many must agree: more than half of the living who are online. */
+    public int needed() {
+        return plugin.game().onlineLiving().size() / 2 + 1;
+    }
+
+    /** Seconds the running vote has left. */
+    public int left() {
+        return Math.max(0, left);
+    }
+
+    public int voteSeconds() {
+        return seconds;
+    }
+
+    /** Seconds for which a vote can still be called in this match, or -1 when there is no limit. */
+    public int windowLeft() {
+        return window == 0 ? -1 : Math.max(0, window - plugin.game().elapsed());
+    }
+
+    private void call(Player player) {
+        GameManager game = plugin.game();
+        String refusal = refusal(player);
         if (refusal != null) {
             player.sendMessage(Text.prefixed("<red>" + refusal));
             return;
@@ -119,11 +172,6 @@ public final class SeedVote {
         player.sendActionBar(Text.mm(agree ? "<green>You voted for a new seed." : "<red>You voted to keep this seed."));
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, agree ? 1.6f : 1.0f);
         check();
-    }
-
-    /** More than half of the living who are online. */
-    private int needed() {
-        return plugin.game().onlineLiving().size() / 2 + 1;
     }
 
     private int count(Set<UUID> votes) {

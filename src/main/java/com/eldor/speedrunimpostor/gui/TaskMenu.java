@@ -96,6 +96,12 @@ public final class TaskMenu implements ClickMenu {
         boolean stats = tasks.stats().enabled();
         // Where the tasks are done: every site of this dimension, with its place.
         boolean sites = tasks.sites().enabled();
+        // The vote for a new seed, while one is on or can still be called: in the first slot that the
+        // buttons of the roles leave free.
+        com.eldor.speedrunimpostor.game.SeedVote seedVote = plugin.seedVote();
+        int seedCol = !seedVote.offered(player) ? -1 : ability == null ? MenuLayouts.ABILITY_COL : !morph ? MenuLayouts.MORPH_COL
+                : !travel ? MenuLayouts.CHECKPOINT_COL : -1;
+        String seedRefusal = seedCol < 0 || seedVote.running() ? null : seedVote.refusal(player);
 
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
                 objectivesDone, objectives.size(), "My role", rightButton, !canVote && !canSkip && canSabotage,
@@ -103,7 +109,8 @@ public final class TaskMenu implements ClickMenu {
                 !travel ? -1 : travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT,
                 !morph ? -1 : morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT,
                 ability == null ? -1 : !ability.ready() ? MenuLayouts.FAINT : fake ? MenuLayouts.RED : MenuLayouts.GREEN,
-                stats ? MenuLayouts.AQUA : -1, sites ? MenuLayouts.YELLOW : -1);
+                stats ? MenuLayouts.AQUA : -1, sites ? MenuLayouts.YELLOW : -1,
+                seedCol < 0 ? -1 : seedVote.running() ? MenuLayouts.GREEN : seedRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT, seedCol);
         Component title = hasPack
                 ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
                 : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
@@ -248,6 +255,35 @@ public final class TaskMenu implements ClickMenu {
                             "<gray>with its place. Everyone has the same ones.",
                             "<green>Click for the list.")));
             menu.actions.put(slot, () -> SitesMenu.open(plugin, player));
+        }
+        if (seedCol >= 0) {
+            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, seedCol);
+            List<String> about = new ArrayList<>();
+            if (seedVote.running()) {
+                Boolean voted = seedVote.voted(player);
+                about.add("<gray>A vote for a new seed is on: <white>" + seedVote.agreed() + "</white> of the <white>" + seedVote.needed());
+                about.add("<gray>it needs have agreed. <white>" + Text.time(seedVote.left()) + "</white> left.");
+                about.add(voted == null ? "<green>Click to vote for a new seed."
+                        : voted ? "<green>You voted for it. <gray>Click to vote against." : "<red>You voted against. <gray>Click to vote for it.");
+                if (voted == null) {
+                    about.add("<gray>To vote against: <white>/seedvote no");
+                }
+            } else {
+                about.add("<gray>A bad spawn? Call a vote for a new seed.");
+                about.add("<gray>More than half of the living must agree");
+                about.add("<gray>within " + Text.time(seedVote.voteSeconds()) + ". The match then starts again");
+                about.add("<gray>in a new world, and everyone keeps their role.");
+                if (seedVote.windowLeft() >= 0) {
+                    about.add("<gray>Can be called for another <white>" + Text.time(seedVote.windowLeft()) + "</white>.");
+                }
+                about.add(seedRefusal != null ? "<red>" + seedRefusal : "<green>Click to call the vote.");
+            }
+            ItemStack seed = Icons.item(Material.WHEAT_SEEDS, Icons.line("<yellow>New seed?"), Icons.lines(about.toArray(new String[0])));
+            menu.inventory.setItem(slot, seedVote.running() ? Icons.glint(seed) : seed);
+            menu.actions.put(slot, () -> {
+                player.closeInventory();
+                plugin.seedVote().click(player);
+            });
         }
         if (bell) {
             int left = plugin.meetings().callsLeft(player);
