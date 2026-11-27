@@ -4,6 +4,7 @@ import RoleBox from './components/RoleBox.vue';
 import RoleGrid from './components/RoleGrid.vue';
 import HomeExtras from './components/HomeExtras.vue';
 import Fact from './components/Fact.vue';
+import Shot from './components/Shot.vue';
 import './custom.css';
 
 export default {
@@ -14,5 +15,6 @@ export default {
     app.component('RoleGrid', RoleGrid);
     app.component('HomeExtras', HomeExtras);
     app.component('Fact', Fact);
+    app.component('Shot', Shot);
   },
 };

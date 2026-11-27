@@ -653,6 +653,52 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 
 Permissions: `speedrunimpostor.admin` (op) and `speedrunimpostor.play` (everyone).
 
+## Permissions
+
+The plugin has two permissions. Every check asks the server whether a player has one of them,
+never whether they are an operator, so a permissions plugin such as **LuckPerms** decides it
+completely.
+
+| Permission | Given to | Lets a player |
+|---|---|---|
+| `speedrunimpostor.admin` | Operators | Use `/impostor` and everything under it: start, stop and set up matches |
+| `speedrunimpostor.play` | Everyone | Use the player commands: `/ikill`, `/sabotage`, `/report`, `/meeting`, `/vote`, `/ready`, `/tasks`, `/intel`, `/stats`, `/sites`, `/parkour`, `/seedvote`, `/hud`, `/morph`, `/spectate`, `/role`, `/roles`, `/ability`, `/track` |
+
+Without a permissions plugin that is all there is to it: operators run the matches and
+everyone plays.
+
+### With LuckPerms
+
+LuckPerms works with the plugin as it is; there is nothing to install or switch on. Some
+examples:
+
+```
+# Let a group run matches without making them operators
+/lp group host permission set speedrunimpostor.admin true
+
+# Keep a group out of the game's commands (they can still watch)
+/lp group visitors permission set speedrunimpostor.play false
+
+# Everything the plugin has, with LuckPerms' wildcard
+/lp user Alice permission set speedrunimpostor.* true
+```
+
+- **Give `speedrunimpostor.admin` only to whoever runs matches.** It does two more things for
+  a player who is not taking part in a match: they are not made an observer when they join
+  while one is on, and their chat is not treated as a ghost's, so the living players hear it.
+- **There is one permission for all the player commands.** You cannot allow `/tasks` and
+  deny `/meeting`; `speedrunimpostor.play` is all of them or none.
+- **Chat plugins that show LuckPerms prefixes** (LPC, EssentialsX Chat and the like): the
+  plugin writes an eliminated player's messages as "[Ghost] name: ...". A chat plugin that
+  formats messages after it can replace that label, but ghosts stay hidden from the living
+  either way.
+- **Morph** changes the morphed player's display name and name in the player list, and puts
+  the plain name back when it ends. A nickname or prefix another plugin had put there is gone
+  until that plugin sets it again.
+- **Tab list and name tag plugins** that show prefixes with scoreboard teams: during a match
+  every player has the plugin's own scoreboard, for the sidebar and for hiding name tags, so
+  those prefixes do not show until the match is over.
+
 ## Tasks
 
 There are two kinds: personal tasks, which every player has a few of at a time, and the four

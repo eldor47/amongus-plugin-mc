@@ -12,6 +12,9 @@ hero:
     alt: A crafting grid with a role's icon in every slot
   actions:
     - theme: brand
+      text: Your first match
+      link: /getting-started
+    - theme: alt
       text: See the roles
       link: /roles/
     - theme: alt

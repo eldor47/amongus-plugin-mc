@@ -25,6 +25,7 @@ const PAGES = [
   { section: 'Piglin trades', path: '/guide/piglin-trades' },
   { section: 'Running a match', path: '/server/running-a-match' },
   { section: 'Commands', path: '/server/commands' },
+  { section: 'Permissions', path: '/server/permissions', title: 'Permissions and LuckPerms' },
   { section: 'Settings worth knowing', path: '/server/settings', title: 'Settings' },
   { section: 'HUD and resource pack', path: '/server/hud-and-resource-pack' },
   { section: 'Meeting room and emergency button', path: '/server/meeting-room' },

@@ -14,9 +14,9 @@ longer version, with the resource pack, updates and troubleshooting.
 |---|---|
 | **Server** | <Fact name="server" />. Spigot and older Paper versions do not work |
 | **Java** | <Fact name="java" /> |
-| **Other plugins** | None |
+| **Other plugins** | None needed. Works with [LuckPerms](/server/permissions#with-luckperms); [WorldEdit](/guide/tasks#your-own-sites) and WorldGuard are used when they are there |
 | **Players** | 4 or more for a real match; you can try it alone |
-| **Rights** | Operator, or the `speedrunimpostor.admin` permission, for whoever runs the matches |
+| **Rights** | Operator, or the `speedrunimpostor.admin` [permission](/server/permissions), for whoever runs the matches |
 
 A proximity voice chat mod is a good fit, and is separate from this plugin.
 

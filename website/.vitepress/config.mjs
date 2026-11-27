@@ -11,6 +11,7 @@ const sidebar = [
   {
     text: 'Start here',
     items: [
+      { text: 'Your first match', link: '/getting-started' },
       { text: 'What it is', link: '/guide/how-it-plays' },
       { text: 'Install it on a server', link: '/install' },
     ],
@@ -45,6 +46,7 @@ const sidebar = [
       { text: 'Hosting guide', link: '/server/hosting' },
       { text: 'Running a match', link: '/server/running-a-match' },
       { text: 'Commands', link: '/server/commands' },
+      { text: 'Permissions and LuckPerms', link: '/server/permissions' },
       { text: 'Settings', link: '/server/settings' },
       { text: 'HUD and resource pack', link: '/server/hud-and-resource-pack' },
       { text: 'Meeting room', link: '/server/meeting-room' },
