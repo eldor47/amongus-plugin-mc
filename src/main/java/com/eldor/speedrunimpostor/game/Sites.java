@@ -278,6 +278,18 @@ public final class Sites implements Listener {
         return maxDistance;
     }
 
+    /** True when a site keeps this chunk loaded for its place on the locator bar. */
+    boolean keeps(World world, int chunkX, int chunkZ) {
+        for (Zone zone : zones) {
+            for (Site site : zone.sites) {
+                if (site.mark != null && site.world == world && site.x >> 4 == chunkX && site.z >> 4 == chunkZ) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** True when a site stands in this rectangle or within this many blocks of it. */
     boolean near(World world, int minX, int minZ, int maxX, int maxZ, int margin) {
         for (Zone zone : zones) {

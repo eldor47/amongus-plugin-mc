@@ -4,6 +4,36 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.14.1
+
+Version 1.6.14 is tagged and its jar kept; this one is `speedrunimpostor-1.6.14.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Changed
+- **The trip to the Parkour House is not at once.** After `/parkour`, or the click on the
+  tablet, the player stands still for three seconds, counted down above the hotbar, and only
+  then is taken there. A step, a jump or a hit calls it off, so it is no way out of a fight.
+  The same goes for `/parkour` to be taken back. Walking out of the house and finishing the
+  course take a player back as before. `sites.parkour.teleport-warmup-seconds`, 0 = at once.
+- **A figure stands where they left.** While a player is in the house, everyone else sees a
+  figure of them at the spot they were taken from, in their armour, with their name and "At
+  the Parkour House" over it. It cannot be hurt and is nobody's body. It goes when the player
+  is back, dies, leaves the server or is moved somewhere else. `sites.parkour.figure: false`
+  leaves it out.
+
+### Fixed
+- **The house is no longer put at the bottom of a pit.** A wide cave mouth open to the sky
+  counted as level ground, and a test match got its house 30 blocks down, beside an
+  underground lake. The ground has to be near sea level or above it now.
+
+### Tested
+- With bots, 35 checks on the tower: the wait and its countdown, a step and a hit calling it
+  off, the figure and its line while the player is away, gone when they are back and after
+  they left the server from the house; and what 1.6.14 tested, with the wait in it. With
+  WorldEdit and WorldGuard on the server, 16 checks.
+- Not tested: how the figure looks in a real client.
+
 ## 2026-11-27: version 1.6.14
 
 Version 1.6.13.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.14.jar`.

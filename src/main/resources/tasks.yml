@@ -79,6 +79,9 @@ sites:
   # leaving the house. Nothing in the house can be broken or built on, and no mob spawns in it.
   # A player with a parkour task is taken there with /parkour or from the list of sites on the
   # tablet, and is taken back to where they were once they have finished, or when they leave.
+  # It is not at once: they stand still for a few seconds first, and a step or a hit calls it
+  # off. While they are away a figure of them stands where they left, with "At the Parkour
+  # House" over it. It cannot be hurt.
   #
   # Your own house: build it, select all of it with WorldEdit, //copy, //schem save <name>, and
   # copy the file from plugins/WorldEdit/schematics to plugins/SpeedrunImpostor/parkour. With
@@ -94,6 +97,8 @@ sites:
     finish: HEAVY_WEIGHTED_PRESSURE_PLATE  # the iron plate: and ends here
     fall-damage: false            # false = a fall in the house does not hurt
     teleport: true                # /parkour and the tablet take a player with a task there, and back
+    teleport-warmup-seconds: 3    # how long they stand still for it first; 0 = at once
+    figure: true                  # a figure of the player stands where they left while they are away
     teleport-cooldown-seconds: 30 # the wait after coming back before going again
     return-seconds: 2             # how long after the finish a player is taken back
     # With WorldGuard on the server, a region is laid over the house for as long as it stands

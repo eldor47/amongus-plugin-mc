@@ -77,6 +77,7 @@ public final class SitesMenu implements ClickMenu {
                     lore.add(Icons.line("<green>Click to be taken back where you came from."));
                 } else if (refusal == null) {
                     lore.add(Icons.line("<green>Click to be taken there. <gray>You are taken back afterwards."));
+                    lore.add(Icons.line("<dark_gray>Stand still until it happens."));
                 } else if (mine) {
                     lore.add(Icons.line(refusal));
                 } else {

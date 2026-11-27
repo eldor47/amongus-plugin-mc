@@ -6,7 +6,9 @@ import com.eldor.speedrunimpostor.hooks.WorldGuardHook;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Teleports;
 import com.eldor.speedrunimpostor.util.Text;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -21,7 +23,11 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -50,6 +56,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -67,8 +74,9 @@ import java.util.logging.Level;
  *
  * <p>A course starts at one kind of plate and ends at another. Whoever steps on the start and
  * then reaches the end without leaving the house has finished it, which is what a PARKOUR task
- * asks for. A player with such a task can be taken to the house and is taken back to where
- * they were afterwards.
+ * asks for. A player with such a task can be taken to the house, after standing still for a
+ * moment, and is taken back to where they were afterwards. While they are away a figure of
+ * them stands where they left, so that the others can see where they have gone.
  *
  * <p>Nothing in the house can be broken or built on, nothing spawns in it and a fall in it does
  * not hurt. With WorldGuard on the server a region is laid over it as well.
@@ -153,6 +161,26 @@ public final class Parkour implements Listener {
         long backAt;
         /** What they stood on a moment ago: 0 nothing, 1 a start plate, 2 a finish plate. */
         int plate;
+        /** What stands where they left: the figure and the line over it. */
+        UUID figure;
+        UUID sign;
+        /** True when this visit is what keeps the figure's chunk loaded. */
+        boolean ticket;
+    }
+
+    /** A player who asked to be taken to the house, or back, and has to stand still for it first. */
+    private static final class Warmup {
+        final Location from;
+        final long until;
+        final boolean leaving;
+        /** The second of the countdown that was shown last. */
+        int shown = -1;
+
+        Warmup(Location from, long until, boolean leaving) {
+            this.from = from;
+            this.until = until;
+            this.leaving = leaving;
+        }
     }
 
     private static final String REGION = "sri_parkour";
@@ -172,6 +200,7 @@ public final class Parkour implements Listener {
     /** Worlds a house is being placed in. */
     private final Set<UUID> pending = new HashSet<>();
     private final Map<UUID, Visit> visits = new HashMap<>();
+    private final Map<UUID, Warmup> warming = new HashMap<>();
     private final Map<UUID, Long> readyAt = new HashMap<>();
     private final Map<UUID, Long> told = new HashMap<>();
     /** What the console has been told about already, so that it is told once. */
@@ -187,6 +216,8 @@ public final class Parkour implements Listener {
     private boolean teleport;
     private int cooldownSeconds;
     private int returnSeconds;
+    private int warmupSeconds;
+    private boolean figures;
     private boolean guard;
     private Map<String, String> flags = Map.of();
 
@@ -214,6 +245,8 @@ public final class Parkour implements Listener {
         teleport = file.getBoolean("sites.parkour.teleport", true);
         cooldownSeconds = Math.max(0, file.getInt("sites.parkour.teleport-cooldown-seconds", 30));
         returnSeconds = Math.max(0, Math.min(30, file.getInt("sites.parkour.return-seconds", 2)));
+        warmupSeconds = Math.max(0, Math.min(30, file.getInt("sites.parkour.teleport-warmup-seconds", 3)));
+        figures = file.getBoolean("sites.parkour.figure", true);
         guard = file.getBoolean("sites.parkour.worldguard.enabled", true);
         Map<String, String> asked = new LinkedHashMap<>();
         ConfigurationSection section = file.getConfigurationSection("sites.parkour.worldguard.flags");
@@ -286,9 +319,13 @@ public final class Parkour implements Listener {
                 restore(house);
             }
         }
+        for (Visit visit : List.copyOf(visits.values())) {
+            unstand(visit);
+        }
         houses.clear();
         pending.clear();
         visits.clear();
+        warming.clear();
         readyAt.clear();
         told.clear();
         if (guard) {
@@ -734,7 +771,7 @@ public final class Parkour implements Listener {
     /**
      * The height the floor of a house goes at when it stands on these columns: the usual height of
      * the ground there. Null when this is no place for one: over water, on a slope too steep to
-     * build out of, across the border or on top of another site.
+     * build out of, down a pit, across the border or on top of another site.
      */
     private Integer base(World world, int minX, int minZ, int maxX, int maxZ, Design design) {
         for (int[] corner : new int[][] {{minX - 2, minZ - 2}, {maxX + 2, maxZ + 2}, {minX - 2, maxZ + 2}, {maxX + 2, minZ - 2}}) {
@@ -763,6 +800,10 @@ public final class Parkour implements Listener {
         }
         int base = heights[heights.length / 2];
         if (heights[0] - 10 <= world.getMinHeight() || base + design.height() + 24 >= world.getMaxHeight()) {
+            return null;
+        }
+        // Not at the bottom of a pit or the mouth of a cave that happens to be open to the sky.
+        if (base < world.getSeaLevel() - 6) {
             return null;
         }
         return base;
@@ -933,6 +974,7 @@ public final class Parkour implements Listener {
         }
         boolean meeting = plugin.meetings().active();
         long now = System.currentTimeMillis();
+        warmups(now);
         for (House house : houses) {
             for (Player player : List.copyOf(house.world.getPlayers())) {
                 PlayerData pd = plugin.game().get(player);
@@ -946,7 +988,7 @@ public final class Parkour implements Listener {
                         if (visit.back != null && playing(player)) {
                             back(player, visit, "<gray>You left the Parkour House, and are back where you came from.");
                         } else {
-                            visits.remove(player.getUniqueId());
+                            drop(player.getUniqueId());
                         }
                     }
                     continue;
@@ -987,10 +1029,159 @@ public final class Parkour implements Listener {
                 }
             }
         }
-        visits.entrySet().removeIf(entry -> {
+        for (Map.Entry<UUID, Visit> entry : List.copyOf(visits.entrySet())) {
             Player player = Bukkit.getPlayer(entry.getKey());
-            return player == null || (!meeting && player.getWorld() != entry.getValue().house.world);
-        });
+            if (player == null || (!meeting && player.getWorld() != entry.getValue().house.world)) {
+                drop(entry.getKey());
+            }
+        }
+    }
+
+    /**
+     * Whoever asked to be taken somewhere stands still until it happens. A step, a jump or a hit
+     * calls it off, so that it is no way out of a fight.
+     */
+    private void warmups(long now) {
+        for (Iterator<Map.Entry<UUID, Warmup>> entries = warming.entrySet().iterator(); entries.hasNext();) {
+            Map.Entry<UUID, Warmup> entry = entries.next();
+            Warmup warmup = entry.getValue();
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null) {
+                entries.remove();
+                continue;
+            }
+            Location at = player.getLocation();
+            if (at.getWorld() != warmup.from.getWorld() || Math.hypot(at.getX() - warmup.from.getX(), at.getZ() - warmup.from.getZ()) > 0.3
+                    || Math.abs(at.getY() - warmup.from.getY()) > 0.6) {
+                entries.remove();
+                called(player, "<red>You moved. <gray>You stay where you are.");
+                continue;
+            }
+            long left = warmup.until - now;
+            if (left > 0) {
+                int seconds = (int) Math.ceil(left / 1000.0);
+                if (seconds != warmup.shown) {
+                    warmup.shown = seconds;
+                    player.sendActionBar(Text.mm("<gray>Hold still: " + (warmup.leaving ? "back where you came from" : "to the Parkour House")
+                            + " in <white>" + seconds));
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1f);
+                }
+                continue;
+            }
+            entries.remove();
+            Visit visit = visits.get(entry.getKey());
+            if (warmup.leaving) {
+                if (visit != null && visit.back != null && visit.backAt == 0) {
+                    back(player, visit, "<gray>You are back where you came from.");
+                }
+                continue;
+            }
+            String refusal = refusal(player);
+            if (refusal != null) {
+                player.sendMessage(Text.prefixed(refusal));
+            } else {
+                go(player);
+            }
+        }
+    }
+
+    /** The trip is off. */
+    private void called(Player player, String why) {
+        player.sendActionBar(Text.mm(why));
+        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && event.getFinalDamage() > 0 && warming.remove(player.getUniqueId()) != null) {
+            called(player, "<red>You were hurt. <gray>You stay where you are.");
+        }
+    }
+
+    // ------------------------------------------------------------------ the figure left behind
+
+    /**
+     * Puts a figure of the player where they stood, with a line over it that says where they are.
+     * It looks the way the others see the player right now and cannot be hurt. Its chunk is kept
+     * loaded for as long as it stands, so that it is there for whoever comes by later.
+     */
+    private void stand(Player player, Visit visit) {
+        Location spot = visit.back.clone();
+        spot.setPitch(0f);
+        World world = spot.getWorld();
+        visit.ticket = world.addPluginChunkTicket(spot.getBlockX() >> 4, spot.getBlockZ() >> 4, plugin);
+        visit.figure = world.spawn(spot, Mannequin.class, entity -> {
+            entity.setProfile(ResolvableProfile.resolvableProfile(player.getPlayerProfile()));
+            entity.setDescription(Component.empty());
+            entity.setCustomNameVisible(false);
+            entity.setImmovable(true);
+            entity.setInvulnerable(true);
+            entity.setGravity(false);
+            entity.setSilent(true);
+            entity.setCollidable(false);
+            entity.setMainHand(player.getMainHand());
+            entity.setRotation(spot.getYaw(), 0f);
+            entity.setBodyYaw(spot.getYaw());
+            if (entity.getEquipment() != null) {
+                entity.getEquipment().setArmorContents(player.getInventory().getArmorContents());
+                entity.getEquipment().setItemInMainHand(player.getInventory().getItemInMainHand().clone());
+                entity.getEquipment().setItemInOffHand(player.getInventory().getItemInOffHand().clone());
+            }
+            // Never saved with the chunk, so one cannot be left standing after a crash.
+            entity.setPersistent(false);
+            plugin.tag(entity);
+        }).getUniqueId();
+        String shown = player.getPlayerProfile().getName();
+        Component where = Text.mm("<green>At the Parkour House");
+        Component text = plugin.hud().nametagsHidden() ? where
+                : Component.text(shown != null ? shown : player.getName(), NamedTextColor.WHITE).append(Component.newline()).append(where);
+        visit.sign = world.spawn(spot.clone().add(0, 2.3, 0), TextDisplay.class, entity -> {
+            entity.text(text);
+            entity.setBillboard(Display.Billboard.CENTER);
+            entity.setShadowed(true);
+            entity.setBrightness(new Display.Brightness(15, 15));
+            entity.setPersistent(false);
+            plugin.tag(entity);
+        }).getUniqueId();
+    }
+
+    private void unstand(Visit visit) {
+        for (UUID id : new UUID[] {visit.figure, visit.sign}) {
+            Entity entity = id == null ? null : Bukkit.getEntity(id);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        boolean stood = visit.figure != null;
+        visit.figure = null;
+        visit.sign = null;
+        if (!stood || visit.back == null) {
+            return;
+        }
+        World world = visit.back.getWorld();
+        int chunkX = visit.back.getBlockX() >> 4;
+        int chunkZ = visit.back.getBlockZ() >> 4;
+        // The chunk stays loaded for another figure in it, and a site in it keeps it loaded for itself.
+        for (Visit other : visits.values()) {
+            if (other != visit && other.figure != null && other.back.getWorld() == world && other.back.getBlockX() >> 4 == chunkX
+                    && other.back.getBlockZ() >> 4 == chunkZ) {
+                other.ticket |= visit.ticket;
+                visit.ticket = false;
+            }
+        }
+        if (visit.ticket && Bukkit.getWorld(world.getUID()) != null && !sites.keeps(world, chunkX, chunkZ)) {
+            world.removePluginChunkTicket(chunkX, chunkZ, plugin);
+        }
+        visit.ticket = false;
+    }
+
+    /** Ends a visit and takes away what stood for it. */
+    private Visit drop(UUID id) {
+        Visit visit = visits.remove(id);
+        if (visit != null) {
+            unstand(visit);
+        }
+        return visit;
     }
 
     private void finished(Player player, Visit visit, long now) {
@@ -1063,9 +1254,20 @@ public final class Parkour implements Listener {
 
     /** /parkour: to the house for a player with a task there, and back for one who was taken there. */
     public void command(Player player, String[] args) {
+        if (warming.containsKey(player.getUniqueId())) {
+            player.sendActionBar(Text.mm("<gray>Hold still. A step calls it off."));
+            return;
+        }
         Visit visit = visits.get(player.getUniqueId());
         if (visit != null && visit.back != null) {
-            back(player, visit, "<gray>You are back where you came from.");
+            if (visit.backAt > 0) {
+                return;
+            }
+            if (warmupSeconds > 0) {
+                wait(player, true);
+            } else {
+                back(player, visit, "<gray>You are back where you came from.");
+            }
             return;
         }
         if (args.length > 0 && (args[0].equalsIgnoreCase("leave") || args[0].equalsIgnoreCase("back"))) {
@@ -1077,10 +1279,27 @@ public final class Parkour implements Listener {
             player.sendMessage(Text.prefixed(refusal));
             return;
         }
+        if (warmupSeconds > 0) {
+            wait(player, false);
+        } else {
+            go(player);
+        }
+    }
+
+    private void wait(Player player, boolean leaving) {
+        player.closeInventory();
+        warming.put(player.getUniqueId(), new Warmup(player.getLocation(), System.currentTimeMillis() + warmupSeconds * 1000L, leaving));
+    }
+
+    /** Takes the player to the house, and leaves a figure of them where they stood. */
+    private void go(Player player) {
         House house = destination(player);
         Visit next = new Visit();
         next.house = house;
         next.back = player.getLocation();
+        if (figures) {
+            stand(player, next);
+        }
         visits.put(player.getUniqueId(), next);
         player.closeInventory();
         player.leaveVehicle();
@@ -1093,7 +1312,7 @@ public final class Parkour implements Listener {
     }
 
     private void back(Player player, Visit visit, String message) {
-        visits.remove(player.getUniqueId());
+        drop(player.getUniqueId());
         readyAt.put(player.getUniqueId(), System.currentTimeMillis() + cooldownSeconds * 1000L);
         Location to = SafeLocations.resolveReturn(visit.back);
         player.closeInventory();
@@ -1138,15 +1357,16 @@ public final class Parkour implements Listener {
         PlayerData pd = plugin.game().get(player);
         boolean seated = plugin.meetings().active() || (pd != null && pd.returnLocation != null);
         if (!seated && !visit.house.inside(event.getTo())) {
-            visits.remove(player.getUniqueId());
+            drop(player.getUniqueId());
         }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        Visit visit = visits.remove(player.getUniqueId());
+        Visit visit = drop(player.getUniqueId());
         told.remove(player.getUniqueId());
+        warming.remove(player.getUniqueId());
         // Whoever leaves the server from the house comes back to where they were taken from.
         if (visit != null && visit.back != null && houses.contains(visit.house)) {
             Location to = SafeLocations.resolveReturn(visit.back);
@@ -1156,7 +1376,8 @@ public final class Parkour implements Listener {
 
     @EventHandler
     public void onDeath(PlayerDeathEvent event) {
-        visits.remove(event.getEntity().getUniqueId());
+        drop(event.getEntity().getUniqueId());
+        warming.remove(event.getEntity().getUniqueId());
     }
 
     // ------------------------------------------------------------------ what the house is spared

@@ -790,6 +790,13 @@ locator bar.
   `/parkour`, or with a click on the house in the tablet's list of sites. Two seconds after
   the finish they are back where they were. `/parkour` again, or walking out of the house,
   takes them back before that, and then there is a wait of 30 seconds before the next trip.
+- **It is not at once.** After `/parkour` the player stands still for three seconds, counted
+  down above the hotbar, and only then is taken, there or back. A step, a jump or a hit calls
+  it off, so it is no way out of a fight.
+- **A figure stands where they left.** While a player is in the house, everyone else sees a
+  figure of them at the spot they were taken from, in their armour, with their name and "At
+  the Parkour House" over it. It cannot be hurt and is nobody's body: there is nothing to
+  report. It goes when the player is back, and that is the spot they come back to.
   Only from the Overworld: the task is not dealt in the Nether or the End, and one that is
   held there is replaced like any other task of the wrong dimension.
 - **Walking there works too.** Whoever walks in can run the course, and is not taken
@@ -832,6 +839,8 @@ sites:
     finish: HEAVY_WEIGHTED_PRESSURE_PLATE  # the iron plate
     fall-damage: false
     teleport: true                # /parkour and the tablet take a player there and back
+    teleport-warmup-seconds: 3    # how long they stand still for it first; 0 = at once
+    figure: true                  # a figure of the player stands where they left
     teleport-cooldown-seconds: 30
     return-seconds: 2             # how long after the finish a player is taken back
     worldguard:
