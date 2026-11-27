@@ -571,12 +571,18 @@ lobby:
   hunger: false                   # false = nobody gets hungry in the lobby, and whoever arrives hungry is fed
   # How strongly players are pulled down in the lobby. 1.0 = as everywhere. 0.225 is the float
   # of a space lobby (the game's 0.08 made 0.018).
-  #   A datapack that came with your lobby map may set a gravity too, on every player in
-  #   every world. The plugin cancels that out for everyone who is in a match. Leave this at
-  #   1.0 and the lobby keeps the float that datapack gives it; set it and the lobby has this
-  #   one. What else such a datapack does (a hat on every head) it still does in a match:
-  #   see "Lobby" in the README.
+  #   A datapack that came with your lobby map may set a gravity too. Leave this at 1.0 and
+  #   the lobby keeps the float that datapack gives it; set it and the lobby has this one.
   gravity: 1.0
+  # Datapacks that belong to the lobby map. A datapack acts on every player in every world, so
+  # a lobby map's low gravity and its hats would go into the speedrun, and its hat would take
+  # the place of a helmet. The ones named here are switched off when a match is started and on
+  # again when everyone is back in the lobby (after /impostor reset). Each switch makes the
+  # server read its datapacks again, which takes a second or two before the world is made.
+  #   auto = every datapack in the world's datapacks folder with a function that sets gravity
+  #   a list of folder names = those, for example [among_us_space]
+  #   [] = none: all datapacks stay on (the plugin still cancels out a gravity they set)
+  datapacks-off-in-match: auto
   # A lobby that hangs in the void: whoever falls below this height is put back at the world's
   # spawn point instead of falling to their death.
   void-rescue:

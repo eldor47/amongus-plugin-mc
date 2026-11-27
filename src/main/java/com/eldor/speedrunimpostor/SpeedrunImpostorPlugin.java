@@ -58,6 +58,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private StructureCompass compass;
     private com.eldor.speedrunimpostor.gui.HatStation hats;
     private com.eldor.speedrunimpostor.world.LobbyRules lobbyRules;
+    private com.eldor.speedrunimpostor.world.LobbyDatapacks datapacks;
     private com.eldor.speedrunimpostor.world.LobbyCourses courses;
     private MatchWorlds worlds;
     private BarterManager barter;
@@ -95,6 +96,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         courses = new com.eldor.speedrunimpostor.world.LobbyCourses(this);
         customGen = new com.eldor.speedrunimpostor.world.CustomGen(this);
         customGen.install(getFile());
+        datapacks = new com.eldor.speedrunimpostor.world.LobbyDatapacks(this);
         barter = new BarterManager(this);
         checkpoints = new CheckpointManager(this);
         disguises = new DisguiseManager(this);
@@ -123,6 +125,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(compass, this);
         Bukkit.getPluginManager().registerEvents(hats, this);
         Bukkit.getPluginManager().registerEvents(lobbyRules, this);
+        Bukkit.getPluginManager().registerEvents(datapacks, this);
         Bukkit.getPluginManager().registerEvents(courses, this);
         Bukkit.getPluginManager().registerEvents(worlds, this);
         Bukkit.getPluginManager().registerEvents(customGen, this);
@@ -237,6 +240,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         compass.load();
         hats.load();
         lobbyRules.load();
+        datapacks.load();
     }
 
     public void tag(Entity entity) {
@@ -321,6 +325,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public com.eldor.speedrunimpostor.world.LobbyRules lobbyRules() {
         return lobbyRules;
+    }
+
+    public com.eldor.speedrunimpostor.world.LobbyDatapacks datapacks() {
+        return datapacks;
     }
 
     public com.eldor.speedrunimpostor.world.LobbyCourses courses() {

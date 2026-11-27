@@ -94,7 +94,10 @@ the void. A lobby map's datapack that sets the base of every player's gravity ea
 its turn after the scheduler, so setting the base back never holds: outside the lobby the
 player gets a second modifier that makes up the difference (`weigh`), and the base is set
 back only once per change of world, to tell a value left behind from one still being set
-(`arrive`). `world/LobbyCourses` times parkour runs between pressure plates an admin has named
+(`arrive`). `world/LobbyDatapacks` switches the lobby map's datapacks off before a match world
+is made and on again when none is left: `GameManager.start` goes on from its callback, which
+waits for the server's `ServerResourcesReloadedEvent`, and the names of what is off are kept
+on the lobby world so that a restart puts them right. `world/LobbyCourses` times parkour runs between pressure plates an admin has named
 with `/impostor course`; it watches where the lobby's players stand every tick rather than
 listening for plates being pressed, which the game only reports for the first player on a
 plate. Courses and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is

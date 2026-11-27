@@ -4,6 +4,39 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.11.2
+
+Version 1.6.11.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.11.2.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Fixed
+- **A lobby map's datapack is switched off while a match is on.** Such a datapack acts on
+  every player in every world: 1.6.11.1 cancelled out its gravity, but its hat still went
+  onto every head in a match and took the place of a helmet. The plugin now switches the
+  datapack off when a match is started, before the match world is made, and on again when
+  no match is on and no match world is left, which is after `/impostor reset`. In a match
+  there is no float, no hat, and a helmet stays a helmet.
+- **It finds the datapack by itself** (`lobby.datapacks-off-in-match: auto`): every datapack
+  in the world's `datapacks` folder with a function that sets gravity. A list of folder
+  names (`[among_us_space]`) names them yourself, and `[]` leaves all datapacks on. The
+  console says at the start which ones it found.
+- Each switch makes the server read its datapacks again, as `/datapack disable` does; in the
+  test that took under a second. A second `/impostor start` in that moment is turned away.
+- **A server that stops in the middle of a match** has the datapack on again a few seconds
+  after the next start.
+- A gravity set by a datapack that is left on is still cancelled out in a match, as in
+  1.6.11.1.
+
+### Tested
+- With bots and a stand-in datapack that sets the gravity and puts a hat on every head with
+  the same two commands as a lobby map's own: 26 checks. Float and hat in the lobby; the
+  datapack off before the world is made; in the match the game's own gravity for all four
+  players, no hat, and a helmet that stays; the datapack still off after the match and on
+  again after the reset, with float and hat; on again after a server stop in the middle of a
+  match; and with `[]` the datapack on and the gravity cancelled out.
+- Not tried with the lobby map's own datapack, and not in a real client.
+
 ## 2026-11-27: version 1.6.11.1
 
 Version 1.6.11 is tagged and its jar kept; this one is `speedrunimpostor-1.6.11.1.jar`.

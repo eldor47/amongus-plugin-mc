@@ -214,7 +214,7 @@ public final class CustomGen implements Listener {
     }
 
     /** The folder the server reads datapacks from: next to the level.dat of its first world. */
-    private Path datapacks() {
+    public Path datapacks() {
         World first = Bukkit.getWorlds().get(0);
         Path at = first.getWorldPath().toAbsolutePath();
         for (int up = 0; up < 5 && at != null; up++, at = at.getParent()) {

@@ -196,6 +196,9 @@ public final class GameManager {
 
     // ------------------------------------------------------------------ start
 
+    /** True from /impostor start until the lobby map's datapacks are off and the match goes on to its world. */
+    private boolean starting;
+
     public void start(CommandSender sender, boolean force) {
         if (isActive()) {
             sender.sendMessage(Text.prefixed("<red>A match is already in progress. Use /impostor stop first."));
@@ -205,14 +208,26 @@ public final class GameManager {
             sender.sendMessage(Text.prefixed("<red>The world for the next match is already being generated."));
             return;
         }
+        if (starting) {
+            sender.sendMessage(Text.prefixed("<red>The match is already being started."));
+            return;
+        }
         if (candidates(sender, force) == null) {
             return;
         }
-        if (plugin.settings().freshWorld) {
-            plugin.worlds().prepare(sender, () -> launch(sender, force));
-        } else {
-            launch(sender, force);
-        }
+        // The lobby map's datapacks go off first, and the world is made once the server is done with that.
+        starting = true;
+        plugin.datapacks().off(() -> {
+            starting = false;
+            if (isActive() || plugin.worlds().preparing()) {
+                return;
+            }
+            if (plugin.settings().freshWorld) {
+                plugin.worlds().prepare(sender, () -> launch(sender, force));
+            } else {
+                launch(sender, force);
+            }
+        });
     }
 
     /** Everyone who would play, or null (after telling the sender why) if a match cannot start. */

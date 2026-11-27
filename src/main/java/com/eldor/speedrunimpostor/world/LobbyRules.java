@@ -232,7 +232,8 @@ public final class LobbyRules implements Listener {
 
     /** Says once, in the console, that something keeps setting the players' gravity and what the plugin does about it. */
     private void noticed() {
-        if (warned) {
+        if (warned || plugin.datapacks().any()) {
+            // Known, and switched off for matches: nothing to tell.
             return;
         }
         warned = true;
@@ -241,8 +242,8 @@ public final class LobbyRules implements Listener {
         plugin.getLogger().warning("Lobby: something sets the players' gravity every tick, in the match worlds too. Most likely a datapack that came"
                 + " with the lobby map" + (packs.isEmpty() ? "" : " (enabled here: " + packs + ")") + ". The plugin cancels that out for everyone who is in a"
                 + " match, so the speedrun has the game's own gravity. Whatever else that datapack does to players it still does there: one that puts a"
-                + " hat on every head puts it in place of a helmet too. To be rid of all of it, let the plugin do the lobby (lobby.gravity,"
-                + " lobby.void-rescue, hats) and switch the datapack off, with /datapack disable \"<name>\" in the console.");
+                + " hat on every head puts it in place of a helmet too. To have it switched off while a match is on, name it under"
+                + " lobby.datapacks-off-in-match in config.yml.");
     }
 
     private void soon(Player player) {

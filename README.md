@@ -1212,6 +1212,7 @@ lobby:
   pvp: false            # players in the lobby cannot hurt each other
   hunger: false         # nobody gets hungry there, and whoever arrives hungry is fed
   gravity: 1.0          # 1.0 = as everywhere; 0.225 = the float of a space lobby
+  datapacks-off-in-match: auto   # the lobby map's datapacks, switched off while a match is on
   void-rescue:
     enabled: false      # a lobby that hangs in the void: whoever falls below below-y
     below-y: 55         # is put back at the world's spawn point
@@ -1226,19 +1227,26 @@ lobby:
 
 **A lobby map with a datapack of its own.** Maps of this kind often bring a datapack that
 does these things itself: low gravity, a hat, a rescue from the void. A datapack acts on
-every player in every world, the match worlds too, every tick.
+every player in every world, the match worlds too, every tick: left alone, its float and its
+hats go into the speedrun, and its hat takes the place of a helmet a player puts on.
 
-- **Its gravity does not go into a match.** The plugin cancels it out for everyone who is in
-  a match, whatever the datapack sets and however often, so the speedrun has the game's own
-  gravity. With `lobby.gravity` left at 1.0 the lobby keeps the float the datapack gives it;
-  with a gravity set there, the lobby has that one and not the two on top of each other. The
-  console says once that something is setting the players' gravity, with the names of the
-  datapacks that are on.
-- **Whatever else it does, it still does in a match.** A datapack that puts a hat on every
-  head does so there too, and puts it in place of a helmet. The plugin cannot stop that. To
-  be rid of all of it, let the plugin do the lobby (the settings above, and
-  [Lobby hats](#lobby-hats)) and switch the datapack off, once, in the console:
-  `datapack disable "file/<its folder name>"`.
+- **It is switched off while a match is on** (`lobby.datapacks-off-in-match`). With `auto`,
+  which is how it is unless you change it, the plugin looks through the datapacks in the
+  world's `datapacks` folder and takes every one with a function that sets gravity. It is
+  switched off when a match is started, before the match world is made, and on again when no
+  match is on and no match world is left: after `/impostor reset`. A list of folder names
+  (`[among_us_space]`) names the datapacks yourself; `[]` leaves all of them on.
+- **Each switch makes the server read its datapacks again**, as `/datapack disable` does. That
+  takes a second or two, and the match starts when it is done. Players who stay in the lobby
+  during a match keep the hat and the float they had.
+- **A server that stops in the middle of a match** has the datapack on again a few seconds
+  after the next start. If you take the plugin out while a match world exists, switch it on
+  yourself: `datapack enable "file/<its folder name>"`.
+- **A gravity that is set all the same is cancelled out** for everyone who is in a match: by a
+  datapack you left on, or one the plugin did not know. The console then says once that
+  something is setting the players' gravity, with the names of the datapacks that are on.
+- With `lobby.gravity` left at 1.0 the lobby keeps the float the datapack gives it; with a
+  gravity set there, the lobby has that one and not the two on top of each other.
 
 With `world.fresh-each-match: false` a match is played in the lobby world itself, and none of
 this is applied.
@@ -1288,9 +1296,9 @@ hats:
 `default: false` keeps a hat for those who pick it: it is never handed out by itself.
 
 If the lobby map came with a datapack that puts hats on players too, the two get along in
-the lobby: the plugin's hats carry the mark that datapack looks for. But such a datapack acts
-in every world, the match worlds too, where the plugin has just taken the hats off. Switch it
-off once the plugin does the lobby; see [Lobby](#lobby).
+the lobby: the plugin's hats carry the mark that datapack looks for. Such a datapack acts in
+every world, the match worlds too, which is why the plugin switches it off while a match is
+on; see [Lobby](#lobby).
 
 ## Lobby courses
 
