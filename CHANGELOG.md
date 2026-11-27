@@ -4,6 +4,42 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.11.1
+
+Version 1.6.11 is tagged and its jar kept; this one is `speedrunimpostor-1.6.11.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Fixed
+- **A lobby map's low gravity no longer goes into a match.** A datapack that came with the
+  lobby map sets every player's gravity every tick, in every world, and has its turn in a
+  tick after the plugin: setting the gravity back, which is what the plugin did, never held,
+  and the speedrun was played floating. The plugin now puts a change of its own on the
+  player that makes up the difference, and that holds whatever the datapack sets. Everyone
+  who is in a match has the game's own gravity, from the first moment, through portals and
+  after a respawn.
+- **The lobby keeps its float.** With `lobby.gravity` left at 1.0 the datapack's gravity is
+  left alone in the lobby; with a gravity set there the lobby has that one, and not the two
+  on top of each other.
+- The console says once that something is setting the players' gravity, with the names of
+  the datapacks that are on, instead of telling you the plugin cannot stop it.
+
+### Still the datapack's doing
+- A datapack that puts a hat on every head does that in a match too, and puts the hat in
+  place of whatever is worn there: **a helmet put on in a match is replaced by the hat**. The
+  plugin does not stop that. Switching the datapack off does
+  (`datapack disable "file/<its folder name>"`), with the plugin doing the lobby instead:
+  see [Lobby](README.md#lobby).
+
+### Tested
+- With bots and a stand-in datapack that sets the gravity every tick: 18 checks. The float
+  stays in the lobby; all four players have the game's own gravity in a match, reading after
+  reading, through a portal and after a death; the float is back after the match; with
+  `lobby.gravity` set the lobby has the plugin's float once and not twice; and with the
+  datapack switched off, what it left on the players is gone at their next change of world.
+- Not tried with the lobby map's own datapack, and not in a real client: the checks read the
+  gravity the server has for each player, they do not watch anyone fall.
+
 ## 2026-11-26: version 1.6.11
 
 Version 1.6.10 is tagged and its jar kept; this one is `speedrunimpostor-1.6.11.jar`. Remove

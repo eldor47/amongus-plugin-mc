@@ -90,7 +90,11 @@ and storing cover both items.
 `world/LobbyRules` holds what is true of the lobby only: peaceful difficulty (and with it the
 difficulty match worlds are made on, which `MatchWorlds.create` asks it for), no fighting, a
 gravity modifier that is on a player only while they are "in the lobby", and the rescue from
-the void. `world/LobbyCourses` times parkour runs between pressure plates an admin has named
+the void. A lobby map's datapack that sets the base of every player's gravity each tick has
+its turn after the scheduler, so setting the base back never holds: outside the lobby the
+player gets a second modifier that makes up the difference (`weigh`), and the base is set
+back only once per change of world, to tell a value left behind from one still being set
+(`arrive`). `world/LobbyCourses` times parkour runs between pressure plates an admin has named
 with `/impostor course`; it watches where the lobby's players stand every tick rather than
 listening for plates being pressed, which the game only reports for the first player on a
 plate. Courses and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is

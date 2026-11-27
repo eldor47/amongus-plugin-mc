@@ -571,9 +571,11 @@ lobby:
   hunger: false                   # false = nobody gets hungry in the lobby, and whoever arrives hungry is fed
   # How strongly players are pulled down in the lobby. 1.0 = as everywhere. 0.225 is the float
   # of a space lobby (the game's 0.08 made 0.018).
-  #   If a datapack that came with your lobby map changes gravity too, switch it off: it acts
-  #   in every world, the match worlds too, and the plugin cannot stop it. The console tells
-  #   you when it sees that happen.
+  #   A datapack that came with your lobby map may set a gravity too, on every player in
+  #   every world. The plugin cancels that out for everyone who is in a match. Leave this at
+  #   1.0 and the lobby keeps the float that datapack gives it; set it and the lobby has this
+  #   one. What else such a datapack does (a hat on every head) it still does in a match:
+  #   see "Lobby" in the README.
   gravity: 1.0
   # A lobby that hangs in the void: whoever falls below this height is put back at the world's
   # spawn point instead of falling to their death.

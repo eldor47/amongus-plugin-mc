@@ -24,7 +24,10 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -34,13 +37,17 @@ import java.util.stream.Collectors;
  * a player is "in the lobby" when they stand in that world and are not in a match.
  *
  * <p>Everything here ends at the edge of the lobby: a player who goes into a match has the
- * game's own gravity, and the match worlds have the difficulty the server was set to.
+ * game's own gravity, and the match worlds have the difficulty the server was set to. That
+ * holds against a lobby map's datapack too, which sets a gravity of its own on every player
+ * in every world: see {@link #weigh}.
  */
 public final class LobbyRules implements Listener {
 
     private final SpeedrunImpostorPlugin plugin;
     /** On the player: the change to their gravity. On the lobby world: the difficulty it had before it was made peaceful. */
     private final NamespacedKey gravityKey;
+    /** On the player: what makes up for a gravity that something else keeps setting. */
+    private final NamespacedKey counterKey;
     private final NamespacedKey difficultyKey;
     private boolean peaceful;
     private boolean pvp;
@@ -50,13 +57,15 @@ public final class LobbyRules implements Listener {
     private int rescueBelow;
     /** What match worlds are made with. */
     private Difficulty matchDifficulty = Difficulty.NORMAL;
-    /** How often a player's gravity had been changed behind the plugin's back, and whether that was said. */
-    private int meddled;
+    /** Players whose gravity was set back a moment ago, to see whether something sets it again. */
+    private final Set<UUID> probing = new HashSet<>();
+    /** Whether it was said that something keeps setting the players' gravity. */
     private boolean warned;
 
     public LobbyRules(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
         this.gravityKey = new NamespacedKey(plugin, "lobby_gravity");
+        this.counterKey = new NamespacedKey(plugin, "gravity_counterweight");
         this.difficultyKey = new NamespacedKey(plugin, "difficulty_before");
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
@@ -77,7 +86,6 @@ public final class LobbyRules implements Listener {
         gravity = own ? Math.max(0.05, Math.min(4.0, c.getDouble("lobby.gravity", 1.0))) : 1.0;
         rescue = own && c.getBoolean("lobby.void-rescue.enabled", false);
         rescueBelow = c.getInt("lobby.void-rescue.below-y", 55);
-        meddled = 0;
         warned = false;
 
         World lobby = lobby();
@@ -146,29 +154,8 @@ public final class LobbyRules implements Listener {
     private void apply(Player player) {
         boolean here = inLobby(player);
         AttributeInstance pull = player.getAttribute(Attribute.GRAVITY);
-        if (pull != null) {
-            AttributeModifier mine = pull.getModifier(gravityKey);
-            boolean wanted = here && gravity != 1.0;
-            if (pull.getBaseValue() != pull.getDefaultValue()) {
-                // The game's own, always: the lobby's gravity is a change on top of it that the plugin
-                // can take away again. Anything else was left behind by whatever lowered it before the
-                // plugin did (it stays with the player otherwise, into every match), or set again just now.
-                pull.setBaseValue(pull.getDefaultValue());
-                if (++meddled > 12 && !warned) {
-                    warned = true;
-                    String packs = Bukkit.getDatapackManager().getEnabledPacks().stream().map(pack -> pack.getName())
-                            .filter(name -> name.startsWith("file/") && !name.contains("speedrunimpostor")).collect(Collectors.joining(", "));
-                    plugin.getLogger().warning("Lobby: something keeps changing the players' gravity, in the match worlds too. Most likely a datapack that came"
-                            + " with the lobby map" + (packs.isEmpty() ? "" : " (enabled here: " + packs + ")") + ". The plugin does the lobby's gravity itself"
-                            + " (lobby.gravity): switch that datapack off, with /datapack disable \"<name>\" in the console.");
-                }
-            }
-            if (wanted && (mine == null || Math.abs(mine.getAmount() - (gravity - 1.0)) > 1.0e-9)) {
-                pull.removeModifier(gravityKey);
-                pull.addModifier(new AttributeModifier(gravityKey, gravity - 1.0, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
-            } else if (!wanted && mine != null) {
-                pull.removeModifier(gravityKey);
-            }
+        if (pull != null && !probing.contains(player.getUniqueId())) {
+            weigh(pull, here);
         }
         if (here && !hunger && (player.getFoodLevel() < 20 || player.getSaturation() < 5.0f)) {
             // Whoever comes back from a match hungry is fed, and stays fed.
@@ -184,10 +171,84 @@ public final class LobbyRules implements Listener {
         }
     }
 
+    /**
+     * Sets how hard a player is pulled down: as the game does it, and in the lobby with the lobby's
+     * change on top of that.
+     *
+     * <p>A datapack that came with a lobby map sets the base of every player's gravity, every tick, in
+     * every world, and has its turn in a tick after the plugin had its own: a base that the plugin sets
+     * back is the datapack's again before anybody falls by it. What does hold is a change of the
+     * plugin's own that makes up the difference, and a player gets that wherever the plugin has the
+     * say: everywhere but in a lobby with no gravity of its own set, where the map's float is left
+     * as the map made it.
+     */
+    private void weigh(AttributeInstance pull, boolean here) {
+        boolean wanted = here && gravity != 1.0;
+        boolean say = !here || wanted;
+        double off = pull.getDefaultValue() - pull.getBaseValue();
+        AttributeModifier counter = pull.getModifier(counterKey);
+        if (say && off != 0.0) {
+            if (counter == null || Math.abs(counter.getAmount() - off) > 1.0e-9) {
+                pull.removeModifier(counterKey);
+                pull.addModifier(new AttributeModifier(counterKey, off, AttributeModifier.Operation.ADD_NUMBER));
+            }
+        } else if (counter != null) {
+            pull.removeModifier(counterKey);
+        }
+        AttributeModifier mine = pull.getModifier(gravityKey);
+        if (wanted && (mine == null || Math.abs(mine.getAmount() - (gravity - 1.0)) > 1.0e-9)) {
+            pull.removeModifier(gravityKey);
+            pull.addModifier(new AttributeModifier(gravityKey, gravity - 1.0, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        } else if (!wanted && mine != null) {
+            pull.removeModifier(gravityKey);
+        }
+    }
+
+    /**
+     * For a player who has just come into a world. A gravity that is not the game's own is set back
+     * once, to find out which it is: left behind by something that is gone (then this was the end of
+     * it), or set every tick (then it is back two ticks later). What makes up for it stays on in the
+     * meantime, so nobody in a match floats while the plugin looks.
+     */
+    private void arrive(Player player) {
+        apply(player);
+        AttributeInstance pull = player.getAttribute(Attribute.GRAVITY);
+        if (pull == null || pull.getBaseValue() == pull.getDefaultValue() || !probing.add(player.getUniqueId())) {
+            return;
+        }
+        pull.setBaseValue(pull.getDefaultValue());
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            probing.remove(player.getUniqueId());
+            if (!player.isOnline()) {
+                return;
+            }
+            AttributeInstance now = player.getAttribute(Attribute.GRAVITY);
+            if (now != null && now.getBaseValue() != now.getDefaultValue()) {
+                noticed();
+            }
+            apply(player);
+        }, 2L);
+    }
+
+    /** Says once, in the console, that something keeps setting the players' gravity and what the plugin does about it. */
+    private void noticed() {
+        if (warned) {
+            return;
+        }
+        warned = true;
+        String packs = Bukkit.getDatapackManager().getEnabledPacks().stream().map(pack -> pack.getName())
+                .filter(name -> name.startsWith("file/") && !name.contains("speedrunimpostor")).collect(Collectors.joining(", "));
+        plugin.getLogger().warning("Lobby: something sets the players' gravity every tick, in the match worlds too. Most likely a datapack that came"
+                + " with the lobby map" + (packs.isEmpty() ? "" : " (enabled here: " + packs + ")") + ". The plugin cancels that out for everyone who is in a"
+                + " match, so the speedrun has the game's own gravity. Whatever else that datapack does to players it still does there: one that puts a"
+                + " hat on every head puts it in place of a helmet too. To be rid of all of it, let the plugin do the lobby (lobby.gravity,"
+                + " lobby.void-rescue, hats) and switch the datapack off, with /datapack disable \"<name>\" in the console.");
+    }
+
     private void soon(Player player) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
-                apply(player);
+                arrive(player);
             }
         }, 2L);
     }
@@ -199,7 +260,7 @@ public final class LobbyRules implements Listener {
 
     @EventHandler
     public void onWorld(PlayerChangedWorldEvent event) {
-        apply(event.getPlayer());
+        arrive(event.getPlayer());
     }
 
     @EventHandler

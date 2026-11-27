@@ -1226,12 +1226,19 @@ lobby:
 
 **A lobby map with a datapack of its own.** Maps of this kind often bring a datapack that
 does these things itself: low gravity, a hat, a rescue from the void. A datapack acts on
-every player in every world, the match worlds too, every tick, and the plugin cannot stop
-it; the low gravity then goes into the speedrun. Let the plugin do the lobby (the settings
-above, and [Lobby hats](#lobby-hats)) and switch the datapack off, once, in the console:
-`datapack disable "file/<its folder name>"`. The plugin sets every player's gravity back to
-the game's own where it finds it changed, and the console tells you when something keeps
-changing it, with the names of the datapacks that are on.
+every player in every world, the match worlds too, every tick.
+
+- **Its gravity does not go into a match.** The plugin cancels it out for everyone who is in
+  a match, whatever the datapack sets and however often, so the speedrun has the game's own
+  gravity. With `lobby.gravity` left at 1.0 the lobby keeps the float the datapack gives it;
+  with a gravity set there, the lobby has that one and not the two on top of each other. The
+  console says once that something is setting the players' gravity, with the names of the
+  datapacks that are on.
+- **Whatever else it does, it still does in a match.** A datapack that puts a hat on every
+  head does so there too, and puts it in place of a helmet. The plugin cannot stop that. To
+  be rid of all of it, let the plugin do the lobby (the settings above, and
+  [Lobby hats](#lobby-hats)) and switch the datapack off, once, in the console:
+  `datapack disable "file/<its folder name>"`.
 
 With `world.fresh-each-match: false` a match is played in the lobby world itself, and none of
 this is applied.
