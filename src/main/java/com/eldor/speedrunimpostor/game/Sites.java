@@ -44,6 +44,7 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -52,6 +53,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -160,6 +162,14 @@ public final class Sites implements Listener {
         private Location arrive;
         /** The height the column of light starts over: the ground, or the roof of a house. */
         private int top;
+        /** DIG: how far under the ground the cache lies. */
+        private int depth;
+        /** A site pasted from a schematic: the space it takes up, {minX, minY, minZ, maxX, maxY, maxZ}. Null for the plugin's own. */
+        private int[] box;
+        /** How far it reaches from its middle, beyond the plugin's own build. */
+        private int extent;
+        /** The schematic it was pasted from, or null. */
+        private String from;
 
         private Site(Kind kind, int set, Block ground) {
             this.kind = kind;
@@ -196,11 +206,15 @@ public final class Sites implements Listener {
 
         /** True for a block inside the space the site takes up, built on or not. */
         private boolean covers(Block block) {
+            if (box != null) {
+                return block.getWorld() == world && block.getX() >= box[0] && block.getX() <= box[3] && block.getZ() >= box[2]
+                        && block.getZ() <= box[5] && block.getY() >= box[1] && block.getY() <= box[4] + 3;
+            }
             // A house looks after its own blocks.
             if (kind == Kind.PARKOUR || block.getWorld() != world || Math.abs(block.getX() - x) > kind.radius || Math.abs(block.getZ() - z) > kind.radius) {
                 return false;
             }
-            return block.getY() >= y - (kind == Kind.DIG ? digDepth : 0) && block.getY() <= y + 5;
+            return block.getY() >= y - (kind == Kind.DIG ? depth : 0) && block.getY() <= y + 5;
         }
     }
 
@@ -222,6 +236,8 @@ public final class Sites implements Listener {
     private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
     /** How many spots are tried for one site before it is left out of its set. */
     private static final int ATTEMPTS = 40;
+    /** How many of those are for an owner's build, before the plugin builds its own in its place. */
+    private static final int OWN_BUILD_TRIES = 25;
     /** Sites of one world keep at least this far apart. */
     private static final int APART = 30;
     /** How far a site's column of particles is shown. */
@@ -234,6 +250,7 @@ public final class Sites implements Listener {
     private final SpeedrunImpostorPlugin plugin;
     private final TaskManager tasks;
     private final Parkour parkour;
+    private final SiteSchematics schematics;
     private final List<Zone> zones = new ArrayList<>();
     private final Map<Pos, Site> owned = new HashMap<>();
     /** Counts up whenever the sites are cleared, so that a set still being placed knows it is no longer wanted. */
@@ -259,6 +276,13 @@ public final class Sites implements Listener {
         this.plugin = plugin;
         this.tasks = tasks;
         this.parkour = new Parkour(plugin, tasks, this);
+        this.schematics = new SiteSchematics(plugin);
+    }
+
+    /** /impostor schematics: the owner's builds for the sites, and the Parkour House's. */
+    public void reportSchematics(CommandSender sender) {
+        schematics.report(sender);
+        parkour.report(sender);
     }
 
     /** The Parkour House: the site that is a building. */
@@ -294,7 +318,8 @@ public final class Sites implements Listener {
     boolean near(World world, int minX, int minZ, int maxX, int maxZ, int margin) {
         for (Zone zone : zones) {
             for (Site site : zone.sites) {
-                if (site.world == world && site.x >= minX - margin && site.x <= maxX + margin && site.z >= minZ - margin && site.z <= maxZ + margin) {
+                int reach = margin + site.extent;
+                if (site.world == world && site.x >= minX - reach && site.x <= maxX + reach && site.z >= minZ - reach && site.z <= maxZ + reach) {
                     return true;
                 }
             }
@@ -356,6 +381,7 @@ public final class Sites implements Listener {
             plugin.faces().sitesChanged();
         }
         parkour.load(file);
+        schematics.load(file);
         fireSeconds = Math.max(5, file.getInt("sites.fire-seconds", 45));
         digDepth = Math.max(2, Math.min(12, file.getInt("sites.dig-depth", 6)));
         used = false;
@@ -497,14 +523,18 @@ public final class Sites implements Listener {
         if (tasks.usesSite(Kind.PARKOUR)) {
             parkour.raise(centre, zone.number, generation);
         }
-        place(zone, kinds, 0, 0, ThreadLocalRandom.current().nextDouble(Math.PI * 2), generation);
+        List<SiteSchematics.Plan> plans = new ArrayList<>();
+        for (Kind kind : kinds) {
+            plans.add(schematics.pick(kind));
+        }
+        place(zone, kinds, plans, 0, 0, ThreadLocalRandom.current().nextDouble(Math.PI * 2), generation);
     }
 
     /**
      * Places the sites of a set one after the other, each in its own direction from the middle.
      * A spot is looked at once its chunk is there, which the server fetches in the background.
      */
-    private void place(Zone zone, List<Kind> kinds, int index, int attempt, double turn, int serial) {
+    private void place(Zone zone, List<Kind> kinds, List<SiteSchematics.Plan> plans, int index, int attempt, double turn, int serial) {
         if (serial != generation || Bukkit.getWorld(zone.world.getUID()) == null) {
             return;
         }
@@ -522,8 +552,14 @@ public final class Sites implements Listener {
         if (attempt >= ATTEMPTS) {
             plugin.getLogger().warning("Sites: found no ground for a " + kind.title + " around " + zone.centre.getBlockX() + ", "
                     + zone.centre.getBlockZ() + " in " + zone.world.getName() + "; this set has none.");
-            place(zone, kinds, index + 1, 0, turn, serial);
+            place(zone, kinds, plans, index + 1, 0, turn, serial);
             return;
+        }
+        // An owner's build that keeps finding no room gives way to the plugin's own, which needs little.
+        SiteSchematics.Plan plan = attempt < OWN_BUILD_TRIES ? plans.get(index) : null;
+        if (attempt == OWN_BUILD_TRIES && plans.get(index) != null) {
+            plugin.getLogger().warning("Sites: found no room for " + kind.configKey() + "/" + plans.get(index).name + " around " + zone.centre.getBlockX()
+                    + ", " + zone.centre.getBlockZ() + " in " + zone.world.getName() + "; the plugin's own " + kind.title + " is built there instead.");
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();
         double slice = Math.PI * 2 / kinds.size();
@@ -536,18 +572,36 @@ public final class Sites implements Listener {
         // Away from the chunk's edge, so that the whole site lies in the one chunk that is fetched.
         int x = (rawX >> 4 << 4) + Math.max(3, Math.min(12, rawX & 15));
         int z = (rawZ >> 4 << 4) + Math.max(3, Math.min(12, rawZ & 15));
-        zone.world.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {
+        // An owner's build is laid out with its middle on the spot; every chunk under it is fetched.
+        int minX = plan == null ? x : x - plan.width / 2;
+        int minZ = plan == null ? z : z - plan.length / 2;
+        int maxX = plan == null ? x : minX + plan.width - 1;
+        int maxZ = plan == null ? z : minZ + plan.length - 1;
+        List<CompletableFuture<?>> chunks = new ArrayList<>();
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                chunks.add(zone.world.getChunkAtAsync(cx, cz));
+            }
+        }
+        CompletableFuture.allOf(chunks.toArray(new CompletableFuture[0])).whenComplete((done, failed) -> {
             Runnable next = () -> {
                 if (serial != generation || Bukkit.getWorld(zone.world.getUID()) == null) {
                     return;
                 }
-                Block ground = ground(zone, kind, x, z);
-                if (ground != null) {
-                    build(zone, kind, ground);
-                    place(zone, kinds, index + 1, 0, turn, serial);
+                boolean built = false;
+                if (failed != null) {
+                    built = false;
+                } else if (plan != null) {
+                    Integer base = base(zone, plan, minX, minZ, maxX, maxZ);
+                    built = base != null && paste(zone, kind, plan, minX, base, minZ);
                 } else {
-                    place(zone, kinds, index, attempt + 1, turn, serial);
+                    Block ground = ground(zone, kind, x, z);
+                    if (ground != null) {
+                        build(zone, kind, ground);
+                        built = true;
+                    }
                 }
+                place(zone, kinds, plans, built ? index + 1 : index, built ? 0 : attempt + 1, turn, serial);
             };
             if (Bukkit.isPrimaryThread()) {
                 next.run();
@@ -555,6 +609,239 @@ public final class Sites implements Listener {
                 Bukkit.getScheduler().runTask(plugin, next);
             }
         });
+    }
+
+    /** True when another site, or the house, is too close to a site that reaches this far from this spot. */
+    private boolean crowded(World world, int x, int z, int extent) {
+        for (Zone other : zones) {
+            for (Site site : other.sites) {
+                if (site.world == world && Math.hypot(site.x - x, site.z - z) < APART + site.extent + extent) {
+                    return true;
+                }
+            }
+        }
+        return parkour.claims(world, x, z, 10 + extent);
+    }
+
+    /** The top of the ground in this column, under any tree; null for water, lava or the void. */
+    private static Integer surface(World world, int x, int z, int near) {
+        if (world.getEnvironment() == World.Environment.NETHER) {
+            Block floor = netherFloor(world, x, z, near);
+            return floor == null ? null : floor.getY();
+        }
+        int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        Block block = world.getBlockAt(x, y, z);
+        while (y > world.getMinHeight() + 1 && !block.isLiquid()
+                && (!block.isSolid() || Tag.LOGS.isTagged(block.getType()) || Tag.LEAVES.isTagged(block.getType()))) {
+            block = world.getBlockAt(x, --y, z);
+        }
+        return block.isLiquid() || !block.isSolid() ? null : y;
+    }
+
+    /**
+     * The height the ground layer of an owner's build goes at on these columns: the usual height of
+     * the ground there. Null when this is no place for it: over water, on a slope too steep, across
+     * the border or too close to another site.
+     */
+    private Integer base(Zone zone, SiteSchematics.Plan plan, int minX, int minZ, int maxX, int maxZ) {
+        World world = zone.world;
+        for (int[] corner : new int[][] {{minX - 3, minZ - 3}, {maxX + 3, maxZ + 3}, {minX - 3, maxZ + 3}, {maxX + 3, minZ - 3}}) {
+            if (!world.getWorldBorder().isInside(new Location(world, corner[0], 64, corner[1]))) {
+                return null;
+            }
+        }
+        if (crowded(world, (minX + maxX) / 2, (minZ + maxZ) / 2, plan.extent())) {
+            return null;
+        }
+        int[] heights = new int[plan.width * plan.length];
+        int count = 0;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                Integer top = surface(world, x, z, zone.centre.getBlockY());
+                if (top == null) {
+                    return null;
+                }
+                heights[count++] = top;
+            }
+        }
+        Arrays.sort(heights);
+        if (heights[heights.length - 1] - heights[0] > 3 + Math.max(plan.width, plan.length) / 6) {
+            return null;
+        }
+        int base = heights[heights.length / 2];
+        if (base - plan.ground - 4 <= world.getMinHeight() || base + (plan.height - plan.ground) + 6 >= world.getMaxHeight()) {
+            return null;
+        }
+        return base;
+    }
+
+    /** Of these spots in a build, the one nearest its middle; null when there is none. */
+    private static int[] nearest(List<int[]> spots, SiteSchematics.Plan plan, java.util.function.Predicate<int[]> wanted) {
+        int[] best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int[] spot : spots) {
+            double distance = Math.hypot(spot[0] - (plan.width - 1) / 2.0, spot[2] - (plan.length - 1) / 2.0);
+            if (wanted.test(spot) && distance < bestDistance) {
+                best = spot;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Puts an owner's build up with its ground layer at this height, and makes it a site: what
+     * players click is found in it, what it is made of cannot be broken, and in a world that is
+     * kept everything it took the place of comes back after the match. False when it failed.
+     */
+    private boolean paste(Zone zone, Kind kind, SiteSchematics.Plan plan, int minX, int base, int minZ) {
+        World world = zone.world;
+        int minY = base - plan.ground;
+        int maxX = minX + plan.width - 1;
+        int maxY = minY + plan.height - 1;
+        int maxZ = minZ + plan.length - 1;
+        boolean keep = !plugin.worlds().hasWorlds();
+        Map<Pos, BlockData> before = new LinkedHashMap<>();
+        Palette palette = switch (world.getEnvironment()) {
+            case NETHER -> NETHER;
+            case THE_END -> END;
+            default -> OVERWORLD;
+        };
+        BlockData air = Material.AIR.createBlockData();
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                // Built out from a slope: what is under the build is filled in.
+                for (int down = 1; down <= 12; down++) {
+                    Block under = world.getBlockAt(x, minY - down, z);
+                    if (under.isSolid()) {
+                        break;
+                    }
+                    if (keep) {
+                        before.putIfAbsent(Pos.of(under), under.getBlockData());
+                    }
+                    under.setType(palette.foundation(), false);
+                }
+                int top = Math.min(world.getMaxHeight() - 1, Math.max(maxY, world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE)));
+                if (world.getEnvironment() == World.Environment.NETHER) {
+                    top = Math.min(top, maxY + 3);
+                }
+                for (int y = minY; y <= top; y++) {
+                    Block block = world.getBlockAt(x, y, z);
+                    if (keep) {
+                        before.putIfAbsent(Pos.of(block), block.getBlockData());
+                    }
+                    // Cut into a slope: what stands over the build goes too.
+                    if (y > maxY && !block.getType().isAir()) {
+                        block.setBlockData(air, false);
+                    }
+                }
+            }
+        }
+        try {
+            plan.paster.paste(world, minX, minY, minZ);
+        } catch (Throwable problem) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Sites: " + kind.configKey() + "/" + plan.name + " could not be put up", problem);
+            if (keep) {
+                before.forEach((pos, data) -> world.getBlockAt(pos.x(), pos.y(), pos.z()).setBlockData(data, false));
+            }
+            return false;
+        }
+        // The block that does the work, and the spot that stands for the site.
+        int[] feature = switch (kind) {
+            case DEPOT -> nearest(plan.barrels, plan, at -> at[1] >= plan.ground);
+            case FIRE -> nearest(plan.fires, plan, at -> at[1] >= plan.ground);
+            case DIG -> nearest(plan.barrels, plan, at -> at[1] < plan.ground);
+            default -> null;
+        };
+        int spotX;
+        int spotZ;
+        int spotY = base;
+        if (feature != null) {
+            spotX = minX + feature[0];
+            spotZ = minZ + feature[2];
+        } else {
+            // The den: the floor nearest the middle that a mob can stand on.
+            int[] floor = denFloor(world, minX, minY, minZ, maxX, maxY, maxZ, base);
+            spotX = floor[0];
+            spotY = floor[1];
+            spotZ = floor[2];
+        }
+        Site site = new Site(kind, zone.number, world.getBlockAt(spotX, spotY, spotZ));
+        site.box = new int[] {minX, minY, minZ, maxX, maxY, maxZ};
+        site.extent = plan.extent();
+        site.top = maxY;
+        site.from = plan.name;
+        site.before.putAll(before);
+        Block cache = feature == null ? null : world.getBlockAt(minX + feature[0], minY + feature[1], minZ + feature[2]);
+        if (cache != null) {
+            site.feature = Pos.of(cache);
+        }
+        if (kind == Kind.DIG && cache != null) {
+            site.depth = base - cache.getY();
+        }
+        if (kind == Kind.FIRE && cache != null && cache.getBlockData() instanceof Campfire fire) {
+            // It is there to be lit, and its smoke to be seen from far off.
+            fire.setLit(false);
+            fire.setSignalFire(true);
+            cache.setBlockData(fire, false);
+        }
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    Block block = world.getBlockAt(x, y, z);
+                    if (block.getType().isAir()) {
+                        continue;
+                    }
+                    Pos pos = Pos.of(block);
+                    site.built.put(pos, block.getBlockData());
+                    owned.put(pos, site);
+                    // DIG: what lies over the cache, three across, is there to be dug through.
+                    if (kind == Kind.DIG && cache != null && y > cache.getY() && Math.abs(x - cache.getX()) <= 1 && Math.abs(z - cache.getZ()) <= 1) {
+                        site.fill.add(pos);
+                    }
+                }
+            }
+        }
+        label(site, new Location(world, (minX + maxX + 1) / 2.0, maxY + 1.8, (minZ + maxZ + 1) / 2.0));
+        if (locator) {
+            mark(site);
+        }
+        zone.sites.add(site);
+        return true;
+    }
+
+    /**
+     * The floor nearest the middle of a build that a mob can stand on: {x, y, z} of the block under
+     * its feet. The ground layer first, so that it is not the top of a statue; any height after that.
+     */
+    private static int[] denFloor(World world, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int base) {
+        double midX = (minX + maxX) / 2.0;
+        double midZ = (minZ + maxZ) / 2.0;
+        for (int high : new int[] {base, maxY}) {
+            int[] best = null;
+            double bestDistance = Double.MAX_VALUE;
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    double distance = Math.hypot(x - midX, z - midZ);
+                    if (distance >= bestDistance) {
+                        continue;
+                    }
+                    for (int y = base; y <= high; y++) {
+                        Block floor = world.getBlockAt(x, y, z);
+                        if (floor.isSolid() && floor.getRelative(0, 1, 0).isPassable() && floor.getRelative(0, 2, 0).isPassable()
+                                && !floor.getRelative(0, 1, 0).isLiquid()) {
+                            best = new int[] {x, y, z};
+                            bestDistance = distance;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        }
+        return new int[] {(int) Math.floor(midX), maxY, (int) Math.floor(midZ)};
     }
 
     /** The ground block a site of this kind can stand on in this column, or null when it is no place for one. */
@@ -565,14 +852,7 @@ public final class Sites implements Listener {
                 return null;
             }
         }
-        for (Zone other : zones) {
-            for (Site site : other.sites) {
-                if (site.world == world && Math.hypot(site.x - x, site.z - z) < APART) {
-                    return null;
-                }
-            }
-        }
-        if (parkour.claims(world, x, z, 10)) {
+        if (crowded(world, x, z, 0)) {
             return null;
         }
         Block ground;
@@ -675,6 +955,7 @@ public final class Sites implements Listener {
 
     private void build(Zone zone, Kind kind, Block ground) {
         Site site = new Site(kind, zone.number, ground);
+        site.depth = digDepth;
         Palette palette = switch (ground.getWorld().getEnvironment()) {
             case NETHER -> NETHER;
             case THE_END -> END;
@@ -813,8 +1094,8 @@ public final class Sites implements Listener {
         for (Player player : site.world.getPlayers()) {
             Location at = player.getLocation();
             double side = Math.max(Math.abs(at.getX() - middle.getX()), Math.abs(at.getZ() - middle.getZ()));
-            near |= side <= 6 && Math.abs(at.getY() - middle.getY()) <= digDepth + 6;
-            if (side <= 1.8 && at.getY() < middle.getY() - 0.1 && at.getY() >= middle.getY() - digDepth - 2) {
+            near |= side <= 6 + site.extent && Math.abs(at.getY() - middle.getY()) <= site.depth + 6;
+            if (side <= 1.8 && at.getY() < middle.getY() - 0.1 && at.getY() >= middle.getY() - site.depth - 2) {
                 inside.add(player);
             }
         }
@@ -968,9 +1249,10 @@ public final class Sites implements Listener {
                     "world", zone.world.getName(), "x", String.valueOf(zone.centre.getBlockX()), "z", String.valueOf(zone.centre.getBlockZ()),
                     "state", zone.ready ? "" : " (being placed)"));
             for (Site site : zone.sites) {
-                sender.sendMessage(Text.mm("<gray>  " + site.kind.color + "<title> <white><coords> <dark_gray><id><state>",
+                sender.sendMessage(Text.mm("<gray>  " + site.kind.color + "<title> <white><coords> <dark_gray><id><state><from>",
                         "title", site.kind.title, "coords", site.coords(), "id", site.id,
-                        "state", site.burning() ? " burning" : site.emptied ? " emptied" : ""));
+                        "state", site.burning() ? " burning" : site.emptied ? " emptied" : "",
+                        "from", site.from == null ? "" : " (" + site.from + ")"));
             }
         }
     }

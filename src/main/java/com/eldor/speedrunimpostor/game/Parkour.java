@@ -414,7 +414,7 @@ public final class Parkour implements Listener {
             } else {
                 for (File file : files) {
                     try {
-                        WorldEditHook.Schematic schematic = WorldEditHook.read(file, start, finish);
+                        WorldEditHook.Schematic schematic = WorldEditHook.read(file, List.of(start, finish));
                         String problem = problem(schematic);
                         if (problem == null) {
                             found.add(new Pasted(schematic));
@@ -456,10 +456,10 @@ public final class Parkour implements Listener {
 
     /** Why a schematic cannot be a house, or null when it can. */
     private String problem(WorldEditHook.Schematic schematic) {
-        if (schematic.starts == 0) {
+        if (schematic.count(start) == 0) {
             return "it has no " + words(start) + ", which is where a course starts.";
         }
-        if (schematic.finishes == 0) {
+        if (schematic.count(finish) == 0) {
             return "it has no " + words(finish) + ", which is where a course ends.";
         }
         if (schematic.width > WIDEST || schematic.length > WIDEST || schematic.height > HIGHEST) {
@@ -1493,10 +1493,10 @@ public final class Parkour implements Listener {
                 state = "<yellow>not used: WorldEdit is not on the server";
             } else {
                 try {
-                    WorldEditHook.Schematic schematic = WorldEditHook.read(file, start, finish);
+                    WorldEditHook.Schematic schematic = WorldEditHook.read(file, List.of(start, finish));
                     String problem = problem(schematic);
                     state = problem != null ? "<red>not used: " + problem : "<green>usable<gray>, " + schematic.width + " x " + schematic.height
-                            + " x " + schematic.length + ", " + schematic.starts + " start and " + schematic.finishes + " finish";
+                            + " x " + schematic.length + ", " + schematic.count(start) + " start and " + schematic.count(finish) + " finish";
                 } catch (Throwable problem) {
                     state = "<red>could not be read: " + problem.getMessage();
                 }

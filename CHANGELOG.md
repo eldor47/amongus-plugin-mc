@@ -4,6 +4,43 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.15
+
+Version 1.6.14.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.15.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Added
+- **Your own sites, from WorldEdit schematics.** The Depot, the Signal Fire, the Dig Site and
+  the Bounty Den can each be a build of your own. Put `.schem` files in
+  `plugins/SpeedrunImpostor/sites/depot`, `fire`, `dig` or `den`; a site of that kind is
+  pasted from one of them, picked at random. With none, the plugin builds its own as before.
+- **What players use is found in your build:** the barrel of the Depot, the campfire of the
+  Signal Fire (put out when it is pasted, with the signal smoke), the barrel under the
+  ground of the Dig Site. The Bounty Den's mob comes out near the middle.
+- **Stand on the ground of the build when you `//copy`.** That layer is laid level with the
+  ground and what is under it goes into the ground, which is how a cache is buried.
+- **The Dig Site** is dug through everything over the cache, three across, and that comes
+  back as it was in your build.
+- Your builds are protected like the plugin's own, kept away from the other sites by their
+  size, and in a world that is kept the ground comes back after the match. A build that
+  finds no room gives way to the plugin's own for that site.
+- `/impostor schematics` lists every folder and says which files can be used and why not
+  for the others. `/impostor sites` names the file each site came from.
+- `sites.schematics: false` in `tasks.yml` builds the plugin's own sites whatever is in the
+  folders.
+
+### Tested
+- With bots, on a server with WorldEdit 7.4.6, 19 checks: a build of each kind made with commands and
+  saved by a player with `//schem save`; a depot without a barrel and a dig site copied
+  while standing in the air refused, with the reason; a match pasting all four; the depot's
+  barrel taking a delivery, its blocks against a pickaxe, the campfire lit with flint and
+  steel, the shaft dug and the cache opened, the shaft filled again with what the build
+  had, the bounty's mob at the den. The same in a world that is kept (23 checks), where
+  nothing of the builds is left after the match.
+- The suite for the plugin's own sites, without WorldEdit on the server, still passes (56
+  checks), and so does the Parkour House with WorldEdit and WorldGuard (16).
+
 ## 2026-11-27: version 1.6.14.1
 
 Version 1.6.14 is tagged and its jar kept; this one is `speedrunimpostor-1.6.14.1.jar`.

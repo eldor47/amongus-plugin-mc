@@ -13,9 +13,10 @@ this page is the short path from a jar file to a running match.
   information as plain text and ordinary chest menus.
 
 No other plugin is required. A proximity voice chat mod is a good fit but is separate.
-Two plugins are made use of when they are there: with **WorldEdit** the Parkour House of a
-match can be a building of your own, saved as a schematic, and with **WorldGuard** it gets a
-region. See [The Parkour House](../README.md#the-parkour-house).
+Two plugins are made use of when they are there: with **WorldEdit** the sites and the
+Parkour House of a match can be buildings of your own, saved as schematics, and with
+**WorldGuard** the house gets a region. See [Your own sites](../README.md#your-own-sites) and
+[The Parkour House](../README.md#the-parkour-house).
 
 ## First install
 

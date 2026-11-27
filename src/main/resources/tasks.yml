@@ -72,6 +72,14 @@ sites:
     dig: item/iron_shovel
     den: item/bone
     parkour: item/golden_boots
+  # Your own builds for the sites, from WorldEdit: put .schem files in the folder of a kind,
+  # plugins/SpeedrunImpostor/sites/depot, fire, dig or den. A site of that kind is pasted from
+  # one of them, picked at random; with none there the plugin builds its own. Stand on the
+  # ground of the build when you //copy: that layer is laid level with the ground. The Depot
+  # needs a barrel, the Signal Fire a campfire, the Dig Site a barrel under the ground (the
+  # cache), the Bounty Den nothing. At most 32 across and 40 high. WorldEdit has to be on the
+  # server. /impostor schematics lists the files and says which can be used.
+  schematics: true
   fire-seconds: 45                # how long the Signal Fire burns before it goes out
   dig-depth: 6                    # how deep the cache of a Dig Site lies, in blocks
   # The Parkour House. One stands in the Overworld of a match, near the first set of sites. A

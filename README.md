@@ -627,6 +627,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor roles [<name\|all> <on\|off>]` | admin | Which roles are switched on; switch one |
 | `/impostor stats` | admin | Every player's numbers for the match in progress, a line for each stat. See [Player stats and clues](#player-stats-and-clues) |
 | `/impostor sites` | admin | Where the [sites](#sites) of the match in progress are, set by set |
+| `/impostor schematics` | admin | Your own builds for every kind of [site](#your-own-sites) and for the Parkour House: which can be used, and why not for the others |
 | `/impostor parkour` | admin | The schematics for the [Parkour House](#the-parkour-house), which can be used, and where the house of this match is |
 | `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
 | `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
@@ -774,6 +775,37 @@ the [Parkour House](#the-parkour-house), that a match has one of:
 locator bar (`locator-bar`), how long the fire burns and how deep the cache lies. `sites.enabled: false` builds none; a list that
 only has site tasks then deals nothing. A kind of site is only built when the list has a
 task for it.
+
+#### Your own sites
+
+Each of the four kinds of site can be a build of your own, made in the game and saved with
+WorldEdit. With none, the plugin builds its own, as above.
+
+1. Build it. What players use has to be in it: a **barrel** for the Depot (what they
+   right-click to hand things in), a **campfire** or soul campfire for the Signal Fire, and
+   for the Dig Site a **barrel under the ground**, the cache. The Bounty Den needs nothing;
+   its mob comes out near the middle, so leave room to stand there.
+2. Select all of it with the wand, **stand on the ground the site stands on**, and `//copy`.
+   The layer you stood on is laid level with the ground, and anything under it goes into the
+   ground. That is how the cache of a Dig Site ends up buried.
+3. `//schem save <name>`, and copy the file from `plugins/WorldEdit/schematics` to
+   `plugins/SpeedrunImpostor/sites/depot`, `fire`, `dig` or `den`.
+
+- **With several files in a folder** each site of that kind is picked from them at random.
+- **What players dig through** at your Dig Site is everything over the cache, three blocks
+  across, up to the top of the build. It gives nothing and comes back a few seconds after the
+  cache is opened, the way it was in your build.
+- **A campfire is put out** when it is pasted, so that there is something to light, and
+  given the signal smoke that shows from far off.
+- **Your build is protected like the plugin's own:** no block of it can be broken or built
+  on, and in a world that is kept everything it took the place of comes back after the match.
+- **It is placed like the plugin's own**, on ground that is fairly level, further from the
+  other sites the bigger it is. At most 32 blocks across and 40 high. One that keeps finding
+  no room gives way to the plugin's own build for that site, and the console says so.
+- `/impostor schematics` lists every folder, and for each file whether it can be used and,
+  if not, why not. `/impostor sites` names the file each site of the match was pasted from.
+- WorldEdit (or FastAsyncWorldEdit) has to be on the server. `sites.schematics: false` in
+  `tasks.yml` leaves the files alone and builds the plugin's own.
 
 ### The Parkour House
 

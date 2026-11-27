@@ -18,7 +18,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Everything that touches WorldEdit: reading a schematic and pasting it. Nothing else in the
@@ -29,30 +34,46 @@ public final class WorldEditHook {
     private WorldEditHook() {
     }
 
-    /** A schematic that was read: how big it is and how many of each plate it has. */
+    /** A schematic that was read: how big it is, which layer is the ground, and where certain blocks are in it. */
     public static final class Schematic {
         private final Clipboard clipboard;
         public final String name;
         public final int width;
         public final int height;
         public final int length;
-        public final int starts;
-        public final int finishes;
+        /**
+         * The layer, counted from the bottom, that the player stood on when they copied it: what
+         * is laid level with the ground. 0 when they stood outside the build's height.
+         */
+        public final int ground;
+        /** Where each block that was asked about is, from the lowest corner: {x, y, z}. */
+        private final Map<Material, List<int[]>> found;
 
-        private Schematic(Clipboard clipboard, String name, int starts, int finishes) {
+        private Schematic(Clipboard clipboard, String name, Map<Material, List<int[]>> found) {
             this.clipboard = clipboard;
             this.name = name;
             BlockVector3 size = clipboard.getDimensions();
             this.width = size.x();
             this.height = size.y();
             this.length = size.z();
-            this.starts = starts;
-            this.finishes = finishes;
+            int stood = clipboard.getOrigin().y() - 1 - clipboard.getRegion().getMinimumPoint().y();
+            this.ground = stood >= 0 && stood < height ? stood : 0;
+            this.found = found;
+        }
+
+        /** How many of this block it has. */
+        public int count(Material material) {
+            return found.getOrDefault(material, List.of()).size();
+        }
+
+        /** Where this block is in it, from the lowest corner. */
+        public List<int[]> where(Material material) {
+            return found.getOrDefault(material, List.of());
         }
 
         /**
          * Puts the schematic into the world with the lowest corner of what was copied at this
-         * block, air included. Where the player stood when they copied it makes no difference.
+         * block, air included.
          */
         public void paste(World world, int x, int y, int z) throws Exception {
             try (EditSession session = WorldEdit.getInstance().newEditSessionBuilder().world(BukkitAdapter.adapt(world)).maxBlocks(-1).build()) {
@@ -63,8 +84,8 @@ public final class WorldEditHook {
         }
     }
 
-    /** Reads a schematic file and counts the two kinds of plate in it. */
-    public static Schematic read(File file, Material start, Material finish) throws IOException {
+    /** Reads a schematic file and notes where the blocks asked about are in it. */
+    public static Schematic read(File file, Collection<Material> look) throws IOException {
         ClipboardFormat format = ClipboardFormats.findByFile(file);
         if (format == null) {
             throw new IOException("WorldEdit does not know this kind of file");
@@ -73,18 +94,18 @@ public final class WorldEditHook {
         try (InputStream in = new FileInputStream(file); ClipboardReader reader = format.getReader(in)) {
             clipboard = reader.read();
         }
-        String startId = start.getKey().toString().toLowerCase(Locale.ROOT);
-        String finishId = finish.getKey().toString().toLowerCase(Locale.ROOT);
-        int starts = 0;
-        int finishes = 0;
+        Map<String, Material> ids = new HashMap<>();
+        for (Material material : look) {
+            ids.put(material.getKey().toString().toLowerCase(Locale.ROOT), material);
+        }
+        Map<Material, List<int[]>> found = new HashMap<>();
+        BlockVector3 min = clipboard.getRegion().getMinimumPoint();
         for (BlockVector3 at : clipboard.getRegion()) {
-            String id = clipboard.getBlock(at).getBlockType().id();
-            if (id.equals(startId)) {
-                starts++;
-            } else if (id.equals(finishId)) {
-                finishes++;
+            Material material = ids.get(clipboard.getBlock(at).getBlockType().id());
+            if (material != null) {
+                found.computeIfAbsent(material, key -> new ArrayList<>()).add(new int[] {at.x() - min.x(), at.y() - min.y(), at.z() - min.z()});
             }
         }
-        return new Schematic(clipboard, file.getName(), starts, finishes);
+        return new Schematic(clipboard, file.getName(), found);
     }
 }

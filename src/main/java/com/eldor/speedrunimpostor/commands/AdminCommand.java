@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "stats", "sites", "parkour", "bounty", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "stats", "sites", "parkour", "schematics", "bounty", "reload", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -98,6 +98,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             case "stats" -> plugin.tasks().stats().report(sender);
             case "sites" -> plugin.tasks().sites().report(sender);
             case "parkour" -> plugin.tasks().sites().parkour().report(sender);
+            case "schematics" -> plugin.tasks().sites().reportSchematics(sender);
             case "bounty" -> plugin.tasks().bounties().callOutNow(sender);
             case "reload" -> {
                 if (game.isActive()) {
@@ -343,6 +344,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"stats", "every player's numbers for the match in progress, a line for each stat"},
                 {"sites", "where the sites of the match in progress are"},
                 {"parkour", "the schematics for the Parkour House, and which can be used"},
+                {"schematics", "the schematics for every kind of site, and which can be used"},
                 {"bounty", "call out an open bounty now"},
                 {"course [<name> <start|end|board|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end"},
                 {"reload", "reload config.yml"},
