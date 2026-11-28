@@ -10,7 +10,7 @@ softdepend: [WorldEdit, FastAsyncWorldEdit, WorldGuard]
 commands:
   impostor:
     description: Admin controls for the Speedrun Impostor game
-    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|sites|parkour|schematics|bounty|reload|set|unset>
+    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|sites|parkour|schematics|bounty|settings|reload|set|unset>
     aliases: [sri, speedrunimpostor]
     permission: speedrunimpostor.admin
   eliminate:
@@ -96,6 +96,11 @@ commands:
 permissions:
   speedrunimpostor.admin:
     description: Start, stop and configure matches
+    default: op
+    children:
+      speedrunimpostor.settings: true
+  speedrunimpostor.settings:
+    description: Change the plugin's settings in the menu of /impostor settings
     default: op
   speedrunimpostor.play:
     description: Use the in-match player commands

@@ -252,6 +252,8 @@ public final class GameManager {
             sender.sendMessage(Text.prefixed("<red>The match is already being started."));
             return;
         }
+        // A change made in the settings menu a moment ago is applied before the match reads them.
+        plugin.settingsMenu().flush();
         if (candidates(sender, force) == null) {
             return;
         }
@@ -739,6 +741,8 @@ public final class GameManager {
         }
         GameState previous = state;
         state = GameState.IDLE;
+        // What an admin changed in the settings menu during the match takes effect now.
+        plugin.settingsMenu().matchOver();
         if (ticker != null) {
             ticker.cancel();
             ticker = null;

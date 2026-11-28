@@ -27,9 +27,9 @@ Parkour House of a match can be buildings of your own, saved as schematics, and 
 
    | File or folder | What it is |
    |---|---|
-   | `config.yml` | Every setting. Edit it, then `/impostor reload` or restart |
+   | `config.yml` | Every setting. Edit it, then `/impostor reload` or restart. Most of them can also be changed in game with `/impostor settings` |
    | `tasks.yml` | The personal tasks, their rewards and the clues. Same: edit, then reload |
-   | `shipped-files.yml` | The plugin's own note on which version of `tasks.yml` it wrote. Leave it alone |
+   | `shipped-files.yml` | The plugin's own note on which version of `tasks.yml` it wrote, and what the settings menu changed in it. Leave it alone |
    | `hud-pack.zip` | The resource pack, rebuilt at every start |
    | `faces/`, `faces-pack.zip` | The players' faces for the locator bar, and the pack made of them. The plugin's own; leave them alone |
    | `sounds/` | Put your own sound effects here (see below) |
@@ -108,7 +108,8 @@ sound comes from a game or another creator, keep it to private matches.
    default you want (a cooldown, for example), change the line in your file too.
 4. `tasks.yml` works the other way round, because its list of tasks grows with updates: as
    long as you have never edited it, an update replaces it with the new one. Once you have
-   edited it, it is kept exactly as it is, like `config.yml`.
+   edited it, it is kept exactly as it is, like `config.yml`. Changes made in the settings
+   menu (`/impostor settings`) do not count as editing it: the new file gets them too.
 5. If you host the pack yourself (option B above), upload the new `hud-pack.zip`.
 6. If the console says "Custom world generation: the datapack was put in ...", the update
    brought a newer datapack: restart once more to load it. Matches work in the meantime, with

@@ -67,6 +67,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private DisguiseManager disguises;
     private com.eldor.speedrunimpostor.world.CustomGen customGen;
     private com.eldor.speedrunimpostor.game.RoleManager roles;
+    private com.eldor.speedrunimpostor.gui.SettingsMenu settingsMenu;
     /** Marks every entity the plugin spawns with the id of the match that created it. */
     private NamespacedKey matchKey;
 
@@ -103,6 +104,8 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         checkpoints = new CheckpointManager(this);
         disguises = new DisguiseManager(this);
         roles = new com.eldor.speedrunimpostor.game.RoleManager(this);
+        settingsMenu = new com.eldor.speedrunimpostor.gui.SettingsMenu(this);
+        settingsMenu.check();
         // Match worlds from before a restart are never loaded again; remove their folders.
         worlds.cleanup();
 
@@ -202,11 +205,38 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
                 known.save(marks);
             } else {
                 String mine = fingerprint(Files.readAllBytes(file.toPath()));
-                if (!mine.equals(shippedMark) && mine.equals(known.getString(key))) {
-                    Files.write(file.toPath(), shipped);
+                boolean untouched = mine.equals(known.getString(key));
+                // Changed only in the settings menu: replaced as well, with those changes made again.
+                boolean inGameOnly = !untouched && mine.equals(known.getString(key + "-menu"))
+                        && !shippedMark.equals(known.getString(key));
+                if (!mine.equals(shippedMark) && (untouched || inGameOnly)) {
+                    String text = new String(shipped, StandardCharsets.UTF_8);
+                    int kept = 0;
+                    org.bukkit.configuration.ConfigurationSection edits = known.getConfigurationSection(key + "-edits");
+                    if (inGameOnly && edits != null) {
+                        for (String path : edits.getKeys(true)) {
+                            if (edits.isConfigurationSection(path)) {
+                                continue;
+                            }
+                            try {
+                                text = com.eldor.speedrunimpostor.util.YamlLines.set(text, path, edits.get(path));
+                                kept++;
+                            } catch (IllegalStateException e) {
+                                getLogger().warning("The setting " + path + " made in the settings menu could not be carried into the new " + name + ": " + e.getMessage());
+                            }
+                        }
+                    }
+                    Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
                     known.set(key, shippedMark);
+                    if (kept > 0) {
+                        known.set(key + "-menu", fingerprint(text.getBytes(StandardCharsets.UTF_8)));
+                    } else {
+                        known.set(key + "-menu", null);
+                        known.set(key + "-edits", null);
+                    }
                     known.save(marks);
-                    getLogger().info(name + " had not been edited, so it was replaced by this version's.");
+                    getLogger().info(name + " had not been edited, so it was replaced by this version's"
+                            + (kept == 1 ? ", with the setting changed in the settings menu kept." : kept > 1 ? ", with the " + kept + " settings changed in the settings menu kept." : "."));
                 }
             }
             config.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(new ByteArrayInputStream(shipped), StandardCharsets.UTF_8)));
@@ -221,6 +251,27 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
             }
         }
         return config;
+    }
+
+    /**
+     * The settings menu changed a value in one of these files. A file that had not been edited
+     * by hand stays one that a new version may replace, and the change is noted so that it can
+     * be made again in the new file.
+     */
+    public void editedInGame(String name, byte[] before, byte[] after, String path, Object value) {
+        try {
+            File marks = new File(getDataFolder(), "shipped-files.yml");
+            YamlConfiguration known = YamlConfiguration.loadConfiguration(marks);
+            String key = name.replace('.', '_');
+            String was = fingerprint(before);
+            if (was.equals(known.getString(key)) || was.equals(known.getString(key + "-menu"))) {
+                known.set(key + "-menu", fingerprint(after));
+                known.set(key + "-edits." + path, value);
+                known.save(marks);
+            }
+        } catch (IOException e) {
+            getLogger().warning("Could not note the change to " + name + ": " + e.getMessage());
+        }
     }
 
     /** A checksum of a text file that does not change when only its line endings do, as an upload can cause. */
@@ -245,6 +296,13 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         lobbyRules.load();
         datapacks.load();
         seedVote.load();
+        if (settingsMenu != null) {
+            settingsMenu.reloaded();
+        }
+    }
+
+    public com.eldor.speedrunimpostor.gui.SettingsMenu settingsMenu() {
+        return settingsMenu;
     }
 
     public void tag(Entity entity) {

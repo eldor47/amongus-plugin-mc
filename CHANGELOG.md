@@ -4,6 +4,51 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.16
+
+Version 1.6.15 is tagged and its jar kept; this one is `speedrunimpostor-1.6.16.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Added
+- **A settings menu: `/impostor settings`.** Admins change the plugin's settings in game, on
+  ten pages: Match, Kills and bodies, Meetings, Sabotages, Roles, Tasks, Sites, Extras, World
+  and Lobby. Each sabotage and each special role has a page of its own, and so do the task
+  mix, the Parkour House and the open bounties. About 240 settings in all, the structure
+  compass among them.
+- **Clicks.** A switch changes with a click. A number goes up with a left-click and down with
+  a right-click, by more with shift, and stops at a sensible lowest and highest. A word (the
+  HUD style, the body pose) goes to the next one. Q puts the default back. Every item shows
+  the value, the default, what the setting does and where it is in the file.
+- **Saved at once, applied between matches.** A change is written straight into `config.yml`
+  or `tasks.yml`, on its own line: the comments and the rest of the file stay as they are.
+  Outside a match it takes effect two seconds later. During a match it waits until the match
+  is over, and the admins are told when it does.
+- **Admins only.** The new permission `speedrunimpostor.settings` comes with
+  `speedrunimpostor.admin` and with being an operator. With LuckPerms it can be taken from a
+  group that runs matches: `/lp group host permission set speedrunimpostor.settings false`.
+- **Updates keep your `tasks.yml` up to date.** A `tasks.yml` changed only in the menu is still
+  replaced by a new version's, with those changes made again in it.
+
+### Changed
+- `/impostor roles <name> on|off` writes its line into `config.yml` the same way, so the file
+  keeps its comments. The meeting locations, the seeds and `/impostor trades reset` read the
+  file again before they save, so they never write over a change from the menu.
+
+### Tested
+- The line editor on its own, over both shipped files: 286 settings, each changed on its own,
+  every time exactly one line different and every other value the same. Adding a setting
+  that is missing, and a section with it, keeps the comment column and the line endings.
+- With bots, 30 checks: no menu for a player who is not an admin; the ten pages; a left-click,
+  a right-click, a shift-click and Q on the match length, each one line of `config.yml` with
+  its comment kept, and the file as it was after Q; a number that stops at its lowest; a
+  switch; the Janitor switched off from its page and off for `/impostor roles` two seconds
+  later; a change in `tasks.yml` and its note; during a match, the change saved at once,
+  marked as waiting, and the admin told when the match is stopped; and a new version of
+  `tasks.yml` replacing the old one with the change from the menu kept.
+- Not seen in a real client: the menu with the plugin's resource pack. It is a plain chest
+  menu with the game's items.
+
 ## 2026-11-27: version 1.6.15
 
 Version 1.6.14.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.15.jar`.

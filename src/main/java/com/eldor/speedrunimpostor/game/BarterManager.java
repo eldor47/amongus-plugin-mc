@@ -98,6 +98,8 @@ public final class BarterManager implements Listener {
 
     /** Writes the table and pearl guarantee that ship with the plugin over the ones in config.yml. */
     public void restoreDefaults() {
+        // What is on disk first, so that a change made in the settings menu is not written over.
+        plugin.reloadConfig();
         FileConfiguration c = plugin.getConfig();
         Configuration defaults = c.getDefaults();
         if (defaults == null) {

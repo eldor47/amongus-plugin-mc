@@ -108,7 +108,21 @@ plate. Courses and best times live in `courses.yml`. `HatStation` is the lobby's
 not in a match, and opens a `ClickMenu` of the hats in `hats.list` when the station's blocks
 are right-clicked. It has nothing to do with a match beyond taking the hats off for one.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest
-inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them.
+inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them. A menu
+that needs to tell a left-click from a right-click or the drop key overrides the
+three-argument `actionAt`, which `GameListener` calls with the click type.
+`SettingsMenu` is `/impostor settings`: a tree of pages built in `catalog()`, each setting a
+path in `config.yml` or `tasks.yml` with its kind and its steps (the pages for each sabotage
+and each role are generated from the keys of their section in the shipped config). What a
+setting is for comes from the comment beside it in the shipped file unless the catalogue has
+a note. A click writes the file at once through `util/YamlLines`, which changes the one line
+as text (or adds the key under its section) and reads the result back before it is saved,
+so comments and layout survive; `Bukkit`'s own save would lay the whole file out anew. The
+plugin is reloaded 2 seconds after the last click, or, during a match, from
+`GameManager.end`; `GameManager.start` applies a reload still waiting first. The other
+places that write `config.yml` (`/impostor roles`, the meeting locations, the seeds and the
+piglin table) read the file again before they save, so they cannot write over a change
+from the menu that is waiting for the end of a match.
 `MenuLayouts` holds nothing but positions, and is used twice: by `MenuCanvas` to paint the
 artwork, and by the menu classes to place the clickable items on top of it. Keeping the
 numbers in one place is what keeps picture and click area lined up.
@@ -176,7 +190,9 @@ replaces the default list as a whole, so a task list in `config.yml` would never
 tasks a later version adds. `SpeedrunImpostorPlugin.dataFile` therefore keeps a checksum of
 the copy it wrote (`shipped-files.yml`): a file that still matches it is replaced by the new
 version's, a file the owner has changed is left alone, and keys it lacks fall back to the
-jar's copy.
+jar's copy. A file changed only in the settings menu counts as unchanged: the menu notes the
+checksum of the file it wrote and the values it set (`tasks_yml-menu`, `tasks_yml-edits`),
+and the new version's file gets those values again.
 
 **A personal task is only dealt when it can be done.** `TaskManager.choose` filters the pool
 by the player's dimension, by the crew objective a task waits for, by whether its mob or

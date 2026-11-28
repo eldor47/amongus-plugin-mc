@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "stats", "sites", "parkour", "schematics", "bounty", "reload", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "stats", "sites", "parkour", "schematics", "bounty", "reload", "settings", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -108,6 +108,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(Text.prefixed("<green>Configuration reloaded."));
                 }
             }
+            case "settings" -> plugin.settingsMenu().open(sender);
             case "set", "unset" -> location(sender, sub.equals("set"), args, label);
             default -> help(sender, label);
         }
@@ -347,6 +348,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"schematics", "the schematics for every kind of site, and which can be used"},
                 {"bounty", "call out an open bounty now"},
                 {"course [<name> <start|end|board|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end"},
+                {"settings", "change the settings in a menu (admins only)"},
                 {"reload", "reload config.yml"},
         };
         for (String[] line : lines) {

@@ -533,6 +533,8 @@ public final class Settings {
     /** Stores (or clears, when location is null) one of the meeting locations and reloads. */
     public void saveLocation(String key, Location location) {
         String path = "meeting." + key + "-location";
+        // What is on disk first, so that a change made in the settings menu is not written over.
+        plugin.reloadConfig();
         FileConfiguration c = plugin.getConfig();
         c.set(path, null);
         if (location == null) {
@@ -560,6 +562,7 @@ public final class Settings {
                 out.add(seed);
             }
         }
+        plugin.reloadConfig();
         plugin.getConfig().set("world.seeds", out);
         plugin.saveConfig();
         load();

@@ -324,7 +324,7 @@ public final class GameListener implements Listener {
             }
         } else if (holder instanceof ClickMenu menu) {
             event.setCancelled(true);
-            Runnable action = top ? menu.actionAt(event.getSlot()) : null;
+            Runnable action = top ? menu.actionAt(event.getSlot(), event.getClick(), player) : null;
             if (action != null) {
                 Bukkit.getScheduler().runTask(plugin, action);
             }

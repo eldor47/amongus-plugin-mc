@@ -1529,8 +1529,14 @@ public final class RoleManager implements Listener {
                     "roles", String.join(", ", SpecialRole.ids())));
             return;
         }
-        plugin.getConfig().set(path, on);
-        plugin.saveConfig();
+        try {
+            // Line by line, so the file keeps its comments, and nothing waiting in it from the menu is lost.
+            plugin.settingsMenu().store(com.eldor.speedrunimpostor.gui.SettingsMenu.Source.CONFIG, path, on);
+            plugin.getConfig().set(path, on);
+        } catch (java.io.IOException | IllegalStateException e) {
+            plugin.getConfig().set(path, on);
+            plugin.saveConfig();
+        }
         sender.sendMessage(Text.prefixed("<green>" + what + " " + (on ? "on" : "off") + " from the next match. <gray>(" + path + " in config.yml)"));
     }
 }

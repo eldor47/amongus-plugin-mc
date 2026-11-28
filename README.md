@@ -631,6 +631,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor parkour` | admin | The schematics for the [Parkour House](#the-parkour-house), which can be used, and where the house of this match is |
 | `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
 | `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
+| `/impostor settings` | admin | The [settings menu](#settings-worth-knowing): switch settings on and off and change the numbers with clicks |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
 | `/sabotage [name]` | impostor | Open the menu or trigger one directly. An eliminated impostor gets the list in chat |
@@ -651,17 +652,18 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
-Permissions: `speedrunimpostor.admin` (op) and `speedrunimpostor.play` (everyone).
+Permissions: `speedrunimpostor.admin` (op), `speedrunimpostor.settings` (op, and part of admin) and `speedrunimpostor.play` (everyone).
 
 ## Permissions
 
-The plugin has two permissions. Every check asks the server whether a player has one of them,
+The plugin has three permissions. Every check asks the server whether a player has one of them,
 never whether they are an operator, so a permissions plugin such as **LuckPerms** decides it
 completely.
 
 | Permission | Given to | Lets a player |
 |---|---|---|
 | `speedrunimpostor.admin` | Operators | Use `/impostor` and everything under it: start, stop and set up matches |
+| `speedrunimpostor.settings` | Operators, and whoever has `speedrunimpostor.admin` | Change settings in the menu of `/impostor settings` |
 | `speedrunimpostor.play` | Everyone | Use the player commands: `/ikill`, `/sabotage`, `/report`, `/meeting`, `/vote`, `/ready`, `/tasks`, `/intel`, `/stats`, `/sites`, `/parkour`, `/seedvote`, `/hud`, `/morph`, `/spectate`, `/role`, `/roles`, `/ability`, `/track` |
 
 Without a permissions plugin that is all there is to it: operators run the matches and
@@ -675,6 +677,9 @@ examples:
 ```
 # Let a group run matches without making them operators
 /lp group host permission set speedrunimpostor.admin true
+
+# Let them run matches, but not change the settings in the menu
+/lp group host permission set speedrunimpostor.settings false
 
 # Keep a group out of the game's commands (they can still watch)
 /lp group visitors permission set speedrunimpostor.play false
@@ -1574,6 +1579,30 @@ or `enchant: SOUL_SPEED` (random level, stored in the book for an enchanted book
 `piglin-trades.enabled: false` to leave piglins alone.
 
 ## Settings worth knowing
+
+### The settings menu
+
+`/impostor settings` opens the settings in a menu, for admins only (`speedrunimpostor.settings`,
+which comes with `speedrunimpostor.admin`). It has ten pages: Match, Kills and bodies, Meetings,
+Sabotages (a page for each), Roles (a page for each), Tasks (with the task mix), Sites (with the
+Parkour House and the open bounties), Extras (the structure compass, the seed vote, checkpoints,
+piglin trades, the tablet and the HUD), World and Lobby.
+
+- **A switch** changes with a click. **A number** goes up with a left-click and down with a
+  right-click, by more with shift. **A word** (such as the HUD style) goes to the next one
+  with a left-click and back with a right-click. **Q** (the drop key) puts the default back.
+- Each item shows the value now, the default, what the setting does, and the line of the file
+  it is.
+- **A change is written to `config.yml` or `tasks.yml` at once**, on that one line: the comments
+  and the rest of the file stay as they are. Outside a match the plugin reads it a moment
+  later. **During a match** the change waits until the match is over, so a running match is
+  never changed halfway; the admins are told when it takes effect.
+- A `tasks.yml` you have only changed in the menu is still replaced by a new version's when
+  you update the plugin, with your changes made again in the new file.
+- Lists (the seeds, the task pool, the piglin trades, the hats, the structure compass's
+  targets) are not in the menu: they stay in the files.
+
+### Settings in the files
 
 | Setting | Default | Why you might change it |
 |---|---|---|
