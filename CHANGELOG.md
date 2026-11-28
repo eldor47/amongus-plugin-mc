@@ -4,6 +4,34 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.17
+
+Version 1.6.16.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.17.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files: courses made before keep working, with no checkpoints.
+
+### Added
+- **Checkpoints on lobby courses.** `/impostor course <name> checkpoint`, standing on a spot,
+  makes that spot a checkpoint; the same command there again takes it off, and `checkpoint
+  list` and `checkpoint clear` show them or take them all off. A run's time counts only when
+  every checkpoint was reached, in any order. On the end plate with one missed, the runner is
+  told which, and the clock keeps running. The checkpoints still to reach sparkle for the
+  runner, and the clock shows how many are done.
+- **Going back to a checkpoint.** A runner gets an item on the start plate (in the last hotbar
+  slot, when it is free). Right-clicking it, or `/checkpoint` (`/cp`), takes them back to the
+  last checkpoint they reached, or to the start plate. The clock keeps running. The item can't
+  be dropped or put away and is gone when the run ends.
+- **Renaming a course.** `/impostor course <name> rename <new name>`. The new name can have
+  spaces and capitals, shown as typed on the board; commands use it in lower case with
+  underscores. Plates, checkpoints, board and times stay.
+
+### Tested
+- With bots: checkpoints set, taken off and listed; the item given on the start plate; the end
+  plate with a checkpoint missed gives no time and says which; `/checkpoint` goes back to the
+  last one reached; with all of them reached the time counts and the item is taken away. A
+  rename shows on the board and in the list, keeps the time, and is saved under the new name.
+  The earlier course test still passes.
+
 ## 2026-11-27: version 1.6.16.1
 
 Version 1.6.16 is tagged and its jar kept; this one is `speedrunimpostor-1.6.16.1.jar`.

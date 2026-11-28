@@ -104,7 +104,10 @@ waits for the server's `ServerResourcesReloadedEvent`, and the names of what is 
 on the lobby world so that a restart puts them right. `world/LobbyCourses` times parkour runs between pressure plates an admin has named
 with `/impostor course`; it watches where the lobby's players stand every tick rather than
 listening for plates being pressed, which the game only reports for the first player on a
-plate. Courses and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is
+plate. Checkpoints are spots, not plates: a run keeps the set it has come within a block of, the
+end plate gives a time only when that set is complete, and the item a runner is given (marked, and
+locked like the tablet) or `/checkpoint` takes them back to the last one. Courses, their checkpoints,
+an optional shown name and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is
 not in a match, and opens a `ClickMenu` of the hats in `hats.list` when the station's blocks
 are right-clicked. It has nothing to do with a match beyond taking the hats off for one.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest

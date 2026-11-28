@@ -59,6 +59,11 @@ commands:
     description: Go to the Parkour House when one of your tasks is there, and back again
     usage: /parkour [leave]
     permission: speedrunimpostor.play
+  checkpoint:
+    description: On a lobby course, go back to the last checkpoint you reached
+    usage: /checkpoint
+    aliases: [cp]
+    permission: speedrunimpostor.play
   seedvote:
     description: Call a vote for a new seed early in a match, or vote in one
     usage: /seedvote [yes|no]

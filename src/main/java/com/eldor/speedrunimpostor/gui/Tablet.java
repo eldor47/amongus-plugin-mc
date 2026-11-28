@@ -82,9 +82,10 @@ public final class Tablet implements Listener {
                 && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 
-    /** The tablet, the structure compass or a role's own item: things a player is not to lose or put away. */
+    /** The tablet, the structure compass, a role's own item or a lobby runner's way back: things a player is not to lose or put away. */
     public boolean locked(ItemStack item) {
-        return isTablet(item) || plugin.compass().isCompass(item) || plugin.roles().isRoleItem(item);
+        return isTablet(item) || plugin.compass().isCompass(item) || plugin.roles().isRoleItem(item)
+                || (plugin.courses() != null && plugin.courses().isBackItem(item));
     }
 
     /** True when this player should be carrying a tablet right now. */

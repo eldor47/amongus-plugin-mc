@@ -630,7 +630,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor schematics` | admin | Your own builds for every kind of [site](#your-own-sites) and for the Parkour House: which can be used, and why not for the others |
 | `/impostor parkour` | admin | The schematics for the [Parkour House](#the-parkour-house), which can be used, and where the house of this match is |
 | `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
-| `/impostor course [<name> <start\|end\|board\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
+| `/impostor course [<name> <start\|end\|checkpoint\|board\|rename\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
 | `/impostor settings` | admin | The [settings menu](#settings-worth-knowing): switch settings on and off and change the numbers with clicks |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
@@ -649,6 +649,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/sites` | players | The sites in the dimension you are in, nearest first, with their coordinates |
 | `/seedvote [yes\|no]` | players | Call a vote for a new seed in the first minutes of a match, or vote in one |
 | `/parkour [leave]` | players | With a parkour task: to the [Parkour House](#the-parkour-house), and back to where you were |
+| `/checkpoint` (`/cp`) | players | On a lobby course, back to the last checkpoint you reached. See [Lobby courses](#lobby-courses) |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -664,7 +665,7 @@ completely.
 |---|---|---|
 | `speedrunimpostor.admin` | Operators | Use `/impostor` and everything under it: start, stop and set up matches |
 | `speedrunimpostor.settings` | Operators, and whoever has `speedrunimpostor.admin` | Change settings in the menu of `/impostor settings` |
-| `speedrunimpostor.play` | Everyone | Use the player commands: `/ikill`, `/sabotage`, `/report`, `/meeting`, `/vote`, `/ready`, `/tasks`, `/intel`, `/stats`, `/sites`, `/parkour`, `/seedvote`, `/hud`, `/morph`, `/spectate`, `/role`, `/roles`, `/ability`, `/track` |
+| `speedrunimpostor.play` | Everyone | Use the player commands: `/ikill`, `/sabotage`, `/report`, `/meeting`, `/vote`, `/ready`, `/tasks`, `/intel`, `/stats`, `/sites`, `/parkour`, `/checkpoint`, `/seedvote`, `/hud`, `/morph`, `/spectate`, `/role`, `/roles`, `/ability`, `/track` |
 
 Without a permissions plugin that is all there is to it: operators run the matches and
 everyone plays.
@@ -1518,6 +1519,9 @@ be as many courses as you like.
 |---|---|---|
 | `/impostor course <name> start` | On a pressure plate | That plate starts the clock of the course. A course can have several. |
 | `/impostor course <name> end` | On a pressure plate | That plate stops the clock. |
+| `/impostor course <name> checkpoint` | On the spot | That spot becomes a checkpoint of the course. A course can have as many as you like. |
+| `/impostor course <name> checkpoint list` | Anywhere | The checkpoints, numbered, with where they are. `checkpoint clear` takes them all off. |
+| `/impostor course <name> rename <new name>` | Anywhere | Gives the course a new name. Spaces and capitals are kept for the board; commands use it with underscores. |
 | `/impostor course <name> board` | Where the board should hang | Puts up the board of the three best times. It turns to face whoever looks at it. |
 | `/impostor course <name> top` | Anywhere, or the console | The ten best times. |
 | `/impostor course <name> reset` | Anywhere | Wipes the course's times. |
@@ -1525,18 +1529,27 @@ be as many courses as you like.
 | `/impostor course` | Anywhere | Lists the courses. |
 
 The same `start` or `end` command on a plate that already is one takes it off again. A plate
-belongs to one course.
+belongs to one course. The same goes for `checkpoint` on a spot that already is one.
 
 - **The clock** shows above the hotbar while you run. It is set to zero for as long as you
   stand on a start plate, so it runs from the step off it, and stepping on a start plate
   again starts over.
+- **Checkpoints** are spots, not plates. A runner has to come within a block of every one of
+  them, in any order, for the end plate to give a time; on the end plate with one missed, they
+  are told which, and the clock keeps running so they can fetch it. Only the runner sees the
+  checkpoints still to reach, as green sparkles, and the clock shows how many are done.
+- **Going back.** On a start plate a runner gets an item in the last hotbar slot (when it is
+  free). Right-clicking it, or `/checkpoint`, takes them back to the last checkpoint they
+  reached, facing the way the admin faced when setting it, or to the start plate. The clock
+  keeps running. The item cannot be dropped or put away and is taken back when the run ends.
+- **Renaming** keeps the plates, checkpoints, board and times.
 - **At the end plate** you are told your time, your own best and your place. Only your best
   time on each course is kept. A new time among the best three is announced to the lobby and
   goes on the board at once.
 - **Only in the lobby.** Nobody who is in a match is timed, and a run ends when its runner is
   taken into one.
 
-The courses and the times are kept in `plugins/SpeedrunImpostor/courses.yml`.
+The courses, their checkpoints and the times are kept in `plugins/SpeedrunImpostor/courses.yml`.
 
 ## Piglin trades
 

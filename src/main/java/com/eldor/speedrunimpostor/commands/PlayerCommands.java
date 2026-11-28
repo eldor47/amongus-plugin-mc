@@ -87,6 +87,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             case "sites" -> com.eldor.speedrunimpostor.gui.SitesMenu.open(plugin, player);
             case "seedvote" -> plugin.seedVote().command(player, args);
             case "parkour" -> plugin.tasks().sites().parkour().command(player, args);
+            case "checkpoint" -> plugin.courses().back(player);
             case "spectate" -> spectate(player, args);
             case "hud" -> player.sendMessage(Text.prefixed(plugin.hud().toggleSidebar(player)
                     ? "<gray>Detailed sidebar <green>on<gray>. Use <white>/hud<gray> again to hide it."
