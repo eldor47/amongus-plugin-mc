@@ -129,6 +129,18 @@ public final class MatchWorlds implements Listener {
     public Location spawnPoint(World world) {
         Location spawn = world.getSpawnLocation();
         int ceiling = plugin.meetings().roomFloor(world);
+        // The lobby's spawn is where the owner set it, which may well be indoors: the spot
+        // itself, or the nearest place to stand around it, and not the roof over it.
+        if (world == lobby() && spawn.getBlockY() < ceiling - 2) {
+            Location near = SafeLocations.canStand(spawn.getBlock())
+                    ? spawn.getBlock().getLocation().add(0.5, 0, 0.5)
+                    : SafeLocations.findNear(spawn, 3, 3);
+            if (near != null) {
+                near.setYaw(spawn.getYaw());
+                near.setPitch(spawn.getPitch());
+                return near;
+            }
+        }
         // Nearest column first, always in the same order, so the start point, the emergency
         // button and respawns all agree on one spot.
         for (int ring = 0; ring <= 8; ring++) {

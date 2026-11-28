@@ -4,6 +4,29 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-27: version 1.6.16.1
+
+Version 1.6.16 is tagged and its jar kept; this one is `speedrunimpostor-1.6.16.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Fixed
+- **Back in the lobby on the spawn you set, not on the roof over it.** After `/impostor
+  reset`, and when a ghost is put back into survival, the plugin took the lobby's spawn
+  column and put players on its highest block, a rule meant for the open ground of a match
+  world. A lobby spawn set indoors with `/setworldspawn` sent everyone onto the roof. The
+  lobby's spawn is now used as it is: the block itself, or, when something stands in it, the
+  nearest place to stand around it. Match worlds keep the old rule.
+
+### Tested
+- With bots, a room with a roof built round the lobby spawn: after a match and a reset both
+  players stand on the spawn inside the room. With the spawn block itself filled in, they are
+  put on the nearest place to stand, which in the test was on top of what was in the way,
+  still under the roof.
+- Dying in the lobby is the game's own respawn, not the plugin's: it takes the spawn as it is
+  only with `/gamerule respawn_radius 0` in the lobby world. See "Players come back on a
+  roof" in [HOSTING](docs/HOSTING.md).
+
 ## 2026-11-27: version 1.6.16
 
 Version 1.6.15 is tagged and its jar kept; this one is `speedrunimpostor-1.6.16.jar`.

@@ -160,5 +160,12 @@ eliminated players back in survival. Matches are not resumed.
 **Players spawn in the lobby world, not the match world.**
 `world.fresh-each-match` is `false`, so matches are played in the server's own world.
 
+**Players come back on a roof instead of the lobby spawn.**
+Set the spawn by standing on it and typing `/setworldspawn`. The plugin puts players on that
+spot when they come back from a match (since 1.6.16.1). A player who dies in the lobby is
+respawned by the game itself, which picks a random spot within `respawn_radius` blocks and
+puts it on the highest block there: `/gamerule respawn_radius 0` in the lobby world makes it
+the spawn itself. New players joining for the first time are placed the same way.
+
 **New settings from an update are missing from `config.yml`.**
 Expected; see [Updating the plugin](#updating-the-plugin).
