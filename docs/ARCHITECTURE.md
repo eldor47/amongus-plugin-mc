@@ -78,7 +78,8 @@ each other directly; there is no event bus between them.
 | `Bounties` | The mobs of `BOUNTY` tasks and of open bounties: brought out at the den while a player who is after one is within 40 blocks, put back when they stray, brought back when they die uncounted, removed when nobody is after them. Calls out an open bounty on a clock |
 | `SplitLocks` | Optional: cancels the lighting of Nether portals and the placing of eyes in the End portal until the crew meter has reached `tasks.locks.*`. A lock that has opened stays open |
 | `GhostTasks` | What an eliminated crewmate can still do: tasks done by being somewhere (WATCH, TOUCH, FIND_STRUCTURE), each worth part of a task on the crew meter. Owned by `TaskManager` |
-| `SabotageManager` | The eight sabotages: unlock times, the shared cooldown, effects |
+| `SabotageManager` | The sabotages: unlock times, the shared cooldown, effects, the menu (only enabled ones, up to 18 cards) |
+| `Crises` | Build Up and Reactor Meltdown (once a match each; whoever fails is eliminated with `Cause.SABOTAGED`; they block the emergency button) and the clean-ups (junk and two mobs at a site from `Sites.busiestSet`; portals locked and Slowness until cleared; outlive meetings, cleared at match end) |
 | `DisguiseManager` | Making a player look like another: the Morphling's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |
 | `BarterManager` | Replaces piglin trades with the table from `config.yml` |
@@ -269,8 +270,10 @@ thread-safe fields and schedule anything else back onto the server thread.
   the README; a new type needs a constant in `TaskManager.TaskType`, an event handler that
   calls `progress`, and an icon in `TaskDef.icon`.
 - **A sabotage:** add a constant to `SabotageManager.SabotageType` (with a short name for
-  its card in the menu), its effect in `apply`, what has to be put back in `undo`, and its
-  block under `sabotage.abilities` in `config.yml`. The menu holds ten cards.
+  its card in the menu), its effect in `apply`, what has to be put back in `finish`, and its
+  block under `sabotage.abilities` in `config.yml`. The drawn menu holds 18 cards and shows
+  only the enabled sabotages; above 15 its status line moves into the heading. One that lasts
+  past meetings or eliminates goes in `Crises`.
 - **A sound moment:** add a constant to `Sfx` with its file name, description and vanilla
   fallback, and call `Sfx.X.play(plugin, player)` where it happens. The sounds folder note
   and the pack pick the new name up by themselves.
