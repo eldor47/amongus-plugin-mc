@@ -4,9 +4,9 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
-## 2026-11-28: version 1.6.20
+## 2026-11-28: version 1.7.0
 
-Version 1.6.19.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.20.jar`.
+Version 1.6.19.1 is tagged and its jar kept; this one is `speedrunimpostor-1.7.0.jar` (it was numbered 1.6.20 for a day; the two are the same).
 Remove the older jar from `plugins` when you upload it. One restart. **The new tasks are in
 the shipped `tasks.yml`**: a server whose `tasks.yml` was never edited gets the new one by
 itself; one that was edited keeps its own list, and the lines below can be copied into its
