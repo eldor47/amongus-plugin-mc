@@ -365,6 +365,35 @@ public final class Bounties implements Listener {
 
     // ------------------------------------------------------------------ events
 
+    /** How far round the checkpoint a bounty mob leaves players alone: they respawn there. */
+    private static final int CHECKPOINT_PEACE = 16;
+
+    private boolean atCheckpoint(Entity entity) {
+        Location checkpoint = plugin.checkpoints().location();
+        return entity instanceof Player && checkpoint != null && entity.getWorld() == checkpoint.getWorld()
+                && entity.getLocation().distanceSquared(checkpoint) < CHECKPOINT_PEACE * CHECKPOINT_PEACE;
+    }
+
+    /** A bounty mob does not go after a player at the checkpoint, so a den near it cannot kill them again and again. */
+    @EventHandler(ignoreCancelled = true)
+    public void onTarget(org.bukkit.event.entity.EntityTargetLivingEntityEvent event) {
+        if (event.getEntity().getPersistentDataContainer().has(key, PersistentDataType.STRING) && atCheckpoint(event.getTarget())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Nor hurts one there, by hand or by arrow. */
+    @EventHandler(ignoreCancelled = true)
+    public void onHurt(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        Entity from = event.getDamager();
+        if (from instanceof org.bukkit.entity.Projectile shot && shot.getShooter() instanceof Entity shooter) {
+            from = shooter;
+        }
+        if (from.getPersistentDataContainer().has(key, PersistentDataType.STRING) && atCheckpoint(event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDeath(EntityDeathEvent event) {
         String tag = event.getEntity().getPersistentDataContainer().get(key, PersistentDataType.STRING);

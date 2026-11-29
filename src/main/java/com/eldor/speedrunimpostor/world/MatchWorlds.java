@@ -562,7 +562,32 @@ public final class MatchWorlds implements Listener {
         if (to != null) {
             event.setTo(to);
         }
+        awayFromDens(event);
         aimAtSurface(event);
+    }
+
+    /**
+     * A portal the game would build on or next to a bounty den would put everyone coming through,
+     * and everyone respawning at a checkpoint there, in the way of its mob. Unless a portal of the
+     * match already stands where the game will look (then that one is used, as always), it is
+     * aimed away from the den.
+     */
+    private void awayFromDens(PlayerPortalEvent event) {
+        Location to = event.getTo();
+        if (!plugin.game().isActive() || event.getCause() != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                || to == null || to.getWorld() == null || (hasWorlds() && !isMatchWorld(to.getWorld()))) {
+            return;
+        }
+        com.eldor.speedrunimpostor.game.Sites sites = plugin.tasks().sites();
+        if (sites.portalNear(to, event.getSearchRadius())) {
+            return;
+        }
+        Location away = sites.awayFromDens(to);
+        if (away.getX() != to.getX() || away.getZ() != to.getZ()) {
+            plugin.getLogger().info("A portal into " + to.getWorld().getName() + " would have come out near a bounty den at "
+                    + to.getBlockX() + ", " + to.getBlockZ() + "; it is aimed at " + away.getBlockX() + ", " + away.getBlockZ() + " instead.");
+            event.setTo(away);
+        }
     }
 
     /**
@@ -580,7 +605,9 @@ public final class MatchWorlds implements Listener {
                 || to.getWorld().getEnvironment() != World.Environment.NORMAL) {
             return;
         }
-        event.setTo(PortalSites.choose(to.getWorld(), to, PortalSites.axisOf(event.getFrom()), event.getCreationRadius()));
+        com.eldor.speedrunimpostor.game.Sites sites = plugin.tasks().sites();
+        event.setTo(PortalSites.choose(to.getWorld(), to, PortalSites.axisOf(event.getFrom()), event.getCreationRadius(),
+                (x, z) -> sites.keepsClear(to.getWorld(), x, z)));
         // Only in that column: with a radius, the game would take a nearer cave again.
         event.setCreationRadius(0);
     }

@@ -798,6 +798,13 @@ the [Parkour House](#the-parkour-house), that a match has one of:
   portal in the Nether, on the way to the fortress, where the crew comes out for the
   stronghold. In the End it is around the middle of the main island. At most six sets in a
   dimension.
+- **Dens keep away from portals and the checkpoint.** A bounty's mob is out whenever a
+  player who is after it is near the den, so a den is never placed within 64 blocks of a
+  Nether portal of the match or of the checkpoint, and other sites keep a few blocks off
+  portals. A new portal the game would build on or near a den (the blind, most often) is
+  aimed at least 64 blocks away from it; a portal that already stands is used as always.
+  And a bounty mob leaves alone anyone within 16 blocks of the checkpoint, where players
+  respawn.
 - **They are on the locator bar**, the strip above the hotbar, beside the other players, each
   with a texture of the game itself: the side of a barrel for the Depot, the campfire for the
   Signal Fire, the iron shovel for the Dig Site, a bone for the Bounty Den and golden boots

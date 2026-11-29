@@ -4,6 +4,31 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.18.2
+
+Version 1.6.18.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.18.2.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Fixed
+- **The blind came out on a bounty den, and players died there again and again.** The
+  portal out of the Nether was built on the den, the checkpoint moved to it, and the den's
+  mob was there for everyone who respawned. Now:
+  - a new portal the game would build within 64 blocks of a den is aimed that far away from
+    it (a portal that already stands where the game looks is still the one used);
+  - a den is never placed within 64 blocks of a portal of the match or of the checkpoint,
+    and other sites keep a few blocks off portals;
+  - a bounty mob does not go after, or hurt, anyone within 16 blocks of the checkpoint.
+
+### Tested
+- With bots: a Nether portal built where its way out lands on the den. The plugin aimed it
+  64 blocks off ("would have come out near a bounty den at 172, -116; it is aimed at 233,
+  -120 instead") and the player came out well away from the den. A portal lit far out, then
+  a player beside it: the new set's den is more than 64 blocks from it.
+- The sites test fails two checks where its sets land on ground with nowhere to build; the
+  1.6.18.1 jar fails the same way on that test world, so it is the world, not this change.
+- The bounty mob leaving players at the checkpoint alone was not tested with bots.
+
 ## 2026-11-28: version 1.6.18.1
 
 Version 1.6.18 is tagged and its jar kept; this one is `speedrunimpostor-1.6.18.1.jar`.

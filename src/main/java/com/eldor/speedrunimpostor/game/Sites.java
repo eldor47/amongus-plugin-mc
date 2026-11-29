@@ -37,6 +37,8 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Transformation;
@@ -240,6 +242,14 @@ public final class Sites implements Listener {
     private static final int OWN_BUILD_TRIES = 25;
     /** Sites of one world keep at least this far apart. */
     private static final int APART = 30;
+    /**
+     * A bounty den keeps this far from every Nether portal and from the checkpoint, and no portal
+     * is placed this close to a den: its mob is out whenever a player is within 40 blocks of it,
+     * and players come out of portals and respawn at the checkpoint.
+     */
+    public static final int DEN_CLEAR = 64;
+    /** Every other site keeps this far from a portal, beyond its own size, so no build sits on one. */
+    private static final int PORTAL_CLEAR = 8;
     /** How far a site's column of particles is shown. */
     private static final int BEAM_RANGE = 200;
     /** Seconds without digging and without anyone near before a dig site that was left half dug is put back. */
@@ -252,6 +262,8 @@ public final class Sites implements Listener {
     private final Parkour parkour;
     private final SiteSchematics schematics;
     private final List<Zone> zones = new ArrayList<>();
+    /** The middle of every Nether portal of the match seen so far: lit, built by the game, or walked through. */
+    private final List<Location> portals = new ArrayList<>();
     private final Map<Pos, Site> owned = new HashMap<>();
     /** Counts up whenever the sites are cleared, so that a set still being placed knows it is no longer wanted. */
     private int generation;
@@ -445,6 +457,7 @@ public final class Sites implements Listener {
         zones.clear();
         owned.clear();
         told.clear();
+        portals.clear();
     }
 
     private boolean inMatch(World world) {
@@ -592,7 +605,8 @@ public final class Sites implements Listener {
                 if (failed != null) {
                     built = false;
                 } else if (plan != null) {
-                    Integer base = base(zone, plan, minX, minZ, maxX, maxZ);
+                    Integer base = tooNear(kind, zone.world, (minX + maxX) / 2, (minZ + maxZ) / 2, plan.extent()) ? null
+                            : base(zone, plan, minX, minZ, maxX, maxZ);
                     built = base != null && paste(zone, kind, plan, minX, base, minZ);
                 } else {
                     Block ground = ground(zone, kind, x, z);
@@ -621,6 +635,125 @@ public final class Sites implements Listener {
             }
         }
         return parkour.claims(world, x, z, 10 + extent);
+    }
+
+    /** True when a site of this kind here would be too close to a portal, or a den to the checkpoint. */
+    private boolean tooNear(Kind kind, World world, int x, int z, int extent) {
+        int clear = (kind == Kind.DEN ? DEN_CLEAR : PORTAL_CLEAR) + extent;
+        for (Location portal : portals) {
+            if (portal.getWorld() == world && Math.hypot(portal.getX() - x, portal.getZ() - z) < clear) {
+                return true;
+            }
+        }
+        Location checkpoint = plugin.checkpoints().location();
+        return kind == Kind.DEN && checkpoint != null && checkpoint.getWorld() == world
+                && Math.hypot(checkpoint.getX() - x, checkpoint.getZ() - z) < clear;
+    }
+
+    // ------------------------------------------------------------------ portals
+
+    private void portalAt(Location at) {
+        if (at == null || at.getWorld() == null || !inMatch(at.getWorld())) {
+            return;
+        }
+        for (Location known : portals) {
+            if (known.getWorld() == at.getWorld() && known.distanceSquared(at) < 16) {
+                return;
+            }
+        }
+        portals.add(at.clone());
+    }
+
+    /** True when a portal of the match is known within this many blocks, sideways, of a spot. */
+    public boolean portalNear(Location at, int radius) {
+        for (Location known : portals) {
+            if (known.getWorld() == at.getWorld() && Math.hypot(known.getX() - at.getX(), known.getZ() - at.getZ()) <= radius) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPortalCreate(PortalCreateEvent event) {
+        double x = 0;
+        double y = 0;
+        double z = 0;
+        int count = 0;
+        for (org.bukkit.block.BlockState block : event.getBlocks()) {
+            if (block.getType() == Material.NETHER_PORTAL) {
+                x += block.getX() + 0.5;
+                y += block.getY();
+                z += block.getZ() + 0.5;
+                count++;
+            }
+        }
+        if (count > 0) {
+            portalAt(new Location(event.getWorld(), x / count, y / count, z / count));
+        }
+    }
+
+    /** A portal that was there before anyone lit it in this match (a world that outlives matches), and the one they come out of. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPortalUse(PlayerPortalEvent event) {
+        if (event.getCause() != org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.NETHER_PORTAL) {
+            return;
+        }
+        portalAt(event.getFrom());
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && player.getLocation().getBlock().getType() == Material.NETHER_PORTAL) {
+                portalAt(player.getLocation());
+            }
+        });
+    }
+
+    /**
+     * Where to aim a new portal so that it comes out well away from every bounty den: the spot
+     * itself, or that spot pushed straight away from a den that is too close.
+     */
+    public Location awayFromDens(Location to) {
+        Location out = to.clone();
+        for (int round = 0; round < 4; round++) {
+            Site close = null;
+            for (Zone zone : zones) {
+                for (Site site : zone.sites) {
+                    if (site.kind == Kind.DEN && site.world == out.getWorld()
+                            && Math.hypot(site.x + 0.5 - out.getX(), site.z + 0.5 - out.getZ()) < DEN_CLEAR + site.extent) {
+                        close = site;
+                    }
+                }
+            }
+            if (close == null) {
+                return out;
+            }
+            double dx = out.getX() - (close.x + 0.5);
+            double dz = out.getZ() - (close.z + 0.5);
+            double length = Math.hypot(dx, dz);
+            if (length < 1) {
+                double angle = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+                dx = Math.cos(angle);
+                dz = Math.sin(angle);
+                length = 1;
+            }
+            double far = DEN_CLEAR + close.extent + 6;
+            out.setX(close.x + 0.5 + dx / length * far);
+            out.setZ(close.z + 0.5 + dz / length * far);
+        }
+        return out;
+    }
+
+    /** True when a portal must not stand on this column: too close to a den, or on or against any other site. */
+    public boolean keepsClear(World world, int x, int z) {
+        for (Zone zone : zones) {
+            for (Site site : zone.sites) {
+                if (site.world == world && Math.hypot(site.x - x, site.z - z)
+                        < (site.kind == Kind.DEN ? DEN_CLEAR : 4) + site.extent) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** The top of the ground in this column, under any tree; null for water, lava or the void. */
@@ -852,7 +985,7 @@ public final class Sites implements Listener {
                 return null;
             }
         }
-        if (crowded(world, x, z, 0)) {
+        if (crowded(world, x, z, 0) || tooNear(kind, world, x, z, 0)) {
             return null;
         }
         Block ground;

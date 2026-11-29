@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /**
  * Where a new portal goes for a player leaving the Nether. The game's own rule is the free spot
@@ -36,14 +37,16 @@ final class PortalSites {
     }
 
     /** The block to aim at. The game must be given no radius to look around it. */
-    static Location choose(World world, Location to, Axis axis, int reach) {
+    static Location choose(World world, Location to, Axis axis, int reach, BiPredicate<Integer, Integer> taken) {
         List<int[]> around = around(to.getBlockX(), to.getBlockZ(), reach);
-        Location spot = inStronghold(world, to, axis, reach);
-        if (spot == null) {
+        // Columns where a portal must not go (a bounty den, a site) are left out.
+        around.removeIf(column -> taken.test(column[0], column[1]));
+        Location spot = inStronghold(world, to, axis, reach, taken);
+        if (spot == null && !around.isEmpty()) {
             spot = onSurface(world, around, axis);
         }
         if (spot == null) {
-            spot = forPlatform(world, around);
+            spot = forPlatform(world, around.isEmpty() ? around(to.getBlockX(), to.getBlockZ(), 0) : around);
         }
         spot.setYaw(to.getYaw());
         spot.setPitch(to.getPitch());
@@ -75,7 +78,7 @@ final class PortalSites {
     }
 
     /** The spot in a stronghold within reach that is nearest to where the game was aiming, or null. */
-    private static Location inStronghold(World world, Location to, Axis axis, int reach) {
+    private static Location inStronghold(World world, Location to, Axis axis, int reach, BiPredicate<Integer, Integer> taken) {
         int x = to.getBlockX();
         int z = to.getBlockZ();
         Set<BoundingBox> boxes = new HashSet<>();
@@ -99,7 +102,7 @@ final class PortalSites {
                 for (int pz = Math.max((int) box.getMinZ(), z - reach); pz <= z1; pz++) {
                     for (int py = (int) box.getMinY() + 1; py <= y1; py++) {
                         double distance = (px - x) * (px - x) + (pz - z) * (pz - z) + (py - to.getY()) * (py - to.getY());
-                        if (distance < nearest && fits(world, px, py, pz, axis)) {
+                        if (distance < nearest && !taken.test(px, pz) && fits(world, px, py, pz, axis)) {
                             nearest = distance;
                             best = new Location(world, px + 0.5, py, pz + 0.5);
                         }

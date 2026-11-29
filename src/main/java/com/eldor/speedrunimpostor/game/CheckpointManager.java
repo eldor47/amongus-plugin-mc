@@ -102,6 +102,11 @@ public final class CheckpointManager implements Listener {
         return checkpoint != null;
     }
 
+    /** Where players respawn now, or null before the first checkpoint. */
+    public Location location() {
+        return checkpoint == null ? null : checkpoint.clone();
+    }
+
     /** What the checkpoint is called, e.g. "the bastion". */
     public String label() {
         return label;
