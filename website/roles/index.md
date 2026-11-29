@@ -34,7 +34,7 @@ objectives. It shows whether the ability is ready, and why not when it is not.
 - **Morphling:** the head button beside it.
 - **Sneak + right-click with the tablet in your hand** presses the button without opening
   the tablet. Everyone carries a tablet, so nobody can tell from it who has a role.
-- **Sheriff:** the kill key, sneak + swap-hands (F).
+- **Sheriff and Poisoner:** the kill key, sneak + swap-hands (F).
 - **Sniper:** the crossbow in the inventory.
 - `/ability` does the same as the button, for anyone who would rather type.
 

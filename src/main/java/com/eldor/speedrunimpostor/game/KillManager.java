@@ -83,7 +83,22 @@ public final class KillManager {
         // The Sheriff can aim at anyone. That is the risk.
         List<PlayerData> candidates = new ArrayList<>(sheriff ? game.living() : game.livingCrew());
         candidates.remove(pd);
+        boolean poisoner = !sheriff && pd.special == SpecialRole.POISONER;
+        if (poisoner) {
+            // Somebody already poisoned is not worth the kill.
+            candidates.removeIf(other -> plugin.roles().poisons().isPoisoned(other.id));
+        }
         Player target = findTarget(player, candidates);
+        if (target == null && poisoner) {
+            // Said plainly, rather than "nobody in reach" with a crewmate standing right there.
+            List<PlayerData> all = new ArrayList<>(game.livingCrew());
+            all.remove(pd);
+            Player done = findTarget(player, all);
+            if (done != null) {
+                refuse(player, "<dark_green>" + game.get(done).name + " is already poisoned.", game.get(done).name + " is already poisoned");
+                return;
+            }
+        }
         if (target == null) {
             explain(player, candidates, sheriff ? "player" : "crewmate");
             return;
@@ -100,6 +115,10 @@ public final class KillManager {
             player.sendActionBar(Text.mm("<red><name> is protected. <gray>Your kill did nothing. Next in <time>.", "name", victim.name,
                     "time", Text.time(Math.max(0, pd.killReadyAt - game.elapsed()))));
             player.sendMessage(Text.prefixed("<red>Your kill on <name> was stopped by a Protector.", "name", victim.name));
+            return;
+        }
+        if (poisoner) {
+            plugin.roles().poisons().poison(player, pd, target);
             return;
         }
         strike(player, pd, target, "eliminated");

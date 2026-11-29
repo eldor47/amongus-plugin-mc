@@ -150,6 +150,7 @@ public final class RoleManager implements Listener {
     /** Snipers who have been told in chat how the crossbow works, and those who have fired it, in this match. */
     private final Set<UUID> sniperTold = new HashSet<>();
     private final Set<UUID> sniperFired = new HashSet<>();
+    private final Poisons poisons;
     private boolean traitorUsed;
     private BukkitTask fast;
 
@@ -158,6 +159,12 @@ public final class RoleManager implements Listener {
         this.crossbowKey = new NamespacedKey(plugin, "sniper_crossbow");
         this.boltKey = new NamespacedKey(plugin, "sniper_bolt");
         this.sizeKey = new NamespacedKey(plugin, "size");
+        this.poisons = new Poisons(plugin);
+    }
+
+    /** The Poisoner's kills that have not taken yet. */
+    public Poisons poisons() {
+        return poisons;
     }
 
     private Settings settings() {
@@ -224,7 +231,7 @@ public final class RoleManager implements Listener {
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
         List<SpecialRole> evil = new ArrayList<>();
-        for (SpecialRole role : List.of(SpecialRole.JANITOR, SpecialRole.SNIPER, SpecialRole.WRAITH, SpecialRole.UNDERDOG, SpecialRole.MORPHLING)) {
+        for (SpecialRole role : List.of(SpecialRole.JANITOR, SpecialRole.SNIPER, SpecialRole.WRAITH, SpecialRole.UNDERDOG, SpecialRole.MORPHLING, SpecialRole.POISONER)) {
             // An Underdog with no partner to outlive would have a role that does nothing.
             if (enabled(role) && !(role == SpecialRole.UNDERDOG && game.impostors().size() < 2)) {
                 evil.add(role);
@@ -328,6 +335,7 @@ public final class RoleManager implements Listener {
         startRoles = List.of();
         sniperTold.clear();
         sniperFired.clear();
+        poisons.reset();
         for (UUID id : new ArrayList<>(walks.keySet())) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {
@@ -369,6 +377,11 @@ public final class RoleManager implements Listener {
                 player.sendMessage(Text.mm(settings().protectorAlive ? "<gray> - If you are eliminated you keep it: <white>/ability</white> lists the players to protect."
                         : "<gray> - It only works once you are out of the match: <white>/ability</white> then lists the players to protect."));
             }
+            if (pd.special == SpecialRole.POISONER) {
+                player.sendMessage(Text.mm("<gray> - They fall <white><time></white> after your kill, wherever they are by then. For the last <white><warn></white> they hear their heart and know they are poisoned, never by whom. "
+                        + "A meeting called before then: they fall in their seat as it opens.",
+                        "time", Text.time(settings().poisonDelay), "warn", Text.time(settings().poisonWarning)));
+            }
             if (pd.special == SpecialRole.MORPHLING && plugin.game().elapsed() < settings().morphUnlock) {
                 player.sendMessage(Text.mm("<gray> - It unlocks <white><time></white> into the match.", "time", Text.time(settings().morphUnlock)));
             }
@@ -404,6 +417,10 @@ public final class RoleManager implements Listener {
     /** Once per match second while the run is on. */
     void tick() {
         GameManager game = plugin.game();
+        poisons.tick();
+        if (!game.isRunning()) {
+            return;
+        }
         for (PlayerData pd : game.participants()) {
             Player player = pd.player();
             if (player == null) {
@@ -517,6 +534,7 @@ public final class RoleManager implements Listener {
 
     /** This player has just left the living, and is about to be made a ghost. */
     void onEliminated(PlayerData pd) {
+        poisons.forget(pd.id);
         Player player = pd.player();
         if (player != null) {
             endWalk(player, null);

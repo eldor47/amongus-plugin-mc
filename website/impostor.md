@@ -107,6 +107,7 @@ named under the IMPOSTOR title at the start, and **My role** on the tablet tells
 | [Wraith](/roles/wraith) | Leave your body standing and walk unseen for 20 seconds |
 | [Morphling](/roles/morphling) | Wear another player's skin and name for 30 seconds |
 | [Underdog](/roles/underdog) | A much shorter kill cooldown once you are the last impostor |
+| [Poisoner](/roles/poisoner) | Your kill poisons: they fall 30 seconds later, wherever they are, even at a meeting |
 | [Traitor](/roles/traitor) | Not dealt at the start: a crewmate who turns impostor when the impostors are gone early |
 
 A role with a button has it on the tablet's objectives row. **Sneak + right-click** with the

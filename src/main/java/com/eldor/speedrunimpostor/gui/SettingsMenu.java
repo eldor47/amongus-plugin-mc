@@ -862,6 +862,7 @@ public final class SettingsMenu {
             case WRAITH -> Material.PHANTOM_MEMBRANE;
             case UNDERDOG -> Material.BONE;
             case MORPHLING -> Material.ARMOR_STAND;
+            case POISONER -> Material.SPIDER_EYE;
             case TRAITOR -> Material.GOLDEN_SWORD;
             case SHERIFF -> Material.BOW;
             case TRACKER -> Material.COMPASS;

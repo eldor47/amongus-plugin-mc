@@ -60,6 +60,16 @@ export const ROLES = [
     ],
   },
   {
+    id: 'poisoner', name: 'Poisoner', side: 'impostor', item: 'spider_eye',
+    tagline: 'Their kill poisons: the victim falls half a minute later, wherever they are.',
+    facts: [
+      ['Use', 'The ordinary kill: sneak + F, or /eliminate'],
+      ['Falls', '30 seconds after the touch; a meeting does not save them'],
+      ['Warning', 'The victim hears their heart for the last 10 seconds'],
+      ['Setting', 'roles.poisoner'],
+    ],
+  },
+  {
     id: 'traitor', name: 'Traitor', side: 'impostor', item: 'fermented_spider_eye',
     tagline: 'A crewmate who turns when the impostors are out too early.',
     facts: [

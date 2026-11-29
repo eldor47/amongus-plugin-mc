@@ -65,6 +65,7 @@ each other directly; there is no event bus between them.
 | `PlayerData`, `Role`, `GameState` | One participant's state; the two roles; the four match states |
 | `SabotageGames` | The sabotages that are small games: Halloween, Hot Potato, Sniper, Need for Speed and Tag. `SabotageManager` starts and ends them; a death here is an ordinary one |
 | `KillManager` | The impostor's kill and the Sheriff's shot: target choice, range, line of sight, cooldown |
+| `Poisons` | The Poisoner's kills that have not taken yet (owned by `RoleManager`): the heartbeat of the last seconds, the fall where the victim is, and at a meeting the fall in the seat (`meetingStarted`, a moment after everyone is seated) with the body cleared when it ends |
 | `RoleManager` | The special roles (`SpecialRole`): who is dealt which, what an admin asked for, the Janitor's clean, the Sniper's crossbow, the Wraith's walk, the Tracker's arrow, the Protector's protection (`blocked`, asked before every kill), the Traitor's turn, and the tablet's ability button (`button`, `quickUse`) |
 | `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |

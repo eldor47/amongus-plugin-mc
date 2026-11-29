@@ -438,6 +438,15 @@ public final class MeetingManager {
             startVoting();
         }
         plugin.hud().update();
+        // The poisoned fall in their seats, a moment after everyone has sat down.
+        plugin.roles().poisons().meetingStarted();
+    }
+
+    /** A player who has just fallen at the meeting: their vote, and the votes for them, are gone. */
+    void forgetVoter(UUID player) {
+        votes.remove(player);
+        votes.values().removeIf(player::equals);
+        ready.remove(player);
     }
 
     private void calm(Player player) {
@@ -998,6 +1007,7 @@ public final class MeetingManager {
     private void finish(boolean resume) {
         GameManager game = plugin.game();
         active = false;
+        plugin.roles().poisons().meetingEnded();
         if (frozeWorld) {
             Bukkit.getServerTickManager().setFrozen(false);
             frozeWorld = false;

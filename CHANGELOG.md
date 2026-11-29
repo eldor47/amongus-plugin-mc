@@ -4,6 +4,38 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-29: version 1.7.1
+
+Version 1.7.0 is tagged and its jar kept; this one is `speedrunimpostor-1.7.1.jar`. Remove the
+older jar from `plugins` when you upload it. One restart.
+
+### Added
+- **The Poisoner**, a new impostor role. Their kill poisons instead: the victim falls 30
+  seconds later, wherever they are by then, and leaves a body as after any kill. For the last
+  10 seconds the victim hears their heart and is told they are poisoned, never by whom. A
+  meeting does not save them: they collapse in their seat a moment after it opens, everyone is
+  told they were poisoned, and the body lies in the meeting room until the meeting ends. What
+  they carried falls where they stood before it. A crewmate already poisoned cannot be
+  poisoned again; a protection on the victim at the touch stops it; the poison works on after
+  the Poisoner is out. It is on by default. A host `config.yml` without it deals it all the
+  same, with these times; to change them, add:
+
+```yaml
+roles:
+  poisoner:
+    enabled: true
+    delay-seconds: 30
+    warning-seconds: 10
+```
+
+### Tested
+- With bots, on a flat world, with the poison set to 12 seconds: the victim stays standing
+  and is told nothing at first; the heartbeat is sent to the victim only, from the warning on;
+  a second kill on them does nothing and says why; they fall on time with a body where they
+  stood; poisoned and then called to a meeting, they sit down alive and fall in their seat a
+  moment later, with the body in the meeting room and their things where they stood; the body
+  is gone when the meeting ends and the match goes on.
+
 ## 2026-11-28: version 1.7.0
 
 Version 1.6.19.1 is tagged and its jar kept; this one is `speedrunimpostor-1.7.0.jar` (it was numbered 1.6.20 for a day; the two are the same).

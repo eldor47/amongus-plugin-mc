@@ -19,6 +19,8 @@ public enum SpecialRole {
             "Once you are the last impostor alive, your kill cooldown is much shorter."),
     MORPHLING("Morphling", Role.IMPOSTOR,
             "Wear another player's skin and name for a while: the head button on your tablet. Nobody is told, and a meeting ends it."),
+    POISONER("Poisoner", Role.IMPOSTOR,
+            "Your kill does not drop them: it poisons them, and they fall a little later, wherever they are by then. A meeting does not save them."),
     /** Never dealt at the start: a crewmate becomes one when the impostors are out early. */
     TRAITOR("Traitor", Role.IMPOSTOR,
             "The impostors are gone and you have taken their place. You kill and sabotage as they did."),

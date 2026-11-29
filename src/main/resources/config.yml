@@ -368,6 +368,14 @@ roles:
   # further down.
   morphling:
     enabled: true
+  # Poisoner: their kill poisons instead, on the usual kill cooldown. The poisoned falls
+  # delay-seconds later, wherever they are by then, and leaves a body as after any kill. For the
+  # last warning-seconds they hear their heart and are told they are poisoned, never by whom. A
+  # meeting that opens first does not save them: they fall in their seat a moment after it opens.
+  poisoner:
+    enabled: true
+    delay-seconds: 30
+    warning-seconds: 10
   # Traitor: not dealt at the start. When no impostor is left before until-minute and at least
   # min-crew crewmates are alive, one of them becomes an impostor, once per match. Without it
   # the match is over there (match.crew-wins-when-impostors-gone) or goes on with no impostor.

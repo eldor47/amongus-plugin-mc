@@ -225,6 +225,8 @@ public final class Settings {
     public double wraithRange;
     public int wraithCooldown;
     public int underdogCooldown;
+    public int poisonDelay;
+    public int poisonWarning;
     public int sheriffCooldown;
     public int trackerUpdate;
     public int trackerSwitch;
@@ -440,6 +442,8 @@ public final class Settings {
         wraithRange = Math.max(5.0, c.getDouble("roles.wraith.range", 40.0));
         wraithCooldown = Math.max(0, c.getInt("roles.wraith.cooldown-seconds", 120));
         underdogCooldown = Math.max(0, c.getInt("roles.underdog.cooldown-seconds", 20));
+        poisonDelay = Math.max(0, c.getInt("roles.poisoner.delay-seconds", 30));
+        poisonWarning = Math.max(0, Math.min(poisonDelay, c.getInt("roles.poisoner.warning-seconds", 10)));
         sheriffCooldown = Math.max(0, c.getInt("roles.sheriff.cooldown-seconds", 45));
         trackerUpdate = Math.max(1, c.getInt("roles.tracker.update-seconds", 5));
         trackerSwitch = Math.max(0, c.getInt("roles.tracker.switch-cooldown-seconds", 60));
