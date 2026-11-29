@@ -6,7 +6,7 @@
 
     <groupId>com.eldor</groupId>
     <artifactId>speedrunimpostor</artifactId>
-    <version>1.6.18.2</version>
+    <version>1.6.19</version>
     <packaging>jar</packaging>
 
     <name>SpeedrunImpostor</name>

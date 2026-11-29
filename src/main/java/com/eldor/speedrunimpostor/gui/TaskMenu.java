@@ -27,6 +27,8 @@ public final class TaskMenu implements ClickMenu {
 
     private Inventory inventory;
     private final Map<Integer, Runnable> actions = new HashMap<>();
+    /** What a shift-click does where it is not what a click does: swapping the Parkour House task. */
+    private final Map<Integer, Runnable> shiftActions = new HashMap<>();
 
     @Override
     public Inventory getInventory() {
@@ -36,6 +38,12 @@ public final class TaskMenu implements ClickMenu {
     @Override
     public Runnable actionAt(int slot) {
         return actions.get(slot);
+    }
+
+    @Override
+    public Runnable actionAt(int slot, org.bukkit.event.inventory.ClickType click, Player player) {
+        Runnable shifted = click.isShiftClick() ? shiftActions.get(slot) : null;
+        return shifted != null ? shifted : actions.get(slot);
     }
 
     public static void open(SpeedrunImpostorPlugin plugin, Player player) {
@@ -137,7 +145,8 @@ public final class TaskMenu implements ClickMenu {
                     lore.add(Icons.line("<dark_gray><away>", "away", Sites.away(player.getLocation(), task.site)));
                     lore.add(Icons.line("<gray>" + SitesMenu.about(task.site.kind)));
                     if (task.site.kind == Sites.Kind.PARKOUR && tasks.sites().parkour().teleports()) {
-                        lore.add(Icons.line("<green>/parkour <gray>takes you there, and back afterwards."));
+                        lore.add(Icons.line("<green><bold>Click to go there</bold> <gray>(stand still for a moment), and you are"));
+                        lore.add(Icons.line("<gray>brought back afterwards. <green>/parkour <gray>does the same."));
                     }
                 }
                 String pays = tasks.rewardAbout(task.def.difficulty);
@@ -150,8 +159,9 @@ public final class TaskMenu implements ClickMenu {
                 }
                 lore.add(Icons.line("<gray>Finishing it gets you a new task."));
                 if (swaps) {
+                    boolean house = task.site != null && task.site.kind == Sites.Kind.PARKOUR && tasks.sites().parkour().teleports();
                     lore.add(Icons.line(swapWait > 0 ? "<dark_gray>You can swap a task again in " + Text.time(swapWait) + "."
-                            : "<green>Click to swap it for another task."));
+                            : house ? "<green>Shift-click to swap it for another task." : "<green>Click to swap it for another task."));
                 }
             }
             if (fake) {
@@ -160,10 +170,25 @@ public final class TaskMenu implements ClickMenu {
             // Each task shows the thing it is about: the item, the mob's spawn egg, the tool.
             ItemStack icon = Icons.item(overflow ? Material.PAPER : task.def.icon(), name, lore);
             TaskDef def = task.def;
-            menu.row(i, 0, 9, icon, hasPack, overflow || !swaps ? null : () -> {
+            Runnable swap = overflow || !swaps ? null : () -> {
                 plugin.tasks().swap(player, def);
                 open(plugin, player);
-            });
+            };
+            boolean house = !overflow && task.site != null && task.site.kind == Sites.Kind.PARKOUR && tasks.sites().parkour().teleports();
+            if (house) {
+                // The house is a trip away: a click takes them there, and a shift-click is the swap.
+                menu.row(i, 0, 9, icon, hasPack, () -> {
+                    player.closeInventory();
+                    plugin.tasks().sites().parkour().command(player, new String[0]);
+                });
+                if (swap != null) {
+                    for (int col = 0; col < 9; col++) {
+                        menu.shiftActions.put(MenuLayouts.slot(i, col), swap);
+                    }
+                }
+            } else {
+                menu.row(i, 0, 9, icon, hasPack, swap);
+            }
         }
 
         int percent = meter[1] <= 0 ? 0 : meter[0] * 100 / meter[1];

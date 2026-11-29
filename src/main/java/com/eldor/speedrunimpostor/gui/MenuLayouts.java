@@ -47,7 +47,7 @@ public final class MenuLayouts {
     public static final int SITES_COL = 1;
 
     // ---- sabotage menu: narrow cards, three to a row over the first five rows, a status line on the last ----
-    public static final int SABOTAGE_CARDS = 15;
+    public static final int SABOTAGE_CARDS = 18;
     public static final int SABOTAGE_STATUS_ROW = 5;
 
     // ---- confirmation screen: 4 rows ----
@@ -270,9 +270,13 @@ public final class MenuLayouts {
             canvas.text(row, MenuCanvas.GRID_LEFT + col * MenuCanvas.SLOT + 4,
                     HudFont.fit(ability.label(), VOTE_THIRD_WIDTH * MenuCanvas.SLOT - 7), ability.color());
         }
-        canvas.text(SABOTAGE_STATUS_ROW, MenuCanvas.GRID_LEFT + 4,
-                HudFont.fit(status, MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4), statusColor);
-        return canvas.finish("Sabotage", RED);
+        // With more than fifteen the cards take the bottom row too, and what they all share goes in the heading.
+        if (cards.size() <= 15) {
+            canvas.text(SABOTAGE_STATUS_ROW, MenuCanvas.GRID_LEFT + 4,
+                    HudFont.fit(status, MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4), statusColor);
+            return canvas.finish("Sabotage", RED);
+        }
+        return canvas.finish("Sabotage: " + status, statusColor);
     }
 
     /** Compass tiles fill left to right, nine to a row; this is the row of tile i, counted from the first row of tiles. */

@@ -70,6 +70,7 @@ public final class GhostManager {
             case KILLED -> "<red><bold>YOU HAVE BEEN ELIMINATED";
             case EJECTED -> "<red><bold>YOU WERE VOTED OUT";
             case DISCONNECTED -> "<red><bold>YOU WERE REMOVED";
+            case SABOTAGED -> "<red><bold>THE SABOTAGE GOT YOU";
         };
         player.showTitle(Title.title(Text.mm(headline), Text.mm("<gray>You are now a ghost."),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(800))));

@@ -843,6 +843,14 @@ public final class TaskManager implements Listener {
                 taskNote(player, "<gray>New task: <white><task></white> <dark_gray>(<level>)",
                         "task", task.def.name, "level", task.def.difficulty.display);
             }
+            if (task.site != null && task.site.kind == Sites.Kind.PARKOUR && sites.parkour().teleports()) {
+                // The house is far off and found by a command few know: a button for it.
+                player.sendMessage(Text.prefixed("<gray>Your task is at the Parkour House. ")
+                        .append(net.kyori.adventure.text.Component.text("[Take me there]", net.kyori.adventure.text.format.NamedTextColor.GREEN)
+                                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/parkour"))
+                                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(
+                                        Text.mm("<gray>Stand still for a moment and you are taken there; you come back when you finish. Also /parkour, or the task in the tablet.")))));
+            }
         }
     }
 

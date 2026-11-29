@@ -4,6 +4,45 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.19
+
+Version 1.6.18.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.19.jar`.
+Remove the older jar from `plugins` when you upload it. One restart. The new sabotages are
+on with their defaults even when your `config.yml` does not mention them; to change their
+times, use `/impostor settings` (Sabotages) or add them to the file as in the shipped one.
+
+### Added
+- **Build Up**, a sabotage that eliminates: every crewmate has 2 minutes to get 100 blocks
+  higher than where they stood (in the Nether never above Y 120), or is out. A bar gives each
+  player the height to reach. Once a match, unlocks at 15:00. The impostors see a height too
+  but are not hurt.
+- **Reactor Meltdown**, the other one that eliminates: two players must stand at the Depot
+  and the Signal Fire at the same time within 90 seconds, or every crewmate at neither is
+  out. Once a match, unlocks at 20:00. No emergency meeting can be called while either runs.
+- **Clean-ups**: Spill at the Depot (4:30), Smothered Signal Fire (6:30) and Cave-in at the
+  Dig Site (7:30). The site fills with junk and two mobs; until the crew has cleared it all,
+  no portal works and everyone is slowed. A meeting does not end it.
+- **The Parkour House is easier to get to.** A click on the parkour task in the tablet takes
+  you there (shift-click swaps it), and whoever is given the task gets a green **[Take me
+  there]** in chat. `/parkour` still works.
+
+### Changed
+- **One line when sabotage begins**, not one per sabotage: impostors were told about each of
+  a dozen unlocks, about one a minute. The later ones simply appear in the menu.
+- **The sabotage menu shows only the sabotages that are switched on**, with up to 18 cards,
+  and what they share in the heading. The drawn menu with 18 cards has not been seen in a
+  real client yet.
+
+### Tested
+- With bots: the single unlock line; a Spill fills the Depot with 10 to 12 cobwebs and two
+  spiders, slows everyone, keeps a player in a portal from going through, and is clean only
+  once the cobwebs and the spiders are both gone; Build Up shows the height to reach, refuses
+  an emergency meeting, eliminates the player who stayed down and nobody who got up (even
+  after coming down), and cannot be used twice; Reactor Meltdown is not fixed by one spot,
+  is fixed by both, eliminates nobody then, and cannot be used twice; an admin's test that
+  runs out names who would have been out and eliminates nobody.
+- Not tested with bots: the click on the parkour task and the chat button.
+
 ## 2026-11-28: version 1.6.18.2
 
 Version 1.6.18.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.18.2.jar`.

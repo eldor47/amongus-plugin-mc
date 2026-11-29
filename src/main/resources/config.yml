@@ -298,6 +298,33 @@ sabotage:
       enabled: true
       unlock-seconds: 600
       duration-seconds: 60        # task progress is jammed for this long
+    # The clean-ups: a site of the set the crew is at fills with junk and a couple of mobs.
+    # Until every block of it is broken and the mobs are dead, no portal works and everyone
+    # (the impostors too) is slowed. A meeting does not end it.
+    spill:                        # the Depot: cobwebs and spiders
+      enabled: true
+      unlock-seconds: 270
+      slowness-level: 1
+    smother:                      # the Signal Fire: gravel and husks
+      enabled: true
+      unlock-seconds: 390
+      slowness-level: 1
+    cave-in:                      # the Dig Site: cobblestone and cave spiders
+      enabled: true
+      unlock-seconds: 450
+      slowness-level: 1
+    # Once a match each, and deadly: whoever fails them is eliminated for good. While one is on,
+    # nobody can call an emergency meeting (a body can still be reported, which ends it).
+    build-up:                     # every crewmate has to get this many blocks higher than where they stood
+      enabled: true
+      unlock-seconds: 900
+      duration-seconds: 120
+      blocks: 100                 # in the Nether never above Y 120, under the bedrock roof
+      affect-impostor: false      # false = the impostors are shown a height too but nothing happens to them
+    reactor:                      # Reactor Meltdown: two players at the Depot and the Signal Fire at once
+      enabled: true
+      unlock-seconds: 1200
+      duration-seconds: 90        # every crewmate standing at neither when this runs out is eliminated
 
 # Special roles. A role is something a player is on top of being a crewmate or an impostor.
 # Each one can be switched off here, or with /impostor roles <name> <on|off>.

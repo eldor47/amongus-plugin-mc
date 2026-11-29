@@ -322,6 +322,9 @@ public final class MeetingManager {
         if (!game.isRunning()) {
             return "<red>You cannot call a meeting right now.";
         }
+        if (plugin.sabotage().blocksMeetings()) {
+            return "<red>No emergency meetings during " + plugin.sabotage().active().display + ". Deal with it first.";
+        }
         if (callsLeft(caller) <= 0) {
             return settings.meetingsPerPlayer > 0
                     ? "<red>You have already used your emergency meeting" + (settings.meetingsPerPlayer > 1 ? "s" : "") + " this match."

@@ -55,14 +55,20 @@ public final class SabotageManager {
                 "Everyone's iron crumbles away."),
         EARTHQUAKE("earthquake", "earthquake", "Earthquake", "Quake", Material.COBBLED_DEEPSLATE, 240, 20, false, false, true,
                 "Digging, walking and hitting all get weaker."),
+        SPILL("spill", "spill", "Spill at the Depot", "Spill", Material.COBWEB, 270, 0, true, false, true,
+                "The Depot fills with cobwebs and spiders. No portal works and everyone is slowed until the crew cleans it up."),
         TAG("tag", "tag", "Tag", "Tag", Material.LEAD, 300, 30, false, true, true,
                 "One player is it and passes it on with a hit. Whoever is it at the end dies."),
         SPAWNER_LOCKDOWN("spawner-lockdown", "lockdown", "Spawner Lockdown", "Lockdown", Material.SPAWNER, 330, 300, false, false, true,
                 "Blaze spawners stop working."),
+        SMOTHER("smother", "smother", "Smothered Signal Fire", "Smother", Material.GRAVEL, 390, 0, true, false, true,
+                "The Signal Fire is buried in gravel, with husks. No portal works and everyone is slowed until the crew cleans it up."),
         HOT_POTATO("hot-potato", "potato", "Hot Potato", "Potato", Material.BAKED_POTATO, 360, 5, false, true, true,
                 "Everyone has to drop the potato in their hand before it blows up."),
         SNIPER("sniper", "sniper", "Sniper! Get Down!", "Sniper", Material.SPYGLASS, 420, 2, false, true, true,
                 "Crouch before the shot, or be sniped."),
+        CAVE_IN("cave-in", "cavein", "Cave-in at the Dig Site", "Cave-in", Material.COBBLESTONE, 450, 0, true, false, true,
+                "The Dig Site caves in, with cave spiders. No portal works and everyone is slowed until the crew cleans it up."),
         CHAOS("chaos", "chaos", "Chaos", "Chaos", Material.ENDER_PEARL, 480, 0, true, true, true,
                 "Scatters every living player a short distance."),
         SPEED("need-for-speed", "speed", "Need for Speed", "Speed", Material.SUGAR, 540, 15, false, true, true,
@@ -70,7 +76,11 @@ public final class SabotageManager {
         SCRAMBLE("scramble", "scramble", "Identity Scramble", "Scramble", Material.ARMOR_STAND, 600, 30, false, true, false,
                 "Everyone swaps skins and name tags."),
         RESOURCE_CRISIS("resource-crisis", "crisis", "Resource Crisis", "Crisis", Material.CHEST, 600, 60, false, false, true,
-                "Jams all task progress.");
+                "Jams all task progress."),
+        BUILD_UP("build-up", "buildup", "Build Up", "Build Up", Material.SCAFFOLDING, 900, 120, false, false, true,
+                "Every crewmate has to get 100 blocks higher in time, or is eliminated. Once a match."),
+        REACTOR("reactor", "reactor", "Reactor Meltdown", "Reactor", Material.RESPAWN_ANCHOR, 1200, 90, false, false, true,
+                "Two players must hold the Depot and the Signal Fire at once, or every crewmate at neither is eliminated. Once a match.");
 
         public final String configKey;
         /** The short name typed after /sabotage. */
@@ -144,6 +154,8 @@ public final class SabotageManager {
     private final SpeedrunImpostorPlugin plugin;
     /** The sabotages that are small games: Halloween, Hot Potato, Sniper, Need for Speed, Tag. */
     private final SabotageGames games;
+    /** Build Up, the meltdown and the clean-ups. */
+    private final Crises crises;
     private final Set<SabotageType> announced = EnumSet.noneOf(SabotageType.class);
     private SabotageType active;
     private int activeUntil;
@@ -162,14 +174,25 @@ public final class SabotageManager {
     public SabotageManager(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
         this.games = new SabotageGames(plugin);
+        this.crises = new Crises(plugin);
     }
 
     public SabotageGames games() {
         return games;
     }
 
+    public Crises crises() {
+        return crises;
+    }
+
+    /** True while the emergency button may not be pressed: Build Up or a meltdown is on. */
+    public boolean blocksMeetings() {
+        return crises.blocksMeetings(active);
+    }
+
     public void reset() {
         games.reset();
+        crises.reset();
         announced.clear();
         active = null;
         activeUntil = 0;
@@ -313,6 +336,8 @@ public final class SabotageManager {
             }
             if (elapsed < ability.unlockSeconds) {
                 lines.add(Component.text(type.card + " " + Text.time(ability.unlockSeconds - elapsed) + "\n", NamedTextColor.GRAY));
+            } else if (crises.used(type)) {
+                lines.add(Component.text(type.card + " used\n", NamedTextColor.GRAY));
             } else if (ready) {
                 lines.add(Component.text("> " + type.display + "\n", NamedTextColor.DARK_RED)
                         .clickEvent(ClickEvent.runCommand("/sabotage " + type.command))
@@ -340,7 +365,7 @@ public final class SabotageManager {
 
     public boolean unlocked(SabotageType type) {
         Settings.Ability ability = plugin.settings().ability(type);
-        return ability.enabled && plugin.game().elapsed() >= ability.unlockSeconds;
+        return ability.enabled && plugin.game().elapsed() >= ability.unlockSeconds && !crises.used(type);
     }
 
     public int unlockedCount() {
@@ -400,24 +425,31 @@ public final class SabotageManager {
         if (active == SabotageType.TAG) {
             games.tick(activeLeft());
         }
+        if (crises.tick(active, activeLeft(), active == null ? 1 : plugin.settings().ability(active).durationSeconds)) {
+            // The crew dealt with it before its time was up.
+            SabotageType over = active;
+            active = null;
+            crises.finish(over, false);
+            plugin.hud().update();
+        }
         boolean first = announced.isEmpty();
         boolean unlockedSomething = false;
         for (SabotageType type : SabotageType.values()) {
             Settings.Ability ability = plugin.settings().ability(type);
             if (ability.enabled && now >= ability.unlockSeconds && announced.add(type) && ability.unlockSeconds > 0) {
                 unlockedSomething = true;
-                for (PlayerData imp : plugin.game().impostors()) {
-                    Player player = imp.player();
-                    if (player != null && (imp.alive || ghostMay(imp))) {
-                        player.sendMessage(Text.prefixed("<red>New sabotage unlocked: <white><name></white>. <gray>Use /sabotage.", "name", type.display));
-                        player.playSound(player.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 0.7f);
-                    }
-                }
             }
         }
-        // Everyone is told when sabotages begin. The later unlocks are the impostors' business.
+        // The first unlock is news for everyone; the impostors hear it once, and the later ones simply appear in their menu.
         if (unlockedSomething && first) {
             plugin.game().broadcast(Text.prefixed("<dark_red>The impostor can sabotage from now on. Stay alert."));
+            for (PlayerData imp : plugin.game().impostors()) {
+                Player player = imp.player();
+                if (player != null && (imp.alive || ghostMay(imp))) {
+                    player.sendMessage(Text.prefixed("<red>You can sabotage now: <white>/sabotage</white>. <gray>More sabotages unlock as the match goes on; the menu shows them."));
+                    player.playSound(player.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 0.7f);
+                }
+            }
         }
         tickGhosts();
     }
@@ -476,6 +508,11 @@ public final class SabotageManager {
             player.sendMessage(Text.prefixed("<red>Sabotage is on cooldown for <time>.", "time", Text.time(wait)));
             return;
         }
+        String refusal = crises.refusal(type, false);
+        if (refusal != null) {
+            player.sendMessage(Text.prefixed(refusal));
+            return;
+        }
 
         count++;
         // The living and the eliminated impostors each wait on their own clock.
@@ -507,6 +544,11 @@ public final class SabotageManager {
                     : "<red>Start a match first: <white>/impostor start force"));
             return;
         }
+        String refusal = crises.refusal(type, true);
+        if (refusal != null) {
+            sender.sendMessage(Text.prefixed(refusal));
+            return;
+        }
         clearEffects();
         apply(type, true);
         sender.sendMessage(Text.prefixed("<gray>Test: <white><name></white> triggered for every living player. "
@@ -517,6 +559,7 @@ public final class SabotageManager {
     /** Applies the effect and tells everyone. */
     private void apply(SabotageType type, boolean everyone) {
         GameManager game = plugin.game();
+        String extra = null;
         Settings.Ability ability = plugin.settings().ability(type);
         int ticks = ability.durationSeconds * 20;
         switch (type) {
@@ -547,6 +590,7 @@ public final class SabotageManager {
                 // Nothing to do now: spawners are refused while this is the active sabotage.
             }
             case PUMPKINS, HOT_POTATO, SNIPER, SPEED, TAG -> games.start(type, targets(type, everyone), Math.max(1, ability.durationSeconds));
+            case BUILD_UP, REACTOR, SPILL, SMOTHER, CAVE_IN -> extra = crises.start(type, everyone);
         }
         boolean lasting = !type.instant && ability.durationSeconds > 0;
         if (lasting) {
@@ -568,11 +612,18 @@ public final class SabotageManager {
                     Text.mm("<yellow>Stand still and you explode <gray>" + duration.trim()), 3);
             case TAG -> game.broadcastTitle(Text.mm("<red><bold>TAG!"), Text.mm(tagged == null ? "<yellow>Nobody is it"
                     : "<white><name></white> <yellow>is it <gray>" + duration.trim(), "name", tagged == null ? "" : tagged), 3);
+            case BUILD_UP -> game.broadcastTitle(Text.mm("<red><bold>BUILD UP!"),
+                    Text.mm("<yellow>Get high, or be eliminated <gray>" + duration.trim()), 3);
+            case REACTOR -> game.broadcastTitle(Text.mm("<red><bold>REACTOR MELTDOWN"),
+                    Text.mm("<yellow>Hold the Depot and the Signal Fire <gray>" + duration.trim()), 3);
             default -> game.broadcastTitle(Text.mm("<dark_red><bold>SABOTAGE"),
                     Text.mm("<red><name><gray><duration>", "name", type.display, "duration", duration), 3);
         }
         game.broadcast(Text.prefixed("<dark_red>Sabotage! <red><name></red><gray>: <desc><duration>", "name", type.display,
                 "desc", type.description, "duration", duration));
+        if (extra != null) {
+            game.broadcast(Text.prefixed(extra));
+        }
         Sfx sound = type == SabotageType.EARTHQUAKE ? Sfx.EARTHQUAKE : Sfx.SABOTAGE;
         for (Player online : Bukkit.getOnlinePlayers()) {
             sound.play(plugin, online);
@@ -647,6 +698,7 @@ public final class SabotageManager {
             case HIDDEN_NAMES -> plugin.hud().hideNametags(false);
             case SCRAMBLE -> plugin.disguises().endScramble();
             case PUMPKINS, HOT_POTATO, SNIPER, SPEED, TAG -> games.finish(type, ranOut);
+            case BUILD_UP, REACTOR -> crises.finish(type, ranOut);
             default -> {
             }
         }
@@ -682,15 +734,22 @@ public final class SabotageManager {
         Menu menu = new Menu();
         if (plugin.pack().has(player)) {
             // Drawn menu: a card per ability, three to a row, the whole card clickable, and one status line.
-            List<MenuLayouts.AbilityCard> cards = new ArrayList<>();
+            // Only the sabotages this server has: there are more of them than the menu has cards.
+            List<SabotageType> shown = new ArrayList<>();
             for (SabotageType type : SabotageType.values()) {
+                if (plugin.settings().ability(type).enabled) {
+                    shown.add(type);
+                }
+            }
+            List<MenuLayouts.AbilityCard> cards = new ArrayList<>();
+            for (SabotageType type : shown) {
                 cards.add(card(type));
             }
             String[] overall = overall();
             menu.inventory = Bukkit.createInventory(menu, 54, Icons.title(MenuLayouts.sabotage(plugin.pack().font(), cards,
                     overall[0], Integer.parseInt(overall[1]))));
             int card = 0;
-            for (SabotageType type : SabotageType.values()) {
+            for (SabotageType type : shown) {
                 if (card >= MenuLayouts.SABOTAGE_CARDS) {
                     break;
                 }
@@ -735,7 +794,7 @@ public final class SabotageManager {
         if (!ability.enabled) {
             return new MenuLayouts.AbilityCard(type.card, MenuLayouts.FAINT, false);
         }
-        if (plugin.game().elapsed() < ability.unlockSeconds) {
+        if (plugin.game().elapsed() < ability.unlockSeconds || crises.used(type)) {
             return new MenuLayouts.AbilityCard(type.card, MenuLayouts.DIM, false);
         }
         if (active != null) {
@@ -769,6 +828,9 @@ public final class SabotageManager {
         int elapsed = plugin.game().elapsed();
         if (elapsed < ability.unlockSeconds) {
             return "<yellow>Locked - unlocks in " + Text.time(ability.unlockSeconds - elapsed);
+        }
+        if (crises.used(type)) {
+            return "<dark_gray>Used - once a match";
         }
         if (active != null) {
             return "<yellow>Waiting - " + active.display + " is active";

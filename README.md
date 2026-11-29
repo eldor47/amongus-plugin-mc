@@ -422,8 +422,12 @@ The server runs in online mode, so each tester needs their own Minecraft account
 ## Sabotages
 
 One at a time, with a shared cooldown (`sabotage.cooldown-seconds`, 2 minutes). Each unlocks
-at its own point in the match, the first after 2 minutes and the last after 10. Everyone is
-told when one is used, never by whom. A meeting ends whichever one is running.
+at its own point in the match, the first after 2 minutes and the last after 20. Everyone is
+told when one is used, never by whom. A meeting ends whichever one is running, except a
+clean-up, whose mess is still there afterwards.
+
+The impostors are told once, when the first sabotage unlocks; the later ones simply appear
+in their menu.
 
 | Sabotage | Unlocks | What it does |
 |---|---|---|
@@ -432,14 +436,19 @@ told when one is used, never by whom. A meeting ends whichever one is running.
 | Halloween | 3:00 | A carved pumpkin with Curse of Binding is stuck on every head for a minute |
 | Rust | 3:30 | Removes iron ingots, raw iron, nuggets and iron blocks from every inventory, the impostor's too. Tools, armour and buckets are safe |
 | Earthquake | 4:00 | Mining Fatigue III, Slowness II and Weakness for 20 seconds |
+| Spill at the Depot | 4:30 | The Depot fills with cobwebs and two spiders. See [Clean-ups](#clean-ups) |
 | Tag | 5:00 | One player is it and passes it on with a hit. Whoever is it after 30 seconds dies |
 | Spawner Lockdown | 5:30 | Blaze spawners produce nothing for 5 minutes |
+| Smothered Signal Fire | 6:30 | The Signal Fire is buried in gravel, with two husks. See [Clean-ups](#clean-ups) |
 | Hot Potato | 6:00 | A potato in everyone's hand. Drop it within 5 seconds, or it blows up |
 | Sniper! Get Down! | 7:00 | Anyone not crouching 2 seconds later is sniped |
+| Cave-in at the Dig Site | 7:30 | The Dig Site fills with cobblestone and two cave spiders. See [Clean-ups](#clean-ups) |
 | Chaos | 8:00 | Teleports every living player 6-16 blocks in a random direction |
 | Need for Speed | 9:00 | For 15 seconds, anyone who stands still for 3 seconds explodes |
 | Identity Scramble | 10:00 | Every living player wears another one's skin and name for 30 seconds. **Off by default** |
 | Resource Crisis | 10:00 | No task progress is recorded for 60 seconds |
+| Build Up | 15:00 | Every crewmate has 2 minutes to get 100 blocks higher, or is **eliminated**. Once a match. See [Build Up and Reactor Meltdown](#build-up-and-reactor-meltdown) |
+| Reactor Meltdown | 20:00 | Two players must stand at the Depot and the Signal Fire at once within 90 seconds, or every crewmate at neither is **eliminated**. Once a match |
 
 Times, lengths, effect levels, the Rust item list and the mobs Spawner Lockdown stops are all
 under `sabotage.abilities` in `config.yml`; `enabled: false` removes an ability.
@@ -449,15 +458,50 @@ the file always wins over a new default. To get the earlier ones, change the `un
 lines, or delete the whole `sabotage:` section from the file and the defaults above apply.
 
 In the tablet's sabotage menu each ability is a card, three to a row: red when it can be used
-now, dim while it is locked. The line under the cards shows what they share: the cooldown, or
-which one is running. The tooltip of a card has its full name, its description and its own
-unlock time.
+now, dim while it is locked or, for the once-a-match ones, used. Only the sabotages the server
+has switched on are shown. What they share (the cooldown, or which one is running) is in the
+heading. The tooltip of a card has its full name, its description and its own unlock time.
+
+### Clean-ups
+
+Spill at the Depot, Smothered Signal Fire and Cave-in at the Dig Site each leave one site of
+the set the crew is at in a mess: a dozen or so blocks of junk (cobwebs, gravel or
+cobblestone) and two mobs (spiders, husks or cave spiders). Everyone is told which site and
+where, and a bar at the top of the screen counts down what is left.
+
+- **Until it is clean, no portal works** (Nether or End) and everyone, the impostors too, has
+  Slowness (`slowness-level`). The run cannot move on.
+- **Clean** means every block of the junk broken and both mobs dead. The mobs are kept near
+  the site. Then everyone is told, and the portals work again.
+- **A meeting does not end it**, and there is no time limit. Only one site can be in a mess at
+  a time; the clean-ups do not block the other sabotages, which keep their cooldown.
+
+### Build Up and Reactor Meltdown
+
+The two that **eliminate**: whoever fails them is out for good, as if killed. Each can be
+used once a match. While either is on, nobody can call an emergency meeting; a body can still
+be reported, and that meeting ends it with nobody out.
+
+- **Build Up.** Every living crewmate has 2 minutes to get 100 blocks higher than where they
+  stood (`blocks`). In the Nether the height is never above Y 120, under the bedrock roof. A
+  bar at the top of each screen gives the height to reach and how far there is to go. Whoever
+  has got there once is safe, even after coming down again. The impostors are shown a height
+  too, so that they can be seen building, but nothing happens to them
+  (`affect-impostor: true` makes them build for real).
+- **Reactor Meltdown.** Everyone is told where the Depot and the Signal Fire of the set the
+  crew is at are. Two players standing at them, one at each, at the same time for 2 seconds
+  stabilise the reactor and nobody is out. If the 90 seconds run out first, every crewmate
+  who is not standing at either is eliminated. It cannot be picked when no set near the crew
+  has both sites.
+- An admin's test (`/impostor sabotage build-up` or `reactor`) eliminates nobody: it says who
+  would have been out.
 
 ### The ones that kill
 
 Tag, Hot Potato, Sniper and Need for Speed kill. That is always **an ordinary death**: the
-player respawns as after a fall or lava, at the checkpoint, after the usual wait. Nobody is
-eliminated by a sabotage, so they cost the crew time and nothing else. The death is announced
+player respawns as after a fall or lava, at the checkpoint, after the usual wait. These four
+eliminate nobody, so they cost the crew time and nothing else (Build Up and Reactor
+Meltdown are another matter, above). The death is announced
 in chat like any other ("Alex held the hot potato too long.").
 
 All five of the newer ones hit **the impostors too**. A player without a pumpkin or a potato
@@ -877,8 +921,10 @@ locator bar.
   reach the finish, and the task is done; the time it took is shown. Leaving the house, a
   pearl, an elytra or a mount ends the attempt, and it starts again at the start plate. The
   finish alone does nothing.
-- **There and back.** A player who holds the task is taken to the start plate with
-  `/parkour`, or with a click on the house in the tablet's list of sites. Two seconds after
+- **There and back.** A player who holds the task is taken to the start plate with a click
+  on the task in the tablet (shift-click swaps it), a click on the green **[Take me there]**
+  in chat when the task is given, `/parkour`, or a click on the house in the tablet's list of
+  sites. Two seconds after
   the finish they are back where they were. `/parkour` again, or walking out of the house,
   takes them back before that, and then there is a wait of 30 seconds before the next trip.
 - **It is not at once.** After `/parkour` the player stands still for three seconds, counted

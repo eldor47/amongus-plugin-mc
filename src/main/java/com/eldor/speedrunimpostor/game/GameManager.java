@@ -38,7 +38,7 @@ public final class GameManager {
 
     public enum Result { CREW_WIN, IMPOSTOR_WIN, JESTER_WIN, DRAW, ABORTED }
 
-    public enum Cause { KILLED, EJECTED, DISCONNECTED }
+    public enum Cause { KILLED, EJECTED, DISCONNECTED, SABOTAGED }
 
     private final SpeedrunImpostorPlugin plugin;
     private final Map<UUID, PlayerData> participants = new ConcurrentHashMap<>();
@@ -753,6 +753,8 @@ public final class GameManager {
         plugin.tasks().matchOver();
         plugin.seedVote().matchOver();
         plugin.sabotage().clearEffects();
+        // A site left in a mess is cleared, and its mobs taken away.
+        plugin.sabotage().crises().reset();
         plugin.disguises().reset();
         plugin.compass().reset();
         plugin.bodies().clearAll();

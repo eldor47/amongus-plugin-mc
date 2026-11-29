@@ -1313,6 +1313,44 @@ public final class Sites implements Listener {
         return found;
     }
 
+    /**
+     * The sites of these kinds, in this order, from the set with the most living players around
+     * it that has all of them; null when no set has.
+     */
+    public List<Site> busiestSet(Kind... kinds) {
+        List<Site> best = null;
+        int most = 0;
+        for (Zone zone : zones) {
+            if (!zone.ready) {
+                continue;
+            }
+            List<Site> found = new ArrayList<>();
+            for (Kind kind : kinds) {
+                zone.sites.stream().filter(site -> site.kind == kind).findFirst().ifPresent(found::add);
+            }
+            if (found.size() < kinds.length) {
+                continue;
+            }
+            int count = 0;
+            for (PlayerData pd : plugin.game().living()) {
+                Player player = pd.player();
+                if (player != null && player.getWorld() == zone.world && flat(player.getLocation(), zone.centre) <= reach) {
+                    count++;
+                }
+            }
+            if (count > most) {
+                most = count;
+                best = found;
+            }
+        }
+        return best;
+    }
+
+    /** True when this block is one of a site's own, which cannot be broken. */
+    public boolean owns(Block block) {
+        return owned.containsKey(Pos.of(block));
+    }
+
     /** The den of the set that has the most living players around it, or null. */
     Site busiestDen() {
         Site best = null;
