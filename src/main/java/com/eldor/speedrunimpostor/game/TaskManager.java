@@ -79,6 +79,8 @@ public final class TaskManager implements Listener {
         DELIVER, LIGHT, DIG, BOUNTY,
         /** Done at the Parkour House: get from its start plate to its finish plate. */
         PARKOUR,
+        /** Done at two sites: stand at one while anybody else stands at the other; carry a data disk from one to the other; lead a mob on a lead from one to the other. */
+        CALIBRATE, CARRY, ESCORT,
         /** Ghosts only: stay close to living players. */
         WATCH,
         /** Ghosts only: fly into a block. */
@@ -154,6 +156,13 @@ public final class TaskManager implements Listener {
         private boolean animal;
         /** BOUNTY: the mob, what it is called, and how it is made tougher than its kind. */
         EntityType mob;
+        /** CALIBRATE, CARRY, ESCORT: the site it starts at and the one it ends at. */
+        Sites.Kind from;
+        Sites.Kind to;
+        /** ESCORT: the mob on the lead. */
+        EntityType escort;
+        /** A crewmate who finishes it sends a firework up over the site; an impostor never does. */
+        public boolean visual;
         public String title;
         double health;
         String gear;
@@ -179,7 +188,7 @@ public final class TaskManager implements Listener {
 
         private boolean hasTargets() {
             return type == TaskType.PEARL || type == TaskType.WATCH || type == TaskType.LIGHT || type == TaskType.DIG
-                    || type == TaskType.PARKOUR
+                    || type == TaskType.PARKOUR || (from != null && to != null)
                     || mob != null || edible || hostile || animal || !materials.isEmpty() || !entities.isEmpty()
                     || !structures.isEmpty() || !dimensions.isEmpty();
         }
@@ -193,6 +202,7 @@ public final class TaskManager implements Listener {
         /** The kind of site this task is done at, or null for a task that is done anywhere. */
         public Sites.Kind site() {
             return switch (type) {
+                case CALIBRATE, CARRY, ESCORT -> from;
                 case DELIVER -> Sites.Kind.DEPOT;
                 case LIGHT -> Sites.Kind.FIRE;
                 case DIG -> Sites.Kind.DIG;
@@ -200,6 +210,16 @@ public final class TaskManager implements Listener {
                 case PARKOUR -> Sites.Kind.PARKOUR;
                 default -> null;
             };
+        }
+
+        /** ESCORT: the mob to lead, a pig unless the task names another; a strider in the Nether. */
+        EntityType escortMob() {
+            return escort != null ? escort : stage == Stage.NETHER ? EntityType.STRIDER : EntityType.PIG;
+        }
+
+        /** The second site of a task done at two, or null. */
+        public Sites.Kind secondSite() {
+            return SiteErrands.twoSites(type) ? to : null;
         }
 
         /** True for tasks that are finished by being somewhere rather than by doing something. */
@@ -249,6 +269,12 @@ public final class TaskManager implements Listener {
                     return Material.IRON_SHOVEL;
                 case PARKOUR:
                     return Material.GOLDEN_BOOTS;
+                case CALIBRATE:
+                    return Material.COMPARATOR;
+                case CARRY:
+                    return Material.MUSIC_DISC_13;
+                case ESCORT:
+                    return Material.LEAD;
                 case BOUNTY: {
                     Material egg = mob == null ? null : Material.matchMaterial(mob.name() + "_SPAWN_EGG");
                     return egg != null ? egg : Material.IRON_SWORD;
@@ -281,6 +307,19 @@ public final class TaskManager implements Listener {
         final Map<UUID, Integer> watched = new HashMap<>();
         /** WATCH: the seconds with the player being watched right now, 0 when there is none. */
         int watching;
+        /** CALIBRATE, CARRY, ESCORT: the site it ends at. */
+        public Sites.Site site2;
+        /** CALIBRATE: the seconds both sites have been held together. */
+        int held;
+        /** CARRY: the player has the disk. */
+        public boolean carrying;
+        /** ESCORT: the mob on the lead, or null before it is fetched. */
+        public UUID escort;
+
+        /** Where the player has to go next: the second site once the disk or the mob is with them. */
+        public Sites.Site target() {
+            return site2 != null && (carrying || escort != null) ? site2 : site;
+        }
 
         PlayerTask(TaskDef def) {
             this.def = def;
@@ -292,6 +331,7 @@ public final class TaskManager implements Listener {
     private final MatchStats stats;
     private final Sites sites;
     private final Bounties bounties;
+    private final SiteErrands errands;
     /** How often a new task is one for each kind of site, against the others. */
     private final Map<Sites.Kind, Integer> mix = new EnumMap<>(Sites.Kind.class);
     /** The same for tasks that are done anywhere. */
@@ -349,6 +389,7 @@ public final class TaskManager implements Listener {
         this.sites = new Sites(plugin, this);
         this.bounties = new Bounties(plugin, this);
         loadDefinitions();
+        this.errands = new SiteErrands(plugin);
     }
 
     // ------------------------------------------------------------------ config
@@ -370,6 +411,10 @@ public final class TaskManager implements Listener {
 
     public Bounties bounties() {
         return bounties;
+    }
+
+    public SiteErrands errands() {
+        return errands;
     }
 
     public void loadDefinitions() {
@@ -519,6 +564,19 @@ public final class TaskManager implements Listener {
         }
     }
 
+    /** A kind of site as tasks.yml names it, but not the Parkour House: null when it is none. */
+    private static Sites.Kind siteKind(Object name) {
+        if (name == null) {
+            return null;
+        }
+        for (Sites.Kind kind : Sites.Kind.values()) {
+            if (kind != Sites.Kind.PARKOUR && kind.configKey().equalsIgnoreCase(String.valueOf(name).trim())) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
     TaskDef parse(Map<?, ?> raw, String source) {
         String id = String.valueOf(raw.get("id"));
         TaskType type;
@@ -530,7 +588,7 @@ public final class TaskManager implements Listener {
         }
         int amount = raw.get("amount") instanceof Number number ? Math.max(1, number.intValue()) : 1;
         if (type == TaskType.FIND_STRUCTURE || type == TaskType.ENTER || type == TaskType.LIGHT || type == TaskType.DIG
-                || type == TaskType.PARKOUR) {
+                || type == TaskType.PARKOUR || SiteErrands.twoSites(type)) {
             amount = 1;
         }
         Stage stage = Stage.ANY;
@@ -585,6 +643,22 @@ public final class TaskManager implements Listener {
                 if (def.weapon == null || !def.weapon.isItem()) {
                     plugin.getLogger().warning(source + ": bounty '" + id + "': unknown weapon '" + raw.get("weapon") + "'.");
                     def.weapon = null;
+                }
+            }
+        }
+        def.visual = Boolean.TRUE.equals(raw.get("visual"));
+        if (SiteErrands.twoSites(type)) {
+            def.from = siteKind(raw.get("from"));
+            def.to = siteKind(raw.get("to"));
+            if (def.from == null || def.to == null || def.from == def.to) {
+                plugin.getLogger().warning(source + ": task '" + id + "' needs two different sites, \"from\" and \"to\" (depot, fire, dig or den); skipping.");
+                return null;
+            }
+            if (type == TaskType.ESCORT && raw.get("mob") != null) {
+                try {
+                    def.escort = EntityType.valueOf(String.valueOf(raw.get("mob")).trim().toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    plugin.getLogger().warning(source + ": task '" + id + "' has unknown mob '" + raw.get("mob") + "'; using a pig.");
                 }
             }
         }
@@ -735,6 +809,7 @@ public final class TaskManager implements Listener {
 
     /** The match is over: the bounties and the sites go, and in a world that stays the ground is put back. */
     void matchOver() {
+        errands.clear();
         bounties.reset();
         sites.clear(!plugin.worlds().hasWorlds());
     }
@@ -756,7 +831,7 @@ public final class TaskManager implements Listener {
 
     /** True when the list has a task that is done at this kind of site, which is why one is built. */
     boolean usesSite(Sites.Kind kind) {
-        return pool.stream().anyMatch(def -> def.site() == kind);
+        return pool.stream().anyMatch(def -> def.site() == kind || def.secondSite() == kind);
     }
 
     /** The bounties that fit a dimension right now. */
@@ -878,6 +953,7 @@ public final class TaskManager implements Listener {
             Sites.Kind kind = def.site();
             if (weights.getOrDefault(def.difficulty, 1) <= 0 || share(kind) <= 0 || def.id.equals(except) || !def.stage.fits(where)
                     || (kind != null && !open.containsKey(kind))
+                    || (def.secondSite() != null && (open.get(kind) == null || secondFor(player, open.get(kind), def.secondSite()) == null))
                     || (def.after != null && !specialDone.contains(def.after))
                     || pd.tasks.stream().anyMatch(task -> task.def.id.equals(def.id))
                     || finishedOnTheSpot(player, def)) {
@@ -913,10 +989,19 @@ public final class TaskManager implements Listener {
             if (def != null) {
                 PlayerTask task = new PlayerTask(def);
                 task.site = picked == null ? null : open.get(picked);
+                if (def.secondSite() != null) {
+                    task.site2 = secondFor(player, task.site, def.secondSite());
+                }
                 return task;
             }
         }
         return null;
+    }
+
+    /** The second site of a task that starts at this one: of the same set, or else the nearest of its kind. */
+    private Sites.Site secondFor(Player player, Sites.Site first, Sites.Kind kind) {
+        Sites.Site same = sites.sibling(first, kind);
+        return same != null ? same : sites.nearest(player.getLocation(), kind);
     }
 
     private int share(Sites.Kind kind) {
@@ -1212,6 +1297,8 @@ public final class TaskManager implements Listener {
                     task.progress = Math.min(task.def.amount, countItems(player, task.def));
                 } else if (task.def.isPlace() && reached(player, task.def, checkStructures)) {
                     advance(pd, task, 1);
+                } else if (SiteErrands.twoSites(task.def.type) && errands.tick(pd, player, task)) {
+                    advance(pd, task, 1);
                 }
                 if (!pd.tasks.contains(task)) {
                     continue;
@@ -1251,6 +1338,7 @@ public final class TaskManager implements Listener {
                 }
             }
         }
+        errands.sweep();
     }
 
     private int countItems(Player player, TaskDef def) {
@@ -1303,6 +1391,10 @@ public final class TaskManager implements Listener {
             return;
         }
         pd.tasksDone++;
+        if (task.def.visual && !pd.isImpostor()) {
+            // Seen by anyone around: the one thing an impostor's fake task cannot do.
+            errands.flare(task.site2 != null ? task.site2 : task.site);
+        }
         Player player = pd.player();
         if (player != null) {
             Component message = Text.prefixed("<green>Task complete: <white><task></white><fake>", "task", task.def.name,

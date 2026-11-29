@@ -85,7 +85,8 @@ public final class Tablet implements Listener {
     /** The tablet, the structure compass, a role's own item or a lobby runner's way back: things a player is not to lose or put away. */
     public boolean locked(ItemStack item) {
         return isTablet(item) || plugin.compass().isCompass(item) || plugin.roles().isRoleItem(item)
-                || (plugin.courses() != null && plugin.courses().isBackItem(item));
+                || (plugin.courses() != null && plugin.courses().isBackItem(item))
+                || (plugin.tasks() != null && plugin.tasks().errands().isDisk(item));
     }
 
     /** True when this player should be carrying a tablet right now. */

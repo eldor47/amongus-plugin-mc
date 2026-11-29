@@ -118,6 +118,10 @@ Your three tasks look just like the crew's and are done the same way, at the sam
 **never fill the crew meter**, but they still pay items. Doing them gives you a reason to be at
 a site, and a story for the meeting.
 
+**Careful with visual tasks.** A crewmate who finishes one sends a firework up over the site;
+yours never does, and your tablet says so. Finish one with somebody watching and the missing
+firework gives you away, so do those alone, or swap them.
+
 ## Meetings
 
 You vote like everyone else, and nothing on the ballot shows what you are. The others will ask

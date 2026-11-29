@@ -125,6 +125,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(tasks.sites(), this);
         Bukkit.getPluginManager().registerEvents(tasks.sites().parkour(), this);
         Bukkit.getPluginManager().registerEvents(tasks.bounties(), this);
+        Bukkit.getPluginManager().registerEvents(tasks.errands(), this);
         Bukkit.getPluginManager().registerEvents(locks, this);
         Bukkit.getPluginManager().registerEvents(pack, this);
         Bukkit.getPluginManager().registerEvents(tablet, this);

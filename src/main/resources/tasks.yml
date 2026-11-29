@@ -354,6 +354,15 @@ ghosts:
 #   LIGHT    light the Signal Fire          DIG      dig up the cache at the Dig Site and open it
 #   BOUNTY   kill the mob that waits at the Bounty Den
 #   PARKOUR  get from the start plate of the Parkour House to its finish plate
+# Types that are done at two sites, named with "from" and "to" (depot, fire, dig, den):
+#   CALIBRATE  stand at one of the two while anybody else alive stands at the other, for 3 seconds
+#   CARRY      a data disk is handed over at "from"; bring it to "to". Dying loses it
+#   ESCORT     a mob on a lead is handed over at "from"; lead it to "to". "mob" picks it (a pig,
+#              or a strider in the Nether, when left out). A snapped lead ties itself again when
+#              you come back to the mob; if it dies, fetch another at "from"
+# Any task can be "visual: true": a crewmate who finishes it sends a firework up over the site,
+# for everyone around to see. An impostor's fake one never does, so watching somebody finish
+# one clears them.
 # Types that are done anywhere, for a list of your own (their share is "plain" under "mix"):
 #   COLLECT  hold <amount> matching items at once      KILL     kill matching mobs
 #   CRAFT    craft matching items                      SMELT    take matching items out of a furnace
@@ -371,6 +380,13 @@ pool:
   # ---- The Signal Fire and the Dig Site: the same in every dimension ----
   - {id: signal_fire, name: "Light the Signal Fire", type: LIGHT, stage: any, difficulty: medium}
   - {id: dig_cache, name: "Dig up the cache at the Dig Site", type: DIG, stage: any, difficulty: medium}
+  - {id: flare, name: "Send up a flare from the Signal Fire", type: LIGHT, visual: true, stage: any, difficulty: medium}
+
+  # ---- Two sites at once: a partner, a carry, an escort ----
+  - {id: calibrate, name: "Calibrate the Dig Site and the Signal Fire", type: CALIBRATE, from: dig, to: fire, stage: any, difficulty: medium}
+  - {id: data_disk, name: "Carry a data disk from the Dig Site to the Depot", type: CARRY, from: dig, to: depot, visual: true, stage: any, difficulty: hard}
+  - {id: escort_pig, name: "Lead a pig from the Signal Fire to the Depot", type: ESCORT, mob: PIG, from: fire, to: depot, stage: overworld, difficulty: hard}
+  - {id: escort_strider, name: "Lead a strider from the Signal Fire to the Depot", type: ESCORT, mob: STRIDER, from: fire, to: depot, stage: nether, difficulty: extreme}
 
   # ---- The Parkour House, which stands in the Overworld ----
   - {id: parkour, name: "Finish the course at the Parkour House", type: PARKOUR, stage: overworld, difficulty: medium}

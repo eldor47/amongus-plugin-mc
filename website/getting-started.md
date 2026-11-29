@@ -95,6 +95,11 @@ it and a column of light above that:
 
 <Shot file="04b-parkour" alt="The Parkour House: a stone tower with its name and a column of light over the roof" />
 
+Some tasks take **two sites**: calibrate one while someone else stands at the other, carry a
+data disk from one to the other, or lead a pig on a lead between them. And some are **visual**:
+a firework goes up when a crewmate finishes one, which an impostor's fake task never does, so
+watching someone finish one clears them.
+
 Finishing a task gives you an item for the run (food, iron, pearls, blaze rods...) and a new
 task. Everyone has the same sites, so "I was at the Depot" is something the others can check.
 

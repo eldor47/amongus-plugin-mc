@@ -877,7 +877,24 @@ the [Parkour House](#the-parkour-house), that a match has one of:
 `sites` in `tasks.yml` has the distances, the reach, the column of light (`beams`), the
 locator bar (`locator-bar`), how long the fire burns and how deep the cache lies. `sites.enabled: false` builds none; a list that
 only has site tasks then deals nothing. A kind of site is only built when the list has a
-task for it.
+task for it, at its start or at its end.
+
+#### Tasks at two sites, and visual tasks
+
+Some tasks take two sites of a set, which the tablet names both of ("And: the Depot at
+..."). The sidebar points to the one to go to next.
+
+| Task | What is done |
+|---|---|
+| **Calibrate** (`CALIBRATE`) | Stand at one of the two sites while anybody else alive stands at the other, for 3 seconds together. The helper gets nothing for it, and could be the impostor. Above the hotbar it says who is still needed where |
+| **Data disk** (`CARRY`) | Standing at the first site gives you a data disk; bring it to the second. Dying loses it, and the task starts again at the first site. Meetings, portals and teleports keep it. It cannot be dropped or put away |
+| **Escort** (`ESCORT`) | Standing at the first site puts a mob on your lead: a pig, or a strider in the Nether. Lead it to the second site. A lead that snaps (too far, a teleport) drops nothing and ties itself again when you come back to the mob. If it dies, fetch another at the first site. Nobody else can take it off your lead |
+
+**Visual tasks** (`visual: true` on any task) send a firework up over the site when a
+**crewmate** finishes one, for everyone around to see. An impostor's fake one never does,
+and their tablet tells them so. Watching somebody finish a visual task and seeing the
+firework clears them; seeing none is a reason to ask. "Send up a flare from the Signal Fire"
+and the data disk are visual as they ship. The firework hurts nobody.
 
 #### Your own sites
 

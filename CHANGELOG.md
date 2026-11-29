@@ -4,6 +4,49 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.20
+
+Version 1.6.19.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.20.jar`.
+Remove the older jar from `plugins` when you upload it. One restart. **The new tasks are in
+the shipped `tasks.yml`**: a server whose `tasks.yml` was never edited gets the new one by
+itself; one that was edited keeps its own list, and the lines below can be copied into its
+`pool:`.
+
+### Added
+- **Tasks at two sites.** Calibrate the Dig Site and the Signal Fire: stand at one while
+  anybody else stands at the other, for 3 seconds. Carry a data disk from the Dig Site to the
+  Depot: dying loses it. Lead a pig (a strider in the Nether) from the Signal Fire to the
+  Depot on a lead: a snapped lead ties itself again when you come back to it, and a mob that
+  dies has to be fetched again. The tablet names both sites, and the sidebar points to the
+  one to go to next. New task types `CALIBRATE`, `CARRY` and `ESCORT`, with `from` and `to`.
+- **Visual tasks** (`visual: true`): a crewmate who finishes one sends a firework up over the
+  site; an impostor's fake one never does. "Send up a flare from the Signal Fire" and the
+  data disk are visual.
+
+```yaml
+  - {id: flare, name: "Send up a flare from the Signal Fire", type: LIGHT, visual: true, stage: any, difficulty: medium}
+  - {id: calibrate, name: "Calibrate the Dig Site and the Signal Fire", type: CALIBRATE, from: dig, to: fire, stage: any, difficulty: medium}
+  - {id: data_disk, name: "Carry a data disk from the Dig Site to the Depot", type: CARRY, from: dig, to: depot, visual: true, stage: any, difficulty: hard}
+  - {id: escort_pig, name: "Lead a pig from the Signal Fire to the Depot", type: ESCORT, mob: PIG, from: fire, to: depot, stage: overworld, difficulty: hard}
+  - {id: escort_strider, name: "Lead a strider from the Signal Fire to the Depot", type: ESCORT, mob: STRIDER, from: fire, to: depot, stage: nether, difficulty: extreme}
+```
+
+### Fixed
+- **The mobs of a clean-up sabotage** were put back, when they strayed, on the spot a player
+  stands at a site, which for the Signal Fire is inside its hay bale; they are now put beside
+  the site, and spawned there too.
+- **A site that a task only ends at** is built too (a list whose only Depot tasks end there
+  had no Depot).
+
+### Tested
+- With bots, on a flat world: the calibration does nothing alone and is done 3 seconds after
+  someone stands at the other site; the impostor's flare is done with no firework, a
+  crewmate's with one, and it hurts nobody; the disk is given at the Dig Site, lost on death
+  (not dropped), fetched again and handed in at the Depot; the pig is put on the lead, the
+  lead snaps on a teleport and drops nothing, ties itself again, and the pig is gone when it
+  reaches the Depot; a pig that dies is replaced at the Signal Fire. The sabotage test still
+  passes (on its second run; on the first, a test bot's chat stopped working midway).
+
 ## 2026-11-28: version 1.6.19.1
 
 Version 1.6.19 is tagged and its jar kept; this one is `speedrunimpostor-1.6.19.1.jar`.

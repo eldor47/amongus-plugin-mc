@@ -79,6 +79,7 @@ each other directly; there is no event bus between them.
 | `SplitLocks` | Optional: cancels the lighting of Nether portals and the placing of eyes in the End portal until the crew meter has reached `tasks.locks.*`. A lock that has opened stays open |
 | `GhostTasks` | What an eliminated crewmate can still do: tasks done by being somewhere (WATCH, TOUCH, FIND_STRUCTURE), each worth part of a task on the crew meter. Owned by `TaskManager` |
 | `SabotageManager` | The sabotages: unlock times, the shared cooldown, effects, the menu (only enabled ones, up to 18 cards) |
+| `SiteErrands` | The tasks at two sites (CALIBRATE, CARRY, ESCORT) one second at a time, the data disk (locked like the tablet), the escorted mobs (tagged `sri_escort`, swept when their task is gone) and the firework of a visual task, which only a crewmate's completion sends up |
 | `Crises` | Build Up and Reactor Meltdown (once a match each; whoever fails is eliminated with `Cause.SABOTAGED`; they block the emergency button) and the clean-ups (junk and two mobs at a site from `Sites.busiestSet`; portals locked and Slowness until cleared; outlive meetings, cleared at match end) |
 | `DisguiseManager` | Making a player look like another: the Morphling's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |

@@ -142,8 +142,16 @@ public final class TaskMenu implements ClickMenu {
                 if (task.site != null) {
                     lore.add(Icons.line("<gray>Where: " + task.site.kind.color + "<site> <gray>at <white><coords>",
                             "site", task.site.name(), "coords", task.site.coords()));
-                    lore.add(Icons.line("<dark_gray><away>", "away", Sites.away(player.getLocation(), task.site)));
-                    lore.add(Icons.line("<gray>" + SitesMenu.about(task.site.kind)));
+                    if (task.site2 != null) {
+                        lore.add(Icons.line("<gray>And: " + task.site2.kind.color + "<site> <gray>at <white><coords>",
+                                "site", task.site2.name(), "coords", task.site2.coords()));
+                    }
+                    lore.add(Icons.line("<dark_gray><away>", "away", Sites.away(player.getLocation(), task.target())));
+                    lore.add(Icons.line("<gray>" + (task.site2 != null ? errand(task) : SitesMenu.about(task.site.kind))));
+                    if (task.def.visual) {
+                        lore.add(Icons.line(fake ? "<red>Visual: a crewmate's sends up a firework; yours will not."
+                                : "<aqua>Visual: a firework goes up when you finish it, for all to see."));
+                    }
                     if (task.site.kind == Sites.Kind.PARKOUR && tasks.sites().parkour().teleports()) {
                         lore.add(Icons.line("<green><bold>Click to go there</bold> <gray>(stand still for a moment), and you are"));
                         lore.add(Icons.line("<gray>brought back afterwards. <green>/parkour <gray>does the same."));
@@ -414,6 +422,16 @@ public final class TaskMenu implements ClickMenu {
                 actions.put(first + i, action);
             }
         }
+    }
+
+    /** What a task at two sites wants, and how far it has got. */
+    private static String errand(PlayerTask task) {
+        return switch (task.def.type) {
+            case CALIBRATE -> "Stand at one while anyone else stands at the other, for " + com.eldor.speedrunimpostor.game.SiteErrands.HOLD_SECONDS + " seconds.";
+            case CARRY -> task.carrying ? "<aqua>You have the disk. <gray>Take it to the second site." : "Pick up the disk at the first site; dying loses it.";
+            case ESCORT -> task.escort != null ? "<aqua>It is on your lead. <gray>Take it to the second site." : "Fetch the mob at the first site and lead it on.";
+            default -> "";
+        };
     }
 
     private static Component taskLine(PlayerTask task) {

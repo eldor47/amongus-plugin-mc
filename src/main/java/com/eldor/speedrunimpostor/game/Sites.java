@@ -1346,6 +1346,16 @@ public final class Sites implements Listener {
         return best;
     }
 
+    /** The site of this kind in the same set as this one, or null. */
+    public Site sibling(Site site, Kind kind) {
+        for (Zone zone : zones) {
+            if (zone.sites.contains(site)) {
+                return zone.sites.stream().filter(other -> other.kind == kind).findFirst().orElse(null);
+            }
+        }
+        return null;
+    }
+
     /** True when this block is one of a site's own, which cannot be broken. */
     public boolean owns(Block block) {
         return owned.containsKey(Pos.of(block));

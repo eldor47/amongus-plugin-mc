@@ -249,7 +249,8 @@ public final class Crises implements Listener {
         }
         messMobs.clear();
         for (int i = 0; i < 2; i++) {
-            Entity mob = world.spawnEntity(middle.clone().add((i - 0.5) * 2, 0, 0), mobType);
+            Location free = com.eldor.speedrunimpostor.util.SafeLocations.findNear(middle.clone().add((i - 0.5) * 2, 0, 0), 4, 3);
+            Entity mob = world.spawnEntity(free != null ? free : middle.clone().add((i - 0.5) * 2, 0, 0), mobType);
             mob.getPersistentDataContainer().set(mobKey, PersistentDataType.STRING, plugin.game().matchId());
             if (mob instanceof Mob living) {
                 living.setRemoveWhenFarAway(false);
@@ -388,7 +389,8 @@ public final class Crises implements Listener {
             if (mob != null && mob.isValid() && !mob.isDead()) {
                 mobs++;
                 if (mob.getWorld() != messSite.world() || mob.getLocation().distanceSquared(messSite.location()) > MESS_LEASH * MESS_LEASH) {
-                    mob.teleport(messSite.location());
+                    Location back = com.eldor.speedrunimpostor.util.SafeLocations.findNear(messSite.location(), 4, 3);
+                    mob.teleport(back != null ? back : messSite.location());
                 }
             }
         }
