@@ -4,6 +4,31 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.18
+
+Version 1.6.17 is tagged and its jar kept; this one is `speedrunimpostor-1.6.18.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Added
+- **A fall on a course lands on your checkpoint.** When a runner falls off a lobby course and
+  the lobby map's datapack (or a command block, or the plugin's void rescue) teleports them
+  up, they land on their last checkpoint instead, or on the starting point when none was
+  reached. The clock keeps running. Only a teleport of somebody who has fallen from below the
+  course's lowest plate or checkpoint is changed, so teleport pads still work.
+- **Starting over.** Sneak and right-click the item, or `/checkpoint start`, to go back to
+  the course's starting point with the clock stopped. The starting point is two blocks behind
+  the start plate, facing the course; `/impostor course <name> spawn` sets it somewhere else.
+- **The course stays yours after the run.** The item stays after the end plate, and a
+  right-click then starts the course over, until you step on another course's start plate.
+
+### Tested
+- With bots: `/checkpoint start` puts the runner two blocks behind the plate, facing the
+  course, and stops the clock. A runner who fell off the side and was teleported up the way
+  the datapack does lands on their checkpoint; a teleport of a runner who did not fall is left
+  alone. Another course's start plate gives a new starting point, and one set with `spawn` is
+  used. The course and checkpoint tests still pass.
+
 ## 2026-11-28: version 1.6.17
 
 Version 1.6.16.1 is tagged and its jar kept; this one is `speedrunimpostor-1.6.17.jar`.

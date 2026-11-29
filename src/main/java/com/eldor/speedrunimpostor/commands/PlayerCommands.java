@@ -87,7 +87,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             case "sites" -> com.eldor.speedrunimpostor.gui.SitesMenu.open(plugin, player);
             case "seedvote" -> plugin.seedVote().command(player, args);
             case "parkour" -> plugin.tasks().sites().parkour().command(player, args);
-            case "checkpoint" -> plugin.courses().back(player);
+            case "checkpoint" -> plugin.courses().back(player, args.length > 0 && args[0].equalsIgnoreCase("start"));
             case "spectate" -> spectate(player, args);
             case "hud" -> player.sendMessage(Text.prefixed(plugin.hud().toggleSidebar(player)
                     ? "<gray>Detailed sidebar <green>on<gray>. Use <white>/hud<gray> again to hide it."
@@ -176,6 +176,8 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
                 options.addAll(List.of("yes", "no"));
             } else if (name.equals("parkour")) {
                 options.add("leave");
+            } else if (name.equals("checkpoint")) {
+                options.add("start");
             } else if (name.equals("spectate")) {
                 // Only for those already out of the match, so it tells the living nothing.
                 if (sender instanceof Player viewer && viewer.getGameMode() == GameMode.SPECTATOR

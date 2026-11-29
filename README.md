@@ -630,7 +630,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor schematics` | admin | Your own builds for every kind of [site](#your-own-sites) and for the Parkour House: which can be used, and why not for the others |
 | `/impostor parkour` | admin | The schematics for the [Parkour House](#the-parkour-house), which can be used, and where the house of this match is |
 | `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
-| `/impostor course [<name> <start\|end\|checkpoint\|board\|rename\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
+| `/impostor course [<name> <start\|end\|checkpoint\|spawn\|board\|rename\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
 | `/impostor settings` | admin | The [settings menu](#settings-worth-knowing): switch settings on and off and change the numbers with clicks |
 | `/impostor reload` | admin | Reload `config.yml` |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
@@ -649,7 +649,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/sites` | players | The sites in the dimension you are in, nearest first, with their coordinates |
 | `/seedvote [yes\|no]` | players | Call a vote for a new seed in the first minutes of a match, or vote in one |
 | `/parkour [leave]` | players | With a parkour task: to the [Parkour House](#the-parkour-house), and back to where you were |
-| `/checkpoint` (`/cp`) | players | On a lobby course, back to the last checkpoint you reached. See [Lobby courses](#lobby-courses) |
+| `/checkpoint [start]` (`/cp`) | players | On a lobby course, back to the last checkpoint you reached; `start` starts the course over. See [Lobby courses](#lobby-courses) |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
 
@@ -1521,6 +1521,7 @@ be as many courses as you like.
 | `/impostor course <name> end` | On a pressure plate | That plate stops the clock. |
 | `/impostor course <name> checkpoint` | On the spot | That spot becomes a checkpoint of the course. A course can have as many as you like. |
 | `/impostor course <name> checkpoint list` | Anywhere | The checkpoints, numbered, with where they are. `checkpoint clear` takes them all off. |
+| `/impostor course <name> spawn` | Where starting over should put players, facing the course | Sets the course's starting point. Without one it is two blocks behind the start plate. `spawn clear` goes back to that. |
 | `/impostor course <name> rename <new name>` | Anywhere | Gives the course a new name. Spaces and capitals are kept for the board; commands use it with underscores. |
 | `/impostor course <name> board` | Where the board should hang | Puts up the board of the three best times. It turns to face whoever looks at it. |
 | `/impostor course <name> top` | Anywhere, or the console | The ten best times. |
@@ -1540,8 +1541,19 @@ belongs to one course. The same goes for `checkpoint` on a spot that already is 
   checkpoints still to reach, as green sparkles, and the clock shows how many are done.
 - **Going back.** On a start plate a runner gets an item in the last hotbar slot (when it is
   free). Right-clicking it, or `/checkpoint`, takes them back to the last checkpoint they
-  reached, facing the way the admin faced when setting it, or to the start plate. The clock
-  keeps running. The item cannot be dropped or put away and is taken back when the run ends.
+  reached, facing the way the admin faced when setting it, or to the starting point. The clock
+  keeps running. The item cannot be dropped or put away.
+- **Falling off.** A runner who falls below the lowest part of the course and is teleported
+  up, by the lobby map's datapack, a command block or the plugin's void rescue, lands on their
+  last checkpoint instead of where that teleport goes. Somebody teleported without falling (a
+  command-block pad, `/tp`) goes where the teleport says.
+- **Starting over.** Sneaking and right-clicking the item, or `/checkpoint start`, puts you at
+  the course's starting point with the clock stopped; it starts again from the plate. The
+  starting point is two blocks behind the start plate you used, on the side away from the
+  first checkpoint (or the end), facing the course, unless an admin set one with `spawn`.
+  You keep the course and the item after the end plate, so a right-click then starts it over,
+  until you step on another course's start plate, which makes that one yours. Going into a
+  match takes the item away.
 - **Renaming** keeps the plates, checkpoints, board and times.
 - **At the end plate** you are told your time, your own best and your place. Only your best
   time on each course is kept. A new time among the best three is announced to the lobby and

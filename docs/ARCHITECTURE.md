@@ -106,7 +106,11 @@ with `/impostor course`; it watches where the lobby's players stand every tick r
 listening for plates being pressed, which the game only reports for the first player on a
 plate. Checkpoints are spots, not plates: a run keeps the set it has come within a block of, the
 end plate gives a time only when that set is complete, and the item a runner is given (marked, and
-locked like the tablet) or `/checkpoint` takes them back to the last one. Courses, their checkpoints,
+locked like the tablet) or `/checkpoint` takes them back to the last one. A player also keeps a home (the course of the
+last start plate stepped on and a starting point behind it) that outlives the run, so the item can
+start them over. A COMMAND teleport (the lobby datapack's fall catch) of a runner with a fall
+distance, from below the course's lowest plate or checkpoint, is redirected to the checkpoint; the
+void rescue asks the same question first. Courses, their checkpoints,
 an optional shown name and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is
 not in a match, and opens a `ClickMenu` of the hats in `hats.list` when the station's blocks
 are right-clicked. It has nothing to do with a match beyond taking the hats off for one.

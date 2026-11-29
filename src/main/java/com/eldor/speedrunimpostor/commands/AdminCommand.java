@@ -347,7 +347,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"parkour", "the schematics for the Parkour House, and which can be used"},
                 {"schematics", "the schematics for every kind of site, and which can be used"},
                 {"bounty", "call out an open bounty now"},
-                {"course [<name> <start|end|checkpoint|board|rename|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end, on a spot to make it a checkpoint"},
+                {"course [<name> <start|end|checkpoint|spawn|board|rename|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end, on a spot to make it a checkpoint"},
                 {"settings", "change the settings in a menu (admins only)"},
                 {"reload", "reload config.yml"},
         };
@@ -386,9 +386,11 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 }
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("course")) {
-            options.addAll(List.of("start", "end", "checkpoint", "board", "rename", "top", "reset", "remove"));
+            options.addAll(List.of("start", "end", "checkpoint", "spawn", "board", "rename", "top", "reset", "remove"));
         } else if (args.length == 4 && args[0].equalsIgnoreCase("course") && args[2].toLowerCase(Locale.ROOT).startsWith("checkpoint")) {
             options.addAll(List.of("list", "clear"));
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("course") && args[2].equalsIgnoreCase("spawn")) {
+            options.add("clear");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("assign")) {
             options.add("impostor");
             options.add("crewmate");

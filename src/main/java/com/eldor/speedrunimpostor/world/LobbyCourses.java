@@ -12,6 +12,7 @@ import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import com.eldor.speedrunimpostor.util.SafeLocations;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -26,6 +27,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -61,6 +63,12 @@ import java.util.logging.Level;
  * the clock runs that takes them back to the last checkpoint they reached (or to the start
  * plate), and {@code /checkpoint} does the same; the clock keeps running.
  *
+ * <p>A player keeps the course whose start plate they last stepped on, and its starting point
+ * (two blocks behind that plate, or the spot an admin set), until they step on another course's
+ * start plate: sneaking with the item, or using it after the run, starts them over from there. A
+ * runner who falls off the course and is teleported up by the lobby's datapack, a command block
+ * or the plugin's void rescue lands on their last checkpoint instead.
+ *
  * <p>The courses and every player's best time on each are kept in
  * {@code plugins/SpeedrunImpostor/courses.yml}. Only players who are in the lobby and not in a
  * match can run one.
@@ -89,6 +97,8 @@ public final class LobbyCourses implements Listener {
         final Set<String> ends = new LinkedHashSet<>();
         /** Where a runner has to come by, in the order they were set; the number of one is its place here plus one. */
         final List<Location> checkpoints = new ArrayList<>();
+        /** Where starting over puts a player, when an admin set it; otherwise two blocks behind the start plate. */
+        Location spawn;
         final Map<UUID, Best> times = new HashMap<>();
         Location board;
         TextDisplay shown;
@@ -107,6 +117,10 @@ public final class LobbyCourses implements Listener {
             all.sort(Comparator.comparingLong(Best::ms).thenComparing(Best::name));
             return all;
         }
+    }
+
+    /** The course a player last stepped on a start plate of, and where starting over puts them. */
+    private record Home(Course course, Location start) {
     }
 
     private static String titleOf(String name) {
@@ -143,6 +157,7 @@ public final class LobbyCourses implements Listener {
     private final File file;
     private final Map<String, Course> courses = new TreeMap<>();
     private final Map<UUID, Run> runs = new HashMap<>();
+    private final Map<UUID, Home> homes = new HashMap<>();
     private final Map<String, Course> startAt = new HashMap<>();
     private final Map<String, Course> endAt = new HashMap<>();
     /** Players standing on a start plate, so that the sound of it is played once. */
@@ -189,12 +204,12 @@ public final class LobbyCourses implements Listener {
             course.starts.addAll(c.getStringList("start"));
             course.ends.addAll(c.getStringList("end"));
             for (Object spot : c.getList("checkpoints", List.of())) {
-                if (spot instanceof List<?> xyz && xyz.size() >= 3 && xyz.stream().allMatch(n -> n instanceof Number)) {
-                    Location at = new Location(lobby(), ((Number) xyz.get(0)).doubleValue(), ((Number) xyz.get(1)).doubleValue(), ((Number) xyz.get(2)).doubleValue());
-                    at.setYaw(xyz.size() > 3 ? ((Number) xyz.get(3)).floatValue() : 0f);
+                Location at = spot instanceof List<?> xyz ? spot(xyz) : null;
+                if (at != null) {
                     course.checkpoints.add(at);
                 }
             }
+            course.spawn = spot(c.getList("spawn", List.of()));
             List<Double> at = c.getDoubleList("board");
             if (at.size() == 3) {
                 course.board = new Location(lobby(), at.get(0), at.get(1), at.get(2));
@@ -214,6 +229,20 @@ public final class LobbyCourses implements Listener {
         index();
     }
 
+    /** A spot from the file: x, y, z and the way to face. */
+    private Location spot(List<?> xyz) {
+        if (xyz.size() < 3 || !xyz.stream().allMatch(n -> n instanceof Number)) {
+            return null;
+        }
+        Location at = new Location(lobby(), ((Number) xyz.get(0)).doubleValue(), ((Number) xyz.get(1)).doubleValue(), ((Number) xyz.get(2)).doubleValue());
+        at.setYaw(xyz.size() > 3 ? ((Number) xyz.get(3)).floatValue() : 0f);
+        return at;
+    }
+
+    private static List<Double> spot(Location at) {
+        return List.of(round(at.getX()), round(at.getY()), round(at.getZ()), round(at.getYaw()));
+    }
+
     private void write() {
         index();
         YamlConfiguration yaml = new YamlConfiguration();
@@ -227,9 +256,12 @@ public final class LobbyCourses implements Listener {
             if (!course.checkpoints.isEmpty()) {
                 List<List<Double>> spots = new ArrayList<>();
                 for (Location spot : course.checkpoints) {
-                    spots.add(List.of(round(spot.getX()), round(spot.getY()), round(spot.getZ()), round(spot.getYaw())));
+                    spots.add(spot(spot));
                 }
                 yaml.set(at + ".checkpoints", spots);
+            }
+            if (course.spawn != null) {
+                yaml.set(at + ".spawn", spot(course.spawn));
             }
             if (course.board != null) {
                 yaml.set(at + ".board", List.of(course.board.getX(), course.board.getY(), course.board.getZ()));
@@ -281,19 +313,27 @@ public final class LobbyCourses implements Listener {
             Course end = at == null ? null : endAt.get(at);
             UUID id = player.getUniqueId();
             if (start != null) {
-                // The clock is set again for as long as they stand there: it runs from the step off the plate.
-                Location plate = new Location(lobby, feet.getBlockX() + 0.5, feet.getBlockY(), feet.getBlockZ() + 0.5, feet.getYaw(), 0f);
-                runs.put(id, new Run(start, System.nanoTime(), plate));
-                toldMissing.remove(id);
-                if (onStart.add(id)) {
+                Home home = homes.get(id);
+                if (onStart.add(id) || home == null || home.course() != start) {
+                    // A new starting point: this plate's, until they step on another course's.
+                    home = new Home(start, startPoint(start, feet.getBlock(), feet.getYaw()));
+                    homes.put(id, home);
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.6f);
                     giveBack(player);
                 }
+                // The clock is set again for as long as they stand there: it runs from the step off the plate.
+                runs.put(id, new Run(start, System.nanoTime(), home.start()));
+                toldMissing.remove(id);
                 continue;
             }
             onStart.remove(id);
             Run run = runs.get(id);
             if (run == null) {
+                continue;
+            }
+            if (feet.getY() < lobby.getMinHeight()) {
+                // Into the void, with nothing on the map to catch them.
+                back(player, false);
                 continue;
             }
             for (Location spot : run.course.checkpoints) {
@@ -309,7 +349,7 @@ public final class LobbyCourses implements Listener {
             }
             List<Integer> missing = run.missing();
             if (missing.isEmpty()) {
-                stop(player, id);
+                stop(id);
                 finished(player, end, (System.nanoTime() - run.startedAt) / 1_000_000L);
             } else if (toldMissing.add(id)) {
                 // The run goes on: they can still fetch what they missed and come back.
@@ -331,13 +371,133 @@ public final class LobbyCourses implements Listener {
         return dx * dx + dz * dz <= REACH * REACH && dy > -1.0 && dy < 1.6;
     }
 
-    /** Ends a run, finished or not: the clock goes and so does the item. */
-    private void stop(Player player, UUID id) {
+    /** Ends a run, finished or not. The item stays: it starts them over. */
+    private void stop(UUID id) {
         runs.remove(id);
         toldMissing.remove(id);
+    }
+
+    /** Ends the run and forgets the starting point: the item goes. */
+    private void forget(Player player, UUID id) {
+        stop(id);
+        homes.remove(id);
         if (player != null) {
             takeBack(player);
         }
+    }
+
+    /**
+     * Where starting over puts a player: the spot an admin set, or two blocks behind the start
+     * plate, away from the first checkpoint (or the end when there is none), facing the course.
+     */
+    private Location startPoint(Course course, Block plate, float yaw) {
+        if (course.spawn != null) {
+            Location at = course.spawn.clone();
+            at.setWorld(lobby());
+            return at;
+        }
+        Location center = plate.getLocation().add(0.5, 0, 0.5);
+        Location toward = course.checkpoints.isEmpty() ? null : course.checkpoints.get(0);
+        if (toward == null) {
+            for (String end : course.ends) {
+                Location at = plateAt(end);
+                if (at != null && (toward == null || at.distanceSquared(center) < toward.distanceSquared(center))) {
+                    toward = at;
+                }
+            }
+        }
+        Vector ahead = toward == null ? null : toward.toVector().subtract(center.toVector()).setY(0);
+        if (ahead == null || ahead.lengthSquared() < 0.25) {
+            Location facing = center.clone();
+            facing.setYaw(yaw);
+            facing.setPitch(0);
+            ahead = facing.getDirection().setY(0);
+        }
+        ahead.normalize();
+        Location looking = center.clone().setDirection(ahead);
+        for (double behind : new double[] {2, 1.5, 1}) {
+            Block feet = center.clone().subtract(ahead.clone().multiply(behind)).getBlock();
+            for (Block at : new Block[] {feet, feet.getRelative(0, 1, 0), feet.getRelative(0, -1, 0)}) {
+                if (SafeLocations.canStand(at) && !startAt.containsKey(key(at)) && !endAt.containsKey(key(at))) {
+                    Location out = at.getLocation().add(0.5, 0, 0.5);
+                    out.setYaw(looking.getYaw());
+                    return out;
+                }
+            }
+        }
+        // Nowhere to stand behind it: the plate itself.
+        center.setYaw(looking.getYaw());
+        return center;
+    }
+
+    private Location plateAt(String key) {
+        String[] xyz = key.split(",");
+        try {
+            return new Location(lobby(), Integer.parseInt(xyz[0]) + 0.5, Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]) + 0.5);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The lowest of a course's plates, checkpoints and starting point: below it, a runner has fallen off. */
+    private double lowest(Course course) {
+        double low = Double.MAX_VALUE;
+        for (Set<String> plates : List.of(course.starts, course.ends)) {
+            for (String plate : plates) {
+                Location at = plateAt(plate);
+                if (at != null) {
+                    low = Math.min(low, at.getY());
+                }
+            }
+        }
+        for (Location spot : course.checkpoints) {
+            low = Math.min(low, spot.getY());
+        }
+        if (course.spawn != null) {
+            low = Math.min(low, course.spawn.getY());
+        }
+        return low;
+    }
+
+    /** True when this runner has fallen off their course, and the place they fell from is below all of it. */
+    private boolean fellOff(Player player, Location from) {
+        Run run = runs.get(player.getUniqueId());
+        return run != null && from.getWorld() == lobby() && player.getFallDistance() >= 3 && from.getY() < lowest(run.course) - 1;
+    }
+
+    /**
+     * A runner who fell off is taken to their last checkpoint by the plugin's void rescue instead
+     * of to the lobby's spawn. True when that was done.
+     */
+    public boolean caught(Player player) {
+        if (!fellOff(player, player.getLocation())) {
+            return false;
+        }
+        back(player, false);
+        return true;
+    }
+
+    /**
+     * The lobby's datapack (or a command block) teleports whoever falls below some height back
+     * into the lobby room. A runner who fell off their course goes to their last checkpoint instead.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        if (event.getCause() != PlayerTeleportEvent.TeleportCause.COMMAND || !fellOff(event.getPlayer(), event.getFrom())) {
+            return;
+        }
+        Run run = runs.get(event.getPlayer().getUniqueId());
+        Location to = run.back.clone();
+        to.setWorld(lobby());
+        to.setPitch(0f);
+        event.setTo(to);
+        Player player = event.getPlayer();
+        player.setFallDistance(0f);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            player.setFallDistance(0f);
+            player.setVelocity(new Vector());
+        });
+        player.playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 0.5f, 1.4f);
     }
 
     /** Which course each plate belongs to. */
@@ -384,9 +544,15 @@ public final class LobbyCourses implements Listener {
     private void tick() {
         int tick = Bukkit.getCurrentTick();
         if (tick % 20 == 0) {
-            // The item of a run that ended without the plugin seeing it end (a match took the player, a restart).
+            for (UUID id : new ArrayList<>(homes.keySet())) {
+                Player player = Bukkit.getPlayer(id);
+                if (player == null || !plugin.lobbyRules().inLobby(player) || !courses.containsValue(homes.get(id).course())) {
+                    forget(player, id);
+                }
+            }
+            // The item of somebody the plugin no longer counts as on a course (a match took them, a restart).
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (!runs.containsKey(player.getUniqueId())) {
+                if (!homes.containsKey(player.getUniqueId())) {
                     takeBack(player);
                 }
             }
@@ -420,13 +586,13 @@ public final class LobbyCourses implements Listener {
                 }
             }
         }
-        over.forEach(id -> stop(Bukkit.getPlayer(id), id));
+        over.forEach(this::stop);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        stop(event.getPlayer(), id);
+        forget(event.getPlayer(), id);
         onStart.remove(id);
         lastBack.remove(id);
     }
@@ -439,7 +605,7 @@ public final class LobbyCourses implements Listener {
     @EventHandler
     public void onDeath(PlayerDeathEvent event) {
         event.getDrops().removeIf(this::isBackItem);
-        stop(event.getPlayer(), event.getPlayer().getUniqueId());
+        forget(event.getPlayer(), event.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------ going back
@@ -473,8 +639,9 @@ public final class LobbyCourses implements Listener {
         }
         ItemStack item = com.eldor.speedrunimpostor.gui.Icons.item(Material.RECOVERY_COMPASS,
                 Text.mm("<!italic><aqua>Back to the checkpoint"),
-                List.of(Text.mm("<!italic><gray>Right-click: back to the last checkpoint"), Text.mm("<!italic><gray>you reached, or to the start."),
-                        Text.mm("<!italic><dark_gray>The clock keeps running. Also /checkpoint.")));
+                List.of(Text.mm("<!italic><gray>Right-click: back to the last checkpoint"), Text.mm("<!italic><gray>you reached. The clock keeps running."),
+                        Text.mm("<!italic><gray>Sneak + right-click: start over."), Text.mm("<!italic><dark_gray>After the run, right-click starts over."),
+                        Text.mm("<!italic><dark_gray>Also /checkpoint and /checkpoint start.")));
         ItemMeta meta = item.getItemMeta();
         meta.getPersistentDataContainer().set(backKey, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
@@ -494,15 +661,28 @@ public final class LobbyCourses implements Listener {
         }
     }
 
-    /** /checkpoint, and the item: back to the last checkpoint reached. */
-    public void back(Player player) {
-        Run run = runs.get(player.getUniqueId());
-        if (run == null || !plugin.lobbyRules().inLobby(player)) {
-            takeBack(player);
-            player.sendMessage(Text.prefixed("<gray>You are not running a lobby course. Step on a start plate to begin one."));
+    /**
+     * /checkpoint, and the item: back to the last checkpoint reached, or, starting over (or with no
+     * run going), to the starting point of the course they last began.
+     */
+    public void back(Player player, boolean over) {
+        UUID id = player.getUniqueId();
+        Home home = homes.get(id);
+        Run run = runs.get(id);
+        if (home == null || !plugin.lobbyRules().inLobby(player)) {
+            forget(player, id);
+            player.sendMessage(Text.prefixed("<gray>You are not on a lobby course. Step on a start plate to begin one."));
             return;
         }
-        Location to = run.back.clone();
+        Location to;
+        if (run != null && !over) {
+            to = run.back.clone();
+        } else {
+            // The clock starts again from the plate.
+            stop(id);
+            to = home.start().clone();
+            player.sendActionBar(Text.mm("<aqua><course> <dark_gray>| <gray>from the start", "course", home.course().title()));
+        }
         to.setWorld(lobby());
         to.setPitch(0f);
         player.setFallDistance(0f);
@@ -521,7 +701,7 @@ public final class LobbyCourses implements Listener {
         int now = Bukkit.getCurrentTick();
         Integer last = lastBack.put(event.getPlayer().getUniqueId(), now);
         if (last == null || now - last > 3) {
-            back(event.getPlayer());
+            back(event.getPlayer(), event.getPlayer().isSneaking());
         }
     }
 
@@ -574,8 +754,8 @@ public final class LobbyCourses implements Listener {
 
     /** Takes the boards down. Called when the plugin stops. */
     public void disable() {
-        for (UUID id : new ArrayList<>(runs.keySet())) {
-            stop(Bukkit.getPlayer(id), id);
+        for (UUID id : new ArrayList<>(homes.keySet())) {
+            forget(Bukkit.getPlayer(id), id);
         }
         for (Course course : courses.values()) {
             if (course.shown != null && course.shown.isValid()) {
@@ -600,12 +780,13 @@ public final class LobbyCourses implements Listener {
                 return;
             }
             for (Course course : courses.values()) {
-                sender.sendMessage(Text.prefixed("<aqua><name></aqua><gray><title>: <start> start plate(s), <end> end plate(s), <spots> checkpoint(s), <board>, <times> time(s).",
+                sender.sendMessage(Text.prefixed("<aqua><name></aqua><gray><title>: <start> start plate(s), <end> end plate(s), <spots> checkpoint(s), <board>, <times> time(s)<spawn>.",
                         "name", course.name, "title", course.title == null ? "" : " (" + course.title + ")",
                         "start", String.valueOf(course.starts.size()), "end", String.valueOf(course.ends.size()), "spots", String.valueOf(course.checkpoints.size()),
-                        "board", course.board == null ? "no board" : "a board", "times", String.valueOf(course.times.size())));
+                        "board", course.board == null ? "no board" : "a board", "times", String.valueOf(course.times.size()),
+                        "spawn", course.spawn == null ? "" : ", a starting point set"));
             }
-            sender.sendMessage(Text.mm("<gray>/" + label + " course <name> <start|end|checkpoint|board|rename|top|reset|remove>"));
+            sender.sendMessage(Text.mm("<gray>/" + label + " course <name> <start|end|checkpoint|spawn|board|rename|top|reset|remove>"));
             return;
         }
         String name = args[1].toLowerCase(Locale.ROOT);
@@ -629,7 +810,7 @@ public final class LobbyCourses implements Listener {
                 }
                 String at = key(plate);
                 // Whoever lays a course out walks from plate to plate: that is not a run.
-                stop(player, player.getUniqueId());
+                forget(player, player.getUniqueId());
                 for (Course other : courses.values()) {
                     boolean same = other == course;
                     Set<String> mine = what.equals("start") ? other.starts : other.ends;
@@ -710,7 +891,8 @@ public final class LobbyCourses implements Listener {
             }
             case "checkpoint", "checkpoints" -> checkpoint(sender, course, name, args, label);
             case "rename" -> rename(sender, course, name, args, label);
-            default -> sender.sendMessage(Text.mm("<gray>/" + label + " course <name> <start|end|checkpoint|board|rename|top|reset|remove>"));
+            case "spawn" -> spawn(sender, course, name, args);
+            default -> sender.sendMessage(Text.mm("<gray>/" + label + " course <name> <start|end|checkpoint|spawn|board|rename|top|reset|remove>"));
         }
     }
 
@@ -750,7 +932,7 @@ public final class LobbyCourses implements Listener {
             return;
         }
         // Whoever lays checkpoints out is not running the course.
-        stop(player, player.getUniqueId());
+        forget(player, player.getUniqueId());
         Location feet = player.getLocation();
         for (int i = 0; i < course.checkpoints.size(); i++) {
             if (near(feet, course.checkpoints.get(i))) {
@@ -800,5 +982,28 @@ public final class LobbyCourses implements Listener {
         sender.sendMessage(Text.prefixed("<green><old> is now <aqua><title></aqua>.</green> <gray>Its plates, checkpoints, board and times stay;"
                         + " in commands it is <white>/<label> course <id></white>.",
                 "old", old, "title", course.title(), "label", label, "id", id));
+    }
+
+    /** /impostor course <name> spawn [clear]: where starting over puts players, instead of two blocks behind the start plate. */
+    private void spawn(CommandSender sender, Course course, String name, String[] args) {
+        if (course == null) {
+            sender.sendMessage(Text.prefixed("<red>There is no course named <name>.", "name", name));
+            return;
+        }
+        if (args.length > 3 && args[3].equalsIgnoreCase("clear")) {
+            course.spawn = null;
+            write();
+            sender.sendMessage(Text.prefixed("<green>Starting <aqua><title></aqua> over puts players two blocks behind the start plate they used again.", "title", course.title()));
+            return;
+        }
+        if (!(sender instanceof Player player) || player.getWorld() != lobby()) {
+            sender.sendMessage(Text.prefixed("<red>Stand where starting over should put players, in the lobby world, facing the course."));
+            return;
+        }
+        Location feet = player.getLocation();
+        course.spawn = new Location(lobby(), round(feet.getX()), round(feet.getY()), round(feet.getZ()), (float) round(feet.getYaw()), 0f);
+        write();
+        sender.sendMessage(Text.prefixed("<green>Starting <aqua><title></aqua> over puts players here, facing the way you face.</green>"
+                + " <gray>Players who start it after this get it; <white>spawn clear</white> goes back to two blocks behind the plate.", "title", course.title()));
     }
 }

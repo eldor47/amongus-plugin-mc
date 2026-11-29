@@ -196,7 +196,8 @@ public final class LobbyRules implements Listener {
             player.setSaturation(5.0f);
             player.setExhaustion(0.0f);
         }
-        if (here && rescue && player.getLocation().getY() < rescueBelow && player.getGameMode() != GameMode.SPECTATOR && !player.isDead()) {
+        if (here && rescue && player.getLocation().getY() < rescueBelow && player.getGameMode() != GameMode.SPECTATOR && !player.isDead()
+                && !plugin.courses().caught(player)) {
             Location back = lobby().getSpawnLocation().add(0.5, 0, 0.5);
             player.setFallDistance(0);
             player.teleport(back);

@@ -60,8 +60,8 @@ commands:
     usage: /parkour [leave]
     permission: speedrunimpostor.play
   checkpoint:
-    description: On a lobby course, go back to the last checkpoint you reached
-    usage: /checkpoint
+    description: On a lobby course, go back to the last checkpoint you reached, or start over
+    usage: /checkpoint [start]
     aliases: [cp]
     permission: speedrunimpostor.play
   seedvote:
