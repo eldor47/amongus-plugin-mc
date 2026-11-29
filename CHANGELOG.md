@@ -4,6 +4,31 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.19.1
+
+Version 1.6.19 is tagged and its jar kept; this one is `speedrunimpostor-1.6.19.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Changed
+- **The heading of the sabotage menu** reads "Sabotage - Ready: pick one" instead of
+  "Sabotage: Ready: pick one".
+
+### Wiki
+- **Two new pages for players**: [Playing the impostor](https://amongus-plugin-mc.vercel.app/impostor)
+  (killing, every kind of sabotage, the impostor roles, fake tasks, sabotaging as a ghost) and
+  [Menus and tools](https://amongus-plugin-mc.vercel.app/menus) (every button on the tablet,
+  the intel log, the stats table, the structure compass, the `/hud` sidebar, the bars at the
+  top of the screen, and the commands).
+- **"Your first match"** has a new section on what to do when a sabotage hits (the clean-ups,
+  Build Up, Reactor Meltdown), the checkpoint and role buttons on the tablet, the new way to
+  the Parkour House, and links to the two new pages.
+- **Ten new screenshots** from a real client, and the sabotage menu shown with its 18 cards.
+
+### Tested
+- The drawn sabotage menu with all the sabotages, seen in a real Minecraft 26.3 client for the
+  first time: every card shows, red when usable, dim when locked.
+
 ## 2026-11-28: version 1.6.19
 
 Version 1.6.18.2 is tagged and its jar kept; this one is `speedrunimpostor-1.6.19.jar`.

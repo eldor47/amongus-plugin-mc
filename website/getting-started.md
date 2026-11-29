@@ -67,11 +67,16 @@ menu for almost everything:
 - **The objectives**: the run's big steps (Nether, fortress, bastion, stronghold).
 - **The spyglass**: everyone's numbers for the match: what they collected, killed and opened.
 - **The map**: where the task sites are.
+- **The compass** beside them: go to the checkpoint, once the run has one.
+- **Your role's button**, if your role has something to press (the Tracker's pick, say).
 - **The bell**: call an emergency meeting. You get one per match.
 - **My role**: what your role is and what it does.
 
 If you are the impostor, your tablet says **Fake tasks** and has a **Sabotage** button. Your
 tasks look real, but they never count for the crew.
+
+Every button, the intel log, the stats table, the structure compass and the `/hud` sidebar
+are on [Menus and tools](/menus).
 
 ## 4. Tasks and sites
 
@@ -86,7 +91,7 @@ it and a column of light above that:
 | **Signal Fire** | Light the campfire with flint and steel |
 | **Dig Site** | Dig down through the marked ground and open the buried barrel |
 | **Bounty Den** | Kill the named mob that waits there |
-| **Parkour House** | Run the course from the gold plate to the iron plate. `/parkour` takes you there and back |
+| **Parkour House** | Run the course from the gold plate to the iron plate. Click the task in the tablet (or **[Take me there]** in chat, or `/parkour`) and you are taken there, and back afterwards |
 
 <Shot file="04b-parkour" alt="The Parkour House: a stone tower with its name and a column of light over the roof" />
 
@@ -125,21 +130,45 @@ Then the **ballot** opens. Click the player you think is the impostor, or skip. 
 secret. The player with the most votes is ejected and their role is shown. A tie, or most
 people skipping, ejects nobody. Afterwards everyone goes back to exactly where they stood.
 
-## 6. If you are the impostor
+## 6. When the impostor sabotages
+
+Everyone is told when a sabotage hits, and a title says what it is. Most are a nuisance that
+passes. A few need you to act:
+
+- **The small games** say what to do in the title: drop the potato (Q), crouch before the
+  shot, keep moving, pass on Tag. Fail and you die an ordinary death and respawn.
+- **A clean-up** fills a site with junk and a couple of mobs. A bar at the top says which
+  site, where, and what is left. **No portal works** and everyone is slowed until it is
+  clean, so go and break it all.
+- **Build Up**: you have 2 minutes to get **100 blocks higher** than where you stood (in the
+  Nether, up to Y 120). The bar gives the height. Pillar up; once you have reached it, you
+  are safe. If you don't, you are **out of the match**.
+- **Reactor Meltdown**: within 90 seconds **two players** must stand at **the Depot and the
+  Signal Fire at the same time**; chat gives both places. If nobody manages it, every crewmate
+  at neither spot is **out**. Decide fast who goes where.
+
+While Build Up or a meltdown is on, nobody can call an emergency meeting. All of them are on
+the [Sabotages](/guide/sabotages) page.
+
+## 7. If you are the impostor
 
 <Shot file="10-impostor" alt="The impostor's tablet with Fake tasks at the top and the Sabotage button" />
 
 - **Kill**: hold **sneak** and press the **swap-hands key** (F) next to a crewmate you can see,
   within 3 blocks. Or type `/eliminate`. The sword on the strip shows when you can kill again.
-- **Sabotage**: the button on your tablet, or `/sabotage`. Blackouts, earthquakes, a jammed
-  task meter and more. See [Sabotages](/guide/sabotages).
+- **Sabotage**: the button on your tablet, or `/sabotage`. Blackouts and earthquakes, small
+  games everyone has to play, a site left in a mess that locks the portals, and two that
+  eliminate whoever fails them, once a match each. See [Sabotages](/guide/sabotages).
 
 <Shot file="10b-sabotage" alt="The sabotage menu, with the sabotages in three columns and the time until the first one unlocks" />
 - **Do your fake tasks.** Standing at a site is a good alibi, and they pay you items like
   anyone else.
 - **Talk.** Nobody saw you, and the meeting is where you prove it.
 
-## 7. If you die
+Your role's extras, every sabotage, and sabotaging as a ghost are on
+[Playing the impostor](/impostor).
+
+## 8. If you die
 
 Dying to lava, mobs or a fall is a normal Minecraft death: you respawn and keep playing.
 Only the impostor's kill and a vote take you out of the match. Then you become a **ghost**:
@@ -151,7 +180,7 @@ Only the impostor's kill and a vote take you out of the match. Then you become a
 - An eliminated crewmate still has **ghost tasks** to help the crew, and an eliminated
   impostor can keep sabotaging.
 
-## 8. The end
+## 9. The end
 
 <Shot file="12-end" alt="The end of a match: the winning side shown as a title and the roles revealed in chat" />
 
@@ -177,6 +206,8 @@ The [full list of commands](/server/commands) has the rest.
 
 ## Where next
 
+- [Playing the impostor](/impostor): killing, every sabotage, the impostor roles.
+- [Menus and tools](/menus): every button on the tablet, the compass, clues and stats.
 - [All roles](/roles/): what every special role can do.
 - [How it plays](/guide/how-it-plays): every rule in one place.
 - [Tasks and objectives](/guide/tasks): sites, bounties, clues and the crew meter.

@@ -12,6 +12,8 @@ const sidebar = [
     text: 'Start here',
     items: [
       { text: 'Your first match', link: '/getting-started' },
+      { text: 'Playing the impostor', link: '/impostor' },
+      { text: 'Menus and tools', link: '/menus' },
       { text: 'What it is', link: '/guide/how-it-plays' },
       { text: 'Install it on a server', link: '/install' },
     ],

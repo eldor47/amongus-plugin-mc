@@ -352,7 +352,7 @@ The server runs in online mode, so each tester needs their own Minecraft account
 |---|---|---|
 | Goal | Kill the Ender Dragon before time runs out | Run out the clock, or reduce the crew to one |
 | Kill | - | Sneak + swap-hands key (F), or `/eliminate`, within 3 blocks with line of sight |
-| Sabotage | - | `/sabotage` menu, thirteen abilities: see [Sabotages](#sabotages) |
+| Sabotage | - | `/sabotage` menu, eighteen abilities: see [Sabotages](#sabotages) |
 | Morph | - | The Morphling only: look like another player for a while. See [Morph](#morph) |
 | Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
 | Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |

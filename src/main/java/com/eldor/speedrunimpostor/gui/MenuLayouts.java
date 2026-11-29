@@ -276,7 +276,7 @@ public final class MenuLayouts {
                     HudFont.fit(status, MenuCanvas.ROW_TEXT_RIGHT - MenuCanvas.GRID_LEFT - 4), statusColor);
             return canvas.finish("Sabotage", RED);
         }
-        return canvas.finish("Sabotage: " + status, statusColor);
+        return canvas.finish("Sabotage - " + status, statusColor);
     }
 
     /** Compass tiles fill left to right, nine to a row; this is the row of tile i, counted from the first row of tiles. */
