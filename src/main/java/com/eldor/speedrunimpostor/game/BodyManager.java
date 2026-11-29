@@ -35,6 +35,12 @@ public final class BodyManager {
     private static final double BODY_LENGTH = 1.8;
     /** Ticks between checks of who is close enough to see a body highlighted. */
     private static final long WATCH_PERIOD = 5L;
+    /**
+     * Ticks the world runs for when a body is left while it is frozen (a meeting). A player's
+     * game puts the skin on a body only while it ticks the body, so without them a body left in
+     * a frozen world wears the default skin until the world runs again.
+     */
+    private static final int FROZEN_SKIN_TICKS = 20;
 
     public static final class Body {
         public final UUID victim;
@@ -64,6 +70,8 @@ public final class BodyManager {
     private final NamespacedKey bodyKey;
     private final Map<UUID, Body> bodies = new LinkedHashMap<>();
     private BukkitTask watcher;
+    /** A step of the frozen world is already planned, for the bodies left this tick. */
+    private boolean stepping;
 
     public BodyManager(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
@@ -131,6 +139,15 @@ public final class BodyManager {
             }
         }
         bodies.put(body.victim, body);
+        if (Bukkit.getServerTickManager().isFrozen() && !stepping) {
+            // The next tick, once every player has the body: a short step of the frozen world,
+            // for the skin. It stays frozen afterwards.
+            stepping = true;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                stepping = false;
+                Bukkit.getServerTickManager().stepGameIfFrozen(FROZEN_SKIN_TICKS);
+            }, 2L);
+        }
         if (watcher == null) {
             watcher = Bukkit.getScheduler().runTaskTimer(plugin, this::watch, 1L, WATCH_PERIOD);
         }

@@ -4,6 +4,22 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-29: version 1.7.2.1
+
+Version 1.7.2 is tagged and its jar kept; this one is `speedrunimpostor-1.7.2.1.jar`. Remove the
+older jar from `plugins` when you upload it. One restart.
+
+### Fixed
+- **A poisoned player's body at a meeting wore the default skin.** The world is frozen during a
+  meeting (`meeting.freeze-world`), and a player's game only puts the skin on a body while it
+  moves the body on, so the body that fell in its seat looked like Alex or Steve. When a body
+  is left in a frozen world, the world now runs for one second and is frozen again, and the
+  body wears the player's own skin.
+
+### Tested
+- With bots: when the poisoned player falls in their seat, the world takes one short step and
+  is frozen again afterwards; the rest of the Poisoner's checks pass as before.
+
 ## 2026-11-29: version 1.7.2
 
 Version 1.7.1 is tagged and its jar kept; this one is `speedrunimpostor-1.7.2.jar`. Remove the
