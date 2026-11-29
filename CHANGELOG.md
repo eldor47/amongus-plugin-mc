@@ -4,6 +4,16 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-28: version 1.6.18.1
+
+Version 1.6.18 is tagged and its jar kept; this one is `speedrunimpostor-1.6.18.1.jar`.
+Remove the older jar from `plugins` when you upload it. One restart, nothing to change in
+your files.
+
+### Changed
+- **The plugin's chat lines start with `[Match]` in gold**, not a red `[Impostor]`, which
+  read like a message about the impostor (or from one).
+
 ## 2026-11-28: version 1.6.18
 
 Version 1.6.17 is tagged and its jar kept; this one is `speedrunimpostor-1.6.18.jar`.

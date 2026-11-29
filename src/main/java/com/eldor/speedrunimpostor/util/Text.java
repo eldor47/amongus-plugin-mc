@@ -9,7 +9,7 @@ public final class Text {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
-    public static final String PREFIX = "<dark_gray>[<red>Impostor</red>]</dark_gray> ";
+    public static final String PREFIX = "<dark_gray>[<gold>Match</gold>]</dark_gray> ";
 
     private Text() {
     }
