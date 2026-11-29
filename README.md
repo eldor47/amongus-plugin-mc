@@ -233,7 +233,11 @@ seeds. With it come the iron for a bucket and a flint and steel, a pool of lava,
   shaped the way the game shapes its own lava lakes: an uneven hollow up to sixteen blocks
   across, lined with stone, with 50 to 130 blocks of lava. Unlike the game's, it does not set
   the woods on fire: nothing that burns is left within five blocks of it. Where no lake fits,
-  a plain pool with a stone rim is dug instead, and the console says so.
+  a plain pool with a stone rim is dug instead, and the console says so. **A match with no
+  seed type** (`seed-types: []`, or none found near the start) gets the lake too, around the
+  spawn the seed gives, and chat says "A lava pool is within 100 blocks." So does a match with
+  custom generation switched off, unless `lava-pools-when-off: false`: then the lake is the
+  only thing added to an otherwise plain world.
 - **Wood.** Where hardly a tree stands within 40 blocks of the start, on a bare beach, a
   small island or in a desert, four oaks are planted by it. `wood: false` leaves that out.
 - **The Nether.** A fortress and a bastion are built within 12 chunks of where a portal made
@@ -1712,6 +1716,7 @@ piglin trades, the tablet and the HUD), World and Lobby.
 | `world.custom-generation.structure-distance` | `100` | How far from a village, ruined portal or desert temple the match may start. `0` = right beside it. |
 | `world.custom-generation.iron` | `4` | Iron ingots the first chest opened in that structure holds at least. |
 | `world.custom-generation.lava-pools` | `1` | Pools of lava made within eight chunks of the start. |
+| `world.custom-generation.lava-pools-when-off` | `true` | The lava pools are made even with `custom-generation.enabled: false`, and nothing else is added then. |
 | `world.custom-generation.wood` | `true` | Trees are planted by the start where there are none. |
 | `world.custom-generation.nether-structures` | `true` | A fortress and a bastion within 12 chunks of where the players come out in the Nether. |
 | `world.custom-generation.nether-open` | `true` | Half of what lies under rock of those two is opened up. |

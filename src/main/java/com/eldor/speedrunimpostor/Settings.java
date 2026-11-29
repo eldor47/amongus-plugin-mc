@@ -193,6 +193,8 @@ public final class Settings {
     public int seedIron;
     /** Lava pools made within eight chunks of the start. */
     public int lavaPools;
+    /** The lava pools are made with custom generation off too. */
+    public boolean lavaPoolsWhenOff;
     /** Trees are planted by the start when there are none near. */
     public boolean seedWood;
     /** How far from a village, ruined portal or desert temple the match may start, in blocks; 0 = right beside it. */
@@ -403,6 +405,7 @@ public final class Settings {
         seedTypes = java.util.List.copyOf(types);
         seedIron = Math.max(0, c.getInt("world.custom-generation.iron", 4));
         lavaPools = Math.max(0, Math.min(4, c.getInt("world.custom-generation.lava-pools", 1)));
+        lavaPoolsWhenOff = c.getBoolean("world.custom-generation.lava-pools-when-off", true);
         seedWood = c.getBoolean("world.custom-generation.wood", true);
         structureDistance = Math.max(0, Math.min(160, c.getInt("world.custom-generation.structure-distance", 100)));
         // Two numbers, nearest and furthest, or one: the furthest, with the nearest two thirds of it.

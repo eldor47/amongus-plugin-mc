@@ -98,7 +98,12 @@ world:
     iron: 4
     # Lava lakes made in level ground near the start, shaped and lined with stone like the
     # game's own: six chunks out where there is room, never more than eight. 0 = none.
+    # A match with no seed type (seed-types: [], or none of them found) gets them too, around
+    # the spawn the seed gives.
     lava-pools: 1
+    # true = the lava pools are made even with enabled: false, in an otherwise plain world.
+    # Nothing else is added then: no seed type, trees or Nether structures.
+    lava-pools-when-off: true
     # Four oaks are planted by the start when hardly a tree stands within 40 blocks of it: on
     # a bare beach, a small island, in a desert.
     wood: true

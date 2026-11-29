@@ -787,6 +787,7 @@ public final class SettingsMenu {
                 .add(num(C, "world.custom-generation.structure-distance", "Structures near the start (blocks)", Material.BELL, 0, 1000, 10, 50))
                 .add(num(C, "world.custom-generation.iron", "Extra iron", Material.RAW_IRON, 0, 10, 1, 2))
                 .add(num(C, "world.custom-generation.lava-pools", "Lava pools near the start", Material.LAVA_BUCKET, 0, 10, 1, 2))
+                .add(bool(C, "world.custom-generation.lava-pools-when-off", "Lava pools with custom generation off", Material.BUCKET))
                 .add(bool(C, "world.custom-generation.wood", "Trees near the start", Material.OAK_LOG))
                 .add(bool(C, "world.custom-generation.nether-structures", "Nether structures near the portal", Material.NETHER_BRICKS))
                 .add(bool(C, "world.custom-generation.nether-open", "Open Nether", Material.NETHERRACK)));

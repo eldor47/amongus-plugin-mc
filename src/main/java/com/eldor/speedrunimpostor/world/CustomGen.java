@@ -127,6 +127,8 @@ public final class CustomGen implements Listener {
     private final Map<String, Plan> worlds = new ConcurrentHashMap<>();
     /** What was found and built for each match Overworld, by name. */
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
+    /** Starts with no seed type that got a lava pool all the same: where the seed put the spawn. */
+    private final Map<String, Site> plain = new ConcurrentHashMap<>();
     /** Where each of the datapack's structures that was built stands: world name -> structure id -> its middle. */
     private final Map<String, Map<String, Location>> places = new ConcurrentHashMap<>();
     /** The fortress and the bastion built for each match Nether, by its name, until they have been opened up. */
@@ -409,6 +411,7 @@ public final class CustomGen implements Listener {
     public void forget(String worldName) {
         worlds.remove(worldName);
         sites.remove(worldName);
+        plain.remove(worldName);
         places.remove(worldName);
         netherBuilt.remove(worldName);
     }
@@ -930,7 +933,9 @@ public final class CustomGen implements Listener {
      * none, and a look into the structure's chests for the iron.
      */
     public void finish(World world) {
-        Site site = sites.get(world.getName());
+        // Custom generation is on for this world when it was planned for (begin).
+        boolean custom = worlds.containsKey(world.getName());
+        Site site = sites.containsKey(world.getName()) ? sites.get(world.getName()) : plainStart(world, custom);
         if (site == null) {
             return;
         }
@@ -970,7 +975,7 @@ public final class CustomGen implements Listener {
                 }
             }
         }
-        if (plugin.settings().seedWood && Landscaping.canopy(world, site.spawn, 40) < ENOUGH_CANOPY) {
+        if (custom && plugin.settings().seedWood && Landscaping.canopy(world, site.spawn, 40) < ENOUGH_CANOPY) {
             site.trees = Landscaping.plantTrees(world, site.spawn, TREES, keepClear, random).size();
         }
         if (site.ironOwed > 0) {
@@ -1000,7 +1005,8 @@ public final class CustomGen implements Listener {
                 }
             }, CHEST_DELAY);
         }
-        StringBuilder said = new StringBuilder("Seed type: " + site.type.display + ".");
+        StringBuilder said = new StringBuilder(site.type == null ? "No seed type: the start is where the seed puts it"
+                + (custom ? "." : " (custom generation is off).") : "Seed type: " + site.type.display + ".");
         if (wanted > 0) {
             said.append(site.pools.isEmpty() ? " No level ground for a lava pool within 8 chunks of the start."
                     : site.dug ? " Lava pool (a plain one: no room for a lake here) at" : " Lava pool at");
@@ -1272,19 +1278,42 @@ public final class CustomGen implements Listener {
     public String startLine(World world) {
         Site site = world == null ? null : sites.get(world.getName());
         if (site == null) {
-            return null;
+            // No seed type, but a lava pool: only that is worth a line.
+            Site start = world == null ? null : plain.get(world.getName());
+            return start == null || start.pools.isEmpty() ? null : poolLine(start).trim();
         }
         String line = "<gold>Seed type: <white>" + site.type.display + "</white>.";
         if (site.type == SeedType.BURIED_TREASURE) {
             line += " <gray>It is buried within <white>" + (int) (Math.ceil(distance(site.centre, site.spawn)) + 2) + "</white> blocks of here.";
         }
-        if (!site.pools.isEmpty()) {
-            double nearest = Double.MAX_VALUE;
-            for (Location pool : site.pools) {
-                nearest = Math.min(nearest, distance(pool, site.spawn));
-            }
-            line += " <gray>A lava pool is within <white>" + (int) (Math.ceil(nearest / 10) * 10) + "</white> blocks.";
+        return line + poolLine(site);
+    }
+
+    /**
+     * A start with no seed type: none in the list, none found, or custom generation off. The
+     * lava pool is made all the same, around the spawn the seed gives; with custom generation
+     * off only if lava-pools-when-off says so. Null when there is nothing to make.
+     */
+    private Site plainStart(World world, boolean custom) {
+        if (plugin.settings().lavaPools <= 0 && !(custom && plugin.settings().seedWood)
+                || !custom && !plugin.settings().lavaPoolsWhenOff) {
+            return null;
         }
-        return line;
+        Location spawn = world.getSpawnLocation();
+        Site site = new Site(null, "", null, spawn.clone(), spawn.clone());
+        plain.put(world.getName(), site);
+        return site;
+    }
+
+    /** " A lava pool is within 60 blocks.", or "" without one. */
+    private static String poolLine(Site site) {
+        if (site.pools.isEmpty()) {
+            return "";
+        }
+        double nearest = Double.MAX_VALUE;
+        for (Location pool : site.pools) {
+            nearest = Math.min(nearest, distance(pool, site.spawn));
+        }
+        return " <gray>A lava pool is within <white>" + (int) (Math.ceil(nearest / 10) * 10) + "</white> blocks.";
     }
 }

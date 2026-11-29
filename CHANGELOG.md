@@ -4,6 +4,24 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-29: version 1.7.2
+
+Version 1.7.1 is tagged and its jar kept; this one is `speedrunimpostor-1.7.2.jar`. Remove the
+older jar from `plugins` when you upload it. One restart; the datapack is the same.
+
+### Added
+- **Lava pools without a seed type.** A match that starts with no seed type (`seed-types: []`,
+  or none of them found near the start) gets its lava lake all the same, around the spawn the
+  seed gives, and so does a match with custom generation switched off: there the lake is the
+  only thing added, and `world.custom-generation.lava-pools-when-off: false` leaves it out.
+  Chat says "A lava pool is within ... blocks." as it does with a seed type.
+
+### Tested
+- With bots, in newly made match worlds: with custom generation off, the log says there is no
+  seed type and where the lake is, there is lava there, no trees or Nether structures are
+  added, and the players are told the lake is near; with `lava-pools-when-off: false`, none;
+  with custom generation on and `seed-types: []`, the lake is made and the players told.
+
 ## 2026-11-29: version 1.7.1
 
 Version 1.7.0 is tagged and its jar kept; this one is `speedrunimpostor-1.7.1.jar`. Remove the
