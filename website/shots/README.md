@@ -19,7 +19,7 @@ usual, and `/impostor assign <you> impostor` before it makes you the impostor.
 | File | What it shows | How to get it |
 |---|---|---|
 | `01-role` | The CREWMATE (or IMPOSTOR) title across the screen | Screenshot during the countdown, when the title comes up |
-| `02-hud` | The strip at the top: clock, crew bar, players alive | Any moment in a match; crop to the top of the screen |
+| `02-hud` | The strip at the top: the role, clock, crew bar, players alive (a new player's tip under it is welcome) | Any moment in a match; crop to the top of the screen |
 | `03-tablet` | The tablet menu as a crewmate | Right-click the tablet in the last hotbar slot |
 | `04-site` | A Depot in the world, its floating name and column of light | `/sites`, walk to the Depot, step back so the light shows |
 | `05-sites-list` | The list of sites on the tablet | Tablet, then the map in the objectives row |
@@ -32,6 +32,7 @@ usual, and `/impostor assign <you> impostor` before it makes you the impostor.
 | `12-end` | The end of the match: the winner title and the roles in chat | `/impostor stop` ends it; the title and chat show the roles |
 | `10b-sabotage` | The impostor's sabotage menu | As the impostor, the Sabotage button on the tablet, or `/sabotage` |
 | `t1-tablet-role` | The tablet of a crewmate with a role that has a button | `/impostor role <you> tracker` before the match, then the tablet |
+| `t6-tablet-crowded` | The tablet of an impostor with a role: more buttons than fit, so some are icons alone | `/impostor role <you> janitor` and `/impostor assign <you> impostor` before the match, then the tablet |
 | `t3-stats` | The player stats table | The spyglass on the tablet, or `/stats` |
 | `t4-compass` | The structure compass screen | `structure-compass.enabled: true`, then right-click the compass |
 | `t5-hud-sidebar` | The detailed sidebar | `/hud` |

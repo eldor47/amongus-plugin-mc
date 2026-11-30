@@ -1653,6 +1653,8 @@ green, and a last row that switches the Jester on and off. A click chooses, and 
 told ("Carol set the next match to Chaos: ..."). The floating text and the line over the
 hotbar say "Next match: Chaos", and everyone in the match is told as it starts.
 
+![The lectern's screen: Beginner, Balanced (the next match) and Chaos, and the Jester's switch](docs/gameroom-presets.png)
+
 | Preset | What it changes |
 |---|---|
 | **Beginner** | No special roles; 60 seconds between two kills and no kill in the first two minutes; 180 seconds between two sabotages, and eliminated impostors do not sabotage; two impostors only from 10 players on |

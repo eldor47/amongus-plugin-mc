@@ -46,12 +46,13 @@ a short tip appears under the strip. Each one is shown once.
 
 ## 2. The strip at the top
 
-<Shot file="02-hud" alt="The strip at the top of the screen: a clock, the crew task bar and the number of players alive" />
+<Shot file="02-hud" alt="The strip at the top of the screen: your role, a clock, the crew task bar and the number of players alive, with a tip for a new player under it" />
 
 One strip at the top of the screen holds the important numbers:
 
 | Icon | What it tells you |
 |---|---|
+| The word at the left | Your role: CREWMATE, IMPOSTOR, or your special role |
 | Clock | Time left in the match. It turns yellow under 5 minutes and red under 1 |
 | Clipboard and bar | How far the crew's tasks have got. Every quarter pays out a clue about the impostor |
 | Person | How many players are still alive (it only drops once a body has been found) |
@@ -61,7 +62,7 @@ One strip at the top of the screen holds the important numbers:
 
 ## 3. The tablet
 
-<Shot file="03-tablet" alt="The tablet menu: three tasks at the top, the crew meter, and the buttons under it" />
+<Shot file="03-tablet" alt="The tablet menu: three tasks at the top, the crew's tasks and goals on one row, and under it the buttons Stats, Sites, Travel, My role and Meeting, each an icon and a word" />
 
 You get a **Crew Tablet** in the last slot of your hotbar. Right-click it. This is your
 menu for almost everything. Every button is an icon with a word beside it:
@@ -77,8 +78,8 @@ menu for almost everything. Every button is an icon with a word beside it:
 - **Meeting**: call an emergency meeting. You get one per match.
 - **My role**: what your role is and what it does.
 
-The picture is of the tablet before the buttons had words: the same buttons, as icons alone.
-A server can still have that one (`tablet.layout: classic`).
+A button that is dimmed cannot be used right now (Travel before the run has a checkpoint, say);
+hover it and it says why.
 
 If you are the impostor, your tablet says **Fake tasks** and has a **Sabotage** button. Your
 tasks look real, but they never count for the crew.
@@ -165,7 +166,7 @@ the [Sabotages](/guide/sabotages) page.
 
 ## 7. If you are the impostor
 
-<Shot file="10-impostor" alt="The impostor's tablet with Fake tasks at the top and the Sabotage button" />
+<Shot file="10-impostor" alt="The impostor's tablet: Fake tasks at the top in red, and a red Sabotage button beside My role" />
 
 - **Kill**: hold **sneak** and press the **swap-hands key** (F) next to a crewmate you can see,
   within 3 blocks. Or type `/eliminate`. The sword on the strip shows when you can kill again.

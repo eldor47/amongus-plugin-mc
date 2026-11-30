@@ -10,7 +10,7 @@ game? [Your first match](/getting-started) is the short version.
 
 ## The tablet, button by button
 
-<Shot file="t1-tablet-role" alt="The tablet: three tasks at the top, the crew meter, the row of objectives with buttons at its left, and the buttons along the bottom" />
+<Shot file="t1-tablet-role" alt="The tablet of a Tracker: three tasks at the top, the crew's tasks and goals on one row, then the buttons Sites, Travel and Track, and My role and Meeting with the spyglass for the stats beside them" />
 
 The **Crew Tablet** sits in the last slot of your hotbar. Right-click it, or type `/tasks`.
 Hover over anything on it for more.
@@ -32,8 +32,11 @@ Hover over anything on it for more.
 
 Each button is its icon and a word. A crewmate's five fit as they are. Somebody with more
 buttons than fit (a role with a button, an impostor) keeps the words of what they act with,
-and Stats and Sites, then Travel, stand as their icons alone. The picture above is of the
-tablet before the buttons had words (`tablet.layout: classic` still gives that one).
+and Stats and Sites, then Travel, stand as their icons alone: the Tracker above has the
+spyglass without its word, and the Janitor below has three icons. `tablet.layout: classic`
+gives the tablet of before, with icons only.
+
+<Shot file="t6-tablet-crowded" alt="The tablet of an impostor who is the Janitor: Meeting, Clean, My role and Sabotage as words, and the map, the compass and the spyglass as icons" />
 
 The impostor's tablet is headed **Fake tasks**. It looks the same from the outside, so carrying
 a tablet tells nobody anything.

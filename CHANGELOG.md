@@ -72,9 +72,12 @@ to have `match.impostor-count` whatever the size, as before.
   the lobby at all. With it the three copies are there, each riding its seat, and the seats
   hold Alice, Bob and Carol in the order the seats were made. This fix was the last change:
   the 25 and the 86 checks above were run on the build just before it.
-- **Not seen in a real client.** The bots have no HUD pack, so they were shown the plain
-  screen, items in a chest. The screen drawn for the pack was rendered from the plugin's own
-  layout code and looked at, as the tablet was in 1.7.5, and has not been clicked.
+- **Seen in a real client**, after the build, a Minecraft 26.3 client with the HUD pack in
+  matches against four bots: the tablet of a crewmate, of a Tracker, of an impostor and of an
+  impostor with a role (the last two rows as the layout code places them, every word inside
+  its button); the role on the strip, and a new player's tip under it; and the lectern's
+  screen with Balanced chosen and the Jester on. These are the pictures on the wiki now. Not
+  seen there: the game room's floating text, and the copies of the players on their seats.
 
 ## 2026-11-30: version 1.8.2
 

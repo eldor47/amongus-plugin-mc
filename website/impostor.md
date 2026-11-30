@@ -19,7 +19,7 @@ time. So even an impostor who is caught has done their job if the run is slow en
 
 ## Your screen
 
-<Shot file="i1-impostor-hud" alt="The strip at the top of the impostor's screen: the clock, the crew bar, the players alive, then a sword and a bolt" />
+<Shot file="i1-impostor-hud" alt="The strip at the top of the impostor's screen: the role in red, the clock, the crew bar, the players alive, then a sword and a bolt; under it the tip that the kill is ready" />
 
 The strip at the top has two icons only you see:
 
