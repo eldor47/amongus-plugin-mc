@@ -61,6 +61,7 @@ public final class Poisons {
         PlayerData victim = game.get(target);
         int delay = plugin.settings().poisonDelay;
         doses.put(victim.id, new Dose(pd.id, pd.name, game.elapsed() + delay));
+        game.markBloodshed();
         plugin.kills().answered(poisoner);
         poisoner.sendActionBar(Text.mm("<dark_green>You poisoned <name>. <gray>They fall in <delay>. Next kill in <time>.",
                 "name", victim.name, "delay", Text.time(delay), "time", Text.time(Math.max(0, pd.killReadyAt - game.elapsed()))));
@@ -173,7 +174,7 @@ public final class Poisons {
             // Everyone has just watched it happen.
             victim.deathPublic = true;
             game.broadcast(Text.prefixed("<dark_green><name> collapses in their seat. <gray>They were poisoned.", "name", victim.name));
-            for (Player online : Bukkit.getOnlinePlayers()) {
+            for (Player online : plugin.game().audience()) {
                 online.playSound(online.getLocation(), Sound.ENTITY_PLAYER_HURT, SoundCategory.PLAYERS, 1f, 0.6f);
             }
         } else {

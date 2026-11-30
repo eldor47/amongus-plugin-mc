@@ -353,7 +353,7 @@ public final class Crises implements Listener {
             hideAll(reactorBar);
             reactorBar = null;
             plugin.game().broadcast(Text.prefixed("<green>The reactor is stable again. <gray>Nobody is eliminated."));
-            for (Player online : Bukkit.getOnlinePlayers()) {
+            for (Player online : plugin.game().audience()) {
                 online.playSound(online.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.2f);
             }
             return true;
@@ -368,7 +368,7 @@ public final class Crises implements Listener {
             }
         }
         if (left % 10 == 0 || left <= 5) {
-            for (Player online : Bukkit.getOnlinePlayers()) {
+            for (Player online : plugin.game().audience()) {
                 online.playSound(online.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.6f);
             }
         }
@@ -406,7 +406,7 @@ public final class Crises implements Listener {
             String name = messSite.name();
             endMess();
             plugin.game().broadcast(Text.prefixed("<green>" + name.substring(0, 1).toUpperCase() + name.substring(1) + " is clean.</green> <gray>Portals work again."));
-            for (Player online : Bukkit.getOnlinePlayers()) {
+            for (Player online : plugin.game().audience()) {
                 online.playSound(online.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.1f);
             }
             return;
@@ -463,7 +463,7 @@ public final class Crises implements Listener {
             hideAll(reactorBar);
             reactorBar = null;
             if (ranOut && blewUp) {
-                for (Player online : Bukkit.getOnlinePlayers()) {
+                for (Player online : plugin.game().audience()) {
                     online.playSound(online.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.5f);
                 }
                 eliminate(failed, "was caught in the meltdown");

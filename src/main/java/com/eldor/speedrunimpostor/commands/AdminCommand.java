@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "stats", "sites", "parkour", "schematics", "bounty", "reload", "settings", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "tips", "defaults", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "gameroom", "stats", "sites", "parkour", "schematics", "bounty", "reload", "settings", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -95,6 +95,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             case "seedtype" -> seedType(sender, args, label);
             case "trades" -> trades(sender, args, label);
             case "course" -> plugin.courses().command(sender, args, label);
+            case "gameroom" -> plugin.room().command(sender, args, label);
             case "stats" -> plugin.tasks().stats().report(sender);
             case "sites" -> plugin.tasks().sites().report(sender);
             case "parkour" -> plugin.tasks().sites().parkour().report(sender);
@@ -109,6 +110,11 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 }
             }
             case "settings" -> plugin.settingsMenu().open(sender);
+            case "defaults" -> defaults(sender, args, label);
+            case "tips" -> {
+                plugin.tips().forgetAll();
+                sender.sendMessage(Text.prefixed("<green>Everyone online will be shown the tips for new players again."));
+            }
             case "set", "unset" -> location(sender, sub.equals("set"), args, label);
             default -> help(sender, label);
         }
@@ -328,7 +334,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
     private void help(CommandSender sender, String label) {
         sender.sendMessage(Text.mm("<red><bold>Speedrun Impostor</bold> <gray>- admin commands"));
         String[][] lines = {
-                {"start [force]", "start a match with everyone in survival (force ignores the minimum)"},
+                {"start [force]", "start a match with everyone who is not in spectator mode or, with the game room on, with everyone in it (force ignores the minimum)"},
                 {"stop", "end the current match with no winner"},
                 {"reset", "stop any match, return everyone to the lobby in survival and delete the match world"},
                 {"status", "match state without revealing roles"},
@@ -348,12 +354,82 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"schematics", "the schematics for every kind of site, and which can be used"},
                 {"bounty", "call out an open bounty now"},
                 {"course [<name> <start|end|checkpoint|spawn|board|rename|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end, on a spot to make it a checkpoint"},
+                {"gameroom [box|region <name>|pos1|pos2|button|display|seat|lectern|preset <name>|on|off|clear]", "the part of the lobby that says who plays: whoever is in it when a match starts"},
                 {"settings", "change the settings in a menu (admins only)"},
                 {"reload", "reload config.yml"},
+                {"defaults <config|tasks|all> [section ...]", "put the settings back as they ship; the old file is kept in backups"},
         };
         for (String[] line : lines) {
             sender.sendMessage(Text.mm("<yellow>/<label> <usage> <dark_gray>- <gray><text>", "label", label, "usage", line[0], "text", line[1]));
         }
+    }
+
+    /**
+     * /impostor defaults config [section ...] | tasks | all. Without anything it says what each
+     * would do, so nobody resets a file by trying the command out.
+     */
+    private void defaults(CommandSender sender, String[] args, String label) {
+        com.eldor.speedrunimpostor.Defaults defaults = plugin.defaults();
+        String what = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (!List.of("config", "tasks", "all").contains(what)) {
+            List<String> kept = new ArrayList<>();
+            List<String> reset = new ArrayList<>();
+            for (String section : defaults.sections()) {
+                (defaults.keptByDefault(section) ? kept : reset).add(section);
+            }
+            sender.sendMessage(Text.prefixed("<yellow>Puts the settings back as this version ships them. <gray>The old file is copied to <white>plugins/SpeedrunImpostor/backups</white> first."));
+            sender.sendMessage(Text.mm("<yellow>/<label> defaults config <dark_gray>- <gray>the rules of the game: <white><reset></white>. "
+                    + "Kept: <white><kept></white>, the meeting room, button and fallback spot, and the list of seeds.",
+                    "label", label, "reset", String.join(", ", reset), "kept", String.join(", ", kept)));
+            sender.sendMessage(Text.mm("<yellow>/<label> defaults config <section> ... <dark_gray>- <gray>only those sections, e.g. <white>roles sabotage</white>.", "label", label));
+            sender.sendMessage(Text.mm("<yellow>/<label> defaults tasks <dark_gray>- <gray>tasks.yml: the task list, the crew meter and the rewards.", "label", label));
+            sender.sendMessage(Text.mm("<yellow>/<label> defaults all <dark_gray>- <gray>both.", "label", label));
+            sender.sendMessage(Text.mm("<gray>Courses, sounds, sites, parkour houses and worlds are files of their own: nothing here touches them."));
+            return;
+        }
+        if (plugin.game().isActive()) {
+            sender.sendMessage(Text.prefixed("<red>Stop the match before resetting the settings."));
+            return;
+        }
+        java.util.Set<String> only = new java.util.LinkedHashSet<>();
+        if (what.equals("config")) {
+            List<String> known = defaults.sections();
+            for (int i = 2; i < args.length; i++) {
+                String section = args[i].toLowerCase(Locale.ROOT);
+                if (!known.contains(section)) {
+                    sender.sendMessage(Text.prefixed("<red>config.yml has no section <white><name></white>. <gray>It has: <all>.",
+                            "name", args[i], "all", String.join(", ", known)));
+                    return;
+                }
+                only.add(section);
+            }
+        }
+        try {
+            if (!what.equals("tasks")) {
+                com.eldor.speedrunimpostor.Defaults.Result done = defaults.config(only);
+                sender.sendMessage(Text.prefixed("<green>config.yml: <white><what></white> back to the defaults.<kept>",
+                        "what", only.isEmpty() ? "the rules of the game are" : String.join(", ", only) + (only.size() == 1 ? " is" : " are"),
+                        "kept", done.kept() == 0 ? "" : " " + done.kept() + (done.kept() == 1 ? " setting" : " settings") + " of yours kept."));
+                if (done.unreadable()) {
+                    sender.sendMessage(Text.prefixed("<yellow>The old config.yml could not be read, so nothing could be kept from it."));
+                }
+                if (done.backup() != null) {
+                    sender.sendMessage(Text.mm("<gray>The old one is <white>backups/<file></white>. To undo: stop the server and copy it back over config.yml.",
+                            "file", done.backup().getName()));
+                }
+            }
+            if (!what.equals("config")) {
+                com.eldor.speedrunimpostor.Defaults.Result done = defaults.tasks();
+                sender.sendMessage(Text.prefixed("<green>tasks.yml is back to the defaults."));
+                if (done.backup() != null) {
+                    sender.sendMessage(Text.mm("<gray>The old one is <white>backups/<file></white>.", "file", done.backup().getName()));
+                }
+            }
+        } catch (java.io.IOException e) {
+            sender.sendMessage(Text.prefixed("<red>That did not work: <white><why></white>. <gray>Nothing else was changed.", "why", String.valueOf(e.getMessage())));
+            plugin.getLogger().warning("/impostor defaults: " + e);
+        }
+        plugin.reload();
     }
 
     @Override
@@ -364,6 +440,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "start" -> options.add("force");
+                case "defaults" -> options.addAll(List.of("config", "tasks", "all"));
                 case "set", "unset" -> options.addAll(LOCATIONS);
                 case "sabotage" -> options.addAll(SabotageType.commands());
                 case "seed" -> options.addAll(List.of("list", "add", "remove", "next"));
@@ -377,6 +454,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     options.addAll(plugin.courses().names());
                 }
                 case "picks" -> options.add("reset");
+                case "gameroom" -> options.addAll(com.eldor.speedrunimpostor.world.GameRoom.ACTIONS);
                 case "assign", "role" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
                 case "roles" -> {
                     options.add("all");
@@ -385,6 +463,12 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 default -> {
                 }
             }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("gameroom") && args[1].equalsIgnoreCase("region")) {
+            options.addAll(plugin.room().regionNames(sender));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("gameroom") && args[1].equalsIgnoreCase("clear")) {
+            options.addAll(List.of("room", "button", "display", "seats", "lectern"));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("gameroom") && args[1].equalsIgnoreCase("preset")) {
+            options.addAll(plugin.room().presetNames());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("course")) {
             options.addAll(List.of("start", "end", "checkpoint", "spawn", "board", "rename", "top", "reset", "remove"));
         } else if (args.length == 4 && args[0].equalsIgnoreCase("course") && args[2].toLowerCase(Locale.ROOT).startsWith("checkpoint")) {

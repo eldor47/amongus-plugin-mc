@@ -35,9 +35,14 @@ After a short countdown a title tells you, and only you, what you are:
 - **CREWMATE**: help the run, do your tasks, find the impostor.
 - **IMPOSTOR**: blend in, kill when nobody is looking, sabotage the run.
 - Some servers switch on [special roles](/roles/), such as the Sheriff or the Jester. Your role
-  is named under the title.
+  is named under the title, and a second card follows with its name and the one thing to do
+  with it.
 
-Missed it? Type `/role`, or open the tablet and press **My role**.
+A line or two in chat says the same. Your role also stays on the left of the strip at the top
+of the screen. Missed it? Type `/role`, or open the tablet and press **My role**.
+
+New to the game? The first time something comes up (a body beside you, your kill being ready)
+a short tip appears under the strip. Each one is shown once.
 
 ## 2. The strip at the top
 
@@ -56,21 +61,24 @@ One strip at the top of the screen holds the important numbers:
 
 ## 3. The tablet
 
-<Shot file="03-tablet" alt="The tablet menu: three tasks at the top, the crew meter, the objectives row and the buttons at the bottom" />
+<Shot file="03-tablet" alt="The tablet menu: three tasks at the top, the crew meter, and the buttons under it" />
 
 You get a **Crew Tablet** in the last slot of your hotbar. Right-click it. This is your
-menu for almost everything:
+menu for almost everything. Every button is an icon with a word beside it:
 
 - **Your three tasks** at the top. Hover over one to see where it is done and what it pays.
   Click it to swap it for another one.
-- **The crew meter**: everyone's finished tasks together. Click it to read the clues so far.
-- **The objectives**: the run's big steps (Nether, fortress, bastion, stronghold).
-- **The spyglass**: everyone's numbers for the match: what they collected, killed and opened.
-- **The map**: where the task sites are.
-- **The compass** beside them: go to the checkpoint, once the run has one.
-- **Your role's button**, if your role has something to press (the Tracker's pick, say).
-- **The bell**: call an emergency meeting. You get one per match.
+- **Crew**: everyone's finished tasks together. Click it to read the clues so far.
+- **Goals**: the run's big steps (Nether, fortress, bastion, stronghold). Hover it for the list.
+- **Stats**: everyone's numbers for the match: what they collected, killed and opened.
+- **Sites**: where the task sites are.
+- **Travel**: go to the checkpoint, once the run has one.
+- **Your role's button**, if your role has something to press: Track, Protect, Fix, Look...
+- **Meeting**: call an emergency meeting. You get one per match.
 - **My role**: what your role is and what it does.
+
+The picture is of the tablet before the buttons had words: the same buttons, as icons alone.
+A server can still have that one (`tablet.layout: classic`).
 
 If you are the impostor, your tablet says **Fake tasks** and has a **Sabotage** button. Your
 tasks look real, but they never count for the crew.

@@ -4,6 +4,349 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-11-30: version 1.9.0
+
+Presets for the game room, chosen at a lectern, and more impostors in a bigger match. The jar
+is `speedrunimpostor-1.9.0.jar`; remove the older one. One restart.
+
+**One thing changes without anything being set:** a match of 8 or more players now has two
+impostors, and one of 14 or more has three (`match.impostors-by-players`, new). Set it to `""`
+to have `match.impostor-count` whatever the size, as before.
+
+### Added
+- **Presets** (`lobby.game-room.presets`). What kind of match the next one is: **Beginner**
+  (no special roles, slower kills, fewer sabotages), **Balanced** (the match as `config.yml`
+  has it) and **Chaos** (more roles, more impostors, quick kills, sabotage after sabotage). A
+  preset is a name, a line about it, an icon and a list of settings of `config.yml` with the
+  values they have in that kind of match; change them or write your own.
+- **They hold for one match.** The preset's settings are laid over `config.yml` as the match
+  starts and taken off when it is over. Nothing is written into the file: whatever is saved
+  to it in the meantime, a seed, a location, a change in the settings menu, is saved without
+  them.
+- **The lectern** (`/impostor gameroom lectern`, looking at a block). A right-click opens a
+  screen with a row for each preset and one for the Jester. Anyone in the room chooses, until
+  the countdown starts, and the room is told who chose what. The floating text and the line
+  over the hotbar say "Next match: Chaos", and the players of the match are told what kind it
+  is as it starts. `presets-by-players: false` leaves it to admins, and
+  `/impostor gameroom preset <name>` sets it from the console.
+- **The Jester's switch** is the last row of that screen: `roles.jester.enabled`, as
+  `/impostor roles jester on|off` sets it. In a preset with no special roles it does nothing
+  and says so.
+- **More impostors in a bigger match** (`match.impostors-by-players`, `"8=2, 14=3"`): from
+  this many players on, that many impostors, in as many steps as you like. It holds with or
+  without the game room, and a preset can have steps of its own: Chaos has two from 6 players
+  and three from 10, Beginner two from 10.
+
+- **The wiki** has a page for each of the three crew roles of 1.7.3 (Mayor, Engineer, Seer)
+  and one for the game room, and describes the tablet as it is now.
+
+### Fixed
+- **The copies of the players were missing in a lobby that WorldGuard guards against mobs.**
+  With `mob-spawning deny` on the lobby's region, or on `__global__`, WorldGuard refused the
+  copies of the players as it refuses any mob, and the game room stood empty during a match:
+  nobody on the seats, nobody standing. The plugin now lets what it spawns itself through,
+  whatever another plugin says about mobs. The same goes for a body, should a meeting room
+  that is guarded this way ever hold one. Nothing has to be set: seats and copies need no
+  WorldGuard flag.
+
+### Tested
+- With bots, five players, the room made with `gameroom pos1` and `pos2`: 25 checks.
+  - The lectern is set and names what can be chosen; the floating text and the line over the
+    hotbar say "Next match: Balanced".
+  - A right-click opens the screen. A player in the room chooses Chaos: the room is told, the
+    lobby is not, the choice is written to `lobby.game-room.preset`, and the text says Chaos.
+    From outside the room the click is refused. The Jester is switched off and on again, and
+    `roles.jester.enabled` in the file follows.
+  - A match of Chaos on a server whose `config.yml` has special roles off: the players are
+    told "This match is Chaos", special roles are on, all four have a role, and there are
+    two impostors (this test's Chaos has two from four players on). `config.yml` is byte for
+    byte what it was. A seed is added during the match, which saves the file: the seed is in
+    it, the preset's settings are not, and the match still plays by the preset. The lectern
+    refuses a change until the match is over.
+  - When the match is over, special roles are off again. The console sets Balanced: the next
+    match has one impostor and no roles. With Beginner chosen, a click on the Jester's row
+    changes nothing.
+- The 86 checks of the game room (1.8.1) were run again with the presets in: all pass.
+- With bots, on a server where WorldGuard has `mob-spawning deny` on the whole world (a
+  summoned pig does not appear): 8 checks. Before the fix a match of three left no copy in
+  the lobby at all. With it the three copies are there, each riding its seat, and the seats
+  hold Alice, Bob and Carol in the order the seats were made. This fix was the last change:
+  the 25 and the 86 checks above were run on the build just before it.
+- **Not seen in a real client.** The bots have no HUD pack, so they were shown the plain
+  screen, items in a chest. The screen drawn for the pack was rendered from the plugin's own
+  layout code and looked at, as the tablet was in 1.7.5, and has not been clicked.
+
+## 2026-11-30: version 1.8.2
+
+One fix. The jar is `speedrunimpostor-1.8.2.jar`; remove the older one. One restart.
+
+### Fixed
+- **A course's clock and the game room wrote over each other.** A player with a run on a
+  lobby course who walked into the game room had two lines fighting over the hotbar: the
+  course's clock, written many times a second, and the room's ("3 players inside"), written
+  once. In the game room the line is the room's now, and the course says nothing there. The
+  clock runs on unseen and is back on the line when the player steps out.
+
+### Tested
+- With bots: a course with a start and an end plate, and a game room made with
+  `gameroom pos1` and `pos2` (the way without WorldEdit, which had not been run before) on
+  the way between them. 8 checks: on the course every line over the hotbar is the clock; in
+  the room every line is the room's; out of the room the clock is back and has kept running;
+  the run is finished and timed.
+
+## 2026-11-30: version 1.8.1
+
+The lobby sees who is away playing, and can go and watch. The jar is
+`speedrunimpostor-1.8.1.jar`; remove the older one. One restart. It needs the game room of
+1.8.0 to be on.
+
+### Added
+- **Copies of those who play.** While a match is on, a copy of each of its players stays in
+  the game room, with their skin, their name and their hat, and "In the match. Click to
+  watch" under the name (`lobby.game-room.stand-ins`). They are gone when the match is over.
+  The players of the match do not see their own copies.
+- **They sit on the lobby's cushions.** `/impostor gameroom seat`, standing on a cushion,
+  makes it a seat; once for each. The copies take the seats in that order, facing as you
+  faced, and with more players than seats the rest stand where they stood when the match took
+  them. `lobby.game-room.seat-offset` raises or lowers the seated ones, and
+  `/impostor gameroom clear seats` takes the seats away.
+- **A click on a copy takes you to watch** (`lobby.game-room.spectate`). A player of the
+  lobby who hits or right-clicks one is a spectator of the match from then on, beside the
+  player they clicked: with the match's HUD and chat, heard by the ghosts and not by the
+  living, and with `/spectate` to jump from player to player. The floating text says "Click
+  a player to watch".
+- **`/lobby`** brings a watcher back to where they stood in the lobby, in the game mode they
+  had. The end of the match does the same.
+- Both switches are in `/impostor settings`, on the lobby page.
+
+### Changed
+- **The start button and the copies get along with WorldGuard.** In a guarded lobby a click by
+  somebody who is not a member of the region was answered with WorldGuard's "Hey! Sorry, but
+  you can't use that here." as well as with what the click does. The plugin now takes the
+  click before WorldGuard sees it. A real button used as the start button no longer moves, for
+  the same reason; it clicks, so the press is heard.
+
+### Tested
+- With bots, on a server with WorldEdit 7.4.6 and WorldGuard 7.0.21, the room a WorldGuard
+  region: the 66 checks of 1.8.0 and 20 more, 86 in all.
+  - Two seats made with `gameroom seat`. A match of four: four copies in the room, two of them
+    on the seats and riding what they sit on (the copy's feet are 0.6 under the seat, as a
+    player's are in a minecart), two standing where those players stood.
+  - The floating text says "Click a player to watch". A hit on a copy by a player of the
+    lobby: a spectator in the match world, at that player's place, with the match's HUD, and
+    not heard by the living. `/lobby`: back where he stood, in survival, without the HUD; in
+    the lobby it says there is nothing to leave, and to a player of the match that they stay.
+  - A right-click does the same, from creative, with no word from WorldGuard, and `/lobby`
+    then gives creative back.
+  - At a meeting in the room the living do not see the copies, standing or seated, and the
+    lobby does. After the vote for a new seed the copies are there again; after the match
+    they and their seats are gone.
+- **Not seen in a real client.** That a copy on a seat looks seated, and sits on the cushion
+  and not in it or over it, is for you to look at: the bots cannot see it. The height is the
+  one a player sitting in a minecart has, and `seat-offset` moves it.
+
+## 2026-11-30: version 1.8.0
+
+A game room: the players in it start a match themselves, and everyone else stays in the lobby.
+The jar is `speedrunimpostor-1.8.0.jar`; remove the older one. One restart. Nothing changes
+until a room is made, but for one thing: a match now takes players in creative too.
+
+### Added
+- **The game room** (`lobby.game-room`, `/impostor gameroom`). A part of the lobby that says
+  who plays: whoever stands in it when a match starts. It is a WorldGuard region
+  (`gameroom region <name>`), your WorldEdit selection (`gameroom box`), or the box between two
+  corners you stand in (`gameroom pos1`, `pos2`). Everyone else stays in the lobby and gets
+  nothing of the match: no chat, titles, sounds or HUD, and they keep their hats and courses.
+- **The players start the match.** `gameroom button` makes the block you look at the start
+  button. A right-click by a player in the room starts a countdown (15 seconds) once
+  `match.min-players` are in it, and everyone on the server is told: "Eldor is starting a
+  match in 15 seconds. Step into the game room to play." (`lobby.game-room.message`). Pressed
+  again by the same player or an admin, the start is called off; it is called off too when too
+  many step out. `/impostor start` still starts at once, with whoever is in the room.
+- **How many are in it.** `gameroom display` puts a floating text where you stand: "3 players
+  inside, a match needs 4", "Press the button to start", "Starting in 12", "Match in progress,
+  12:40 played, 9 players". Everyone in the room reads the same over their hotbar.
+- **Back to the lobby by itself.** With the room on, everyone is brought back and the match
+  world is deleted 30 seconds after the result (`lobby.game-room.return-seconds`), which is
+  what `/impostor reset` does. No admin is needed between two matches.
+- **The lobby and the match are kept apart** while a match is on: neither gets the other's
+  chat, a ghost's chat does not reach the lobby, whoever joins the server arrives in the lobby
+  and not as a spectator of the match, the two cannot hurt each other, and during a meeting
+  the living do not see the players of the lobby (`lobby.game-room.hide-from-meetings`).
+- The four numbers and switches are in `/impostor settings`, on the lobby page.
+
+### Changed
+- **A match takes players in creative.** Only spectator mode is for watching now; before,
+  creative was left out as well. A match is played in survival as ever, and a player who was
+  in creative or adventure in the lobby is that again when they are back in it.
+- **The lobby map's float holds for those who stay behind.** The map's datapack is switched
+  off during a match for the whole server. The plugin now gives the players in the lobby the
+  gravity that datapack gave them, until it is on again.
+
+### Tested
+- With bots, on a server with WorldEdit 7.4.6 and WorldGuard 7.0.21: 66 checks, six players.
+  - Making the room: the WorldEdit selection (and the refusal without one), a WorldGuard
+    region (and the refusal of one that does not exist, with the names of those that do), the
+    button, the floating text, and who `/impostor gameroom` says is in it.
+  - The button: refused from outside the room and with too few in it; the countdown, the
+    message to the whole server and the count on the screens of the room only; "starts in N
+    seconds" for somebody else who presses it; called off by whoever started it, and by too
+    many stepping out.
+  - A match from the room, one of the four in creative: the four are in the match world and
+    in survival, the one outside stands where he stood with no message, title, HUD strip or
+    sidebar of it; the text says a match is on, and so does the button.
+  - Chat: the lobby is not heard by the living, the living not by the lobby, a ghost by
+    neither, and the lobby hears the lobby. Somebody who joins during the match is in the
+    lobby and not a spectator, and reads "Next match: 1 player inside" when she steps into
+    the room.
+  - A vote for a new seed: the same four go on in a new world, with nobody in the room.
+  - A meeting with the meeting room inside the game room: the living are brought there and
+    see each other, do not see the two of the lobby who stand beside the table, and those two
+    see the meeting and are told nothing of it.
+  - The way back: "back in the lobby in 8 seconds", the button waits until then, everyone is
+    in the lobby with no admin, the ghost is a player again, and who was in creative is in
+    creative. `/impostor start` with the room on counts the room ("have 2 in the game room")
+    and `force` takes those two only.
+  - The room switched off: a match takes everyone but the one in spectator mode, the creative
+    player too, nobody is brought back until `/impostor reset`, and then she is in creative.
+- **Not tested.** How any of it looks in a real client: the bots speak an older version of
+  the game and see no floating text, so what was checked is what the server holds and sends.
+  The lobby and the match hurting each other (the living are untouchable in a meeting
+  anyway). The lobby map's float for those who stay behind: the test server has no such
+  datapack. A chat plugin such as LPC beside it.
+
+## 2026-11-30: version 1.7.5
+
+The tablet's buttons have their icons back, beside the words. The jar is
+`speedrunimpostor-1.7.5.jar`; remove the older one. One restart, nothing to set.
+
+### Changed
+- **Each button of the tablet is its icon and its word.** 1.7.4 gave every button a word and
+  took the icons away; they are back, in the first slot of each button: the name tag by
+  "My role", the spyglass by "Stats", the map by "Sites", the bell by "Meeting", the compass by
+  "Travel", a role's own item by its button, the TNT by "Sabotage".
+- **The buttons are laid out again to make the room.** A button is three slots wide, or four
+  for a long word (My role, Meeting, Sabotage, Protect, Skip talk). A crewmate has Stats, Sites
+  and Travel on one row and My role and Meeting on the last, as the two buttons of the last row
+  always were. Somebody with more buttons than fit (a role with a button, an impostor) keeps
+  the words of what they act with, and Stats and Sites, then Travel, stand as their icons
+  alone, as they did on the tablet of before. The vote for a new seed is an icon in the first
+  minutes. [The picture](docs/tablet-labelled-preview.png) shows the tablet of before, then a
+  crewmate, a crew role, an impostor with a role, an impostor, and everything at once.
+- `tablet.layout: classic` is unchanged.
+
+### Tested
+- Built; the plugin enables on the local Paper 26.3 test server. The layout was drawn from the
+  plugin's own layout code with the pack's textures and the game's item textures and looked at
+  (the picture) for the six cases above. Not yet seen in the game itself.
+
+## 2026-11-29: version 1.7.4
+
+Less to read. New players said a match was a lot of information to take in; this version cuts
+what is said, and says the rest when it matters. Nothing about how the game plays changes.
+The jar is `speedrunimpostor-1.7.4.jar`; remove the older one. One restart. A host `config.yml`
+without the new settings gets their defaults.
+
+### Changed
+- **Chat.** In the 15-player match of 2026-11-29 (41 minutes) everyone was sent 308 lines of
+  chat; the same match would now be about 126.
+  - **Advancements** were 167 of them, the game's own line for every player and every
+    advancement. They say where the others have got to, so they stay, but as one short line
+    (`We Need to Go Deeper: Aodahn_, logsbtw`), only those that say where somebody is (the Nether
+    and End tabs, entering the Nether, the stronghold, the End: no more Stone Age), and one line
+    for several players making the same one within three seconds. `hud.advancements`:
+    `progress` (default), `all`, `vanilla` or `off`. The console is told every one, as before.
+  - **"A vote was cast (3/14)"** was 68 lines. The count is on the meeting's bar now:
+    "VOTING 0:45  Voted 3/14".
+  - **A meeting opens with one line**: who called it or whose body it was, and "Out so far:".
+    "Discuss!" no longer repeats the timer that is on the bar, and "Enough players are ready"
+    is part of the line that opens the vote.
+  - The match begins with one line (the seed type is in it), the roles line has lost its
+    list of commands, and what a checkpoint is for is said with the first of a match only.
+- **Your role at the start is a line or two**, not eight under the role card: who you are and
+  the one thing to do first ("Right-click your tablet for your tasks", or for an impostor the
+  kill key, where to sabotage and who is with you), and for a special role its one line. The
+  cards on the screen and the badge on the HUD say the rest. The full text is still behind
+  "My role" on the tablet and `/role`.
+- **The tablet has a word on every button**: My role, Stats, Sites, Meeting, Travel, the
+  role's own (Clean, Protect, Fix, Look ...), Morph, Vote / Skip talk / Sabotage, New seed. They
+  were icons: a spyglass, a map, a bell, a compass. To make room the crew meter and the goals
+  share a row ("Crew 3/12" and "Goals 1/4"; hover Goals for the list, where four block icons
+  stood before). There are six places; a player with more buttons (an impostor with a role)
+  has Stats and Sites as two icons in one. `tablet.layout: classic` is the layout of before.
+
+### Added
+- **Tips for new players** (`hud.tips`): a line under the HUD strip the first time something
+  comes up, once per player, kept across matches: the tablet, reporting a body (when they first
+  stand near one), the kill key (when the first kill is ready), the Sheriff's shot, the role's
+  button, calling a meeting. `/impostor tips` shows them all again to everyone online.
+- All three in `/impostor settings`, on the HUD page.
+- **`/impostor defaults`**: the settings back as they ship, without losing the server's setup.
+  `defaults config` resets the rules of the game and keeps the lobby, hats and resource-pack
+  sections, the meeting room, button and fallback spot, and the seed list. `defaults config
+  roles sabotage` resets only the sections named. `defaults tasks` resets `tasks.yml`,
+  `defaults all` both. The old file is copied to `plugins/SpeedrunImpostor/backups` first, and
+  the command alone only says what it would do. Courses, sounds, sites, parkour houses and
+  worlds are files of their own and are not touched.
+
+### Tested
+- Built; the plugin enables on the local Paper 26.3 test server with the new config. The
+  tablet's new layout was drawn from the plugin's own layout code and the pack's textures and
+  looked at (the picture above) for a crewmate, a crew role, an impostor with a role and the
+  case with every button at once. Not yet played: nobody has seen the tips, the vote bar or the
+  advancement lines in a real match.
+
+## 2026-11-29: version 1.7.3
+
+Version 1.7.2.1's jar is kept; this one is `speedrunimpostor-1.7.3.jar`. Remove the older jar
+from `plugins` when you upload it. One restart. Players get the HUD pack again once (its font
+changed). A host `config.yml` without the new settings gets their defaults.
+
+### Fixed
+- **A seed vote brought the dead back.** A vote for a new seed that passed after someone was
+  killed started the new world with everyone, the dead included. Now no vote can be called once
+  anyone has been killed, poisoned, ejected or taken by a sabotage (a disconnect does not
+  count), and a vote that is running ends the moment that happens, or when a meeting is called.
+- **Leaving during a meeting threw a WorldGuard error, and moved the player between worlds
+  while the server was taking them out.** Whoever left mid-meeting, alive or watching, was
+  teleported back to where they came from inside the quit, a teleport the server is not made
+  for (WorldGuard failed on it every time). They are not moved on the way out any more: where
+  they go back to is saved with them, and they are put there when they join again. When the
+  whole server timed out at 17:12 on 2026-11-29 it was busy doing this for ten players at once;
+  the stall itself was not the plugin's (see below).
+- **Sneak + F told crewmates apart from impostors.** A crewmate's items swapped hands while an
+  impostor's stayed put, so a player could prove they were crew by pressing it in front of the
+  others. Now the swap is held back for every living player while they sneak, so it looks the
+  same whoever presses it; only an impostor or the Sheriff gets a kill out of it.
+
+### Not the plugin
+- **The server stalls for 20 to 30 seconds every four hours**, at about 01:12, 05:13, 09:13,
+  13:12, 17:12 and 21:13: the logs show the server thread idle, waiting for its next tick, the
+  whole time, so the host's machine itself stopped (most likely a scheduled backup or
+  snapshot). At 17:12 on 2026-11-29 it was long enough for every player to time out in the
+  middle of a meeting. Moving the host's backup schedule away from play times avoids it.
+
+### Added
+- **Your role on the HUD.** The left end of the strip at the top of the screen says your role:
+  SHERIFF, TRACKER, JANITOR..., or else CREWMATE or IMPOSTOR (crew roles gold, impostor red,
+  the Jester pink, dimmed once you are out). Only you are sent your strip. Without the HUD pack
+  it is the first word of the text strip. `hud.show-role: false` leaves it out.
+- **A second card at the start for a special role**: after CREWMATE or IMPOSTOR, the role's own
+  name big, with one line on what to do with it ("Sneak + F beside someone to shoot. Wrong one?
+  You die.").
+- **Three crew roles**, dealt like the Sheriff and the Tracker (after the Protector, as many as
+  `roles.crew-roles-per-match` allows), each with its page in `/impostor settings`:
+  - **Mayor**: their vote counts twice, a skip too (`roles.mayor.votes`). The tally shows the
+    total; nobody is told whose vote weighed more. "did not vote" still counts heads.
+  - **Engineer**: the tablet's ability button ends the running sabotage from anywhere, as a
+    meeting would; everyone is told an engineer fixed it. `uses: 2`, `cooldown-seconds: 120`.
+  - **Seer**: facing a player within `kill.range` and in sight, the button tells the Seer alone
+    whether they are an impostor. `uses: 1`, `cooldown-seconds: 180`.
+
+### Tested
+- Built, and the plugin enables on the local Paper 26.3 test server with the new config; the
+  HUD pack's font file has the letters for the role name. Not yet played with bots or players.
+
 ## 2026-11-29: version 1.7.2.1
 
 Version 1.7.2 is tagged and its jar kept; this one is `speedrunimpostor-1.7.2.1.jar`. Remove the

@@ -39,11 +39,13 @@ speedrunimpostor
   SpeedrunImpostorPlugin   creates every manager, registers listeners and commands
   Settings                 reads config.yml into plain fields
   CrashGuard               notes that a match is running, so a crash can be cleaned up
+  Defaults                 /impostor defaults: config.yml or tasks.yml as shipped, the server's own setup kept
   commands/                /impostor (AdminCommand) and the player commands
   listeners/GameListener   the Bukkit events that are not owned by one manager
   game/                    the rules: one manager per part of the game
   world/MatchWorlds        a fresh overworld, Nether and End for every match
   world/CustomGen          the datapack in the jar, which worlds its structures are built in, the seed types
+  world/GameRoom           the part of the lobby that says who plays: its button, copies of the players, presets
   hud/LocatorFaces         the players' faces on the locator bar: a pack made from their skins, and who shows which
   world/PortalSites        where a portal out of the Nether is built: stronghold, else surface
   hooks/                   the only classes that name WorldEdit or WorldGuard, used when those are there
@@ -85,6 +87,7 @@ each other directly; there is no event bus between them.
 | `DisguiseManager` | Making a player look like another: the Morphling's Morph and the Identity Scramble sabotage |
 | `CheckpointManager` | Where a death respawns (the objectives, the blind, the End portal), the respawn wait, the tablet's teleport button |
 | `BarterManager` | Replaces piglin trades with the table from `config.yml` |
+| `Tips` | The tips for new players: a line under the strip the first time something comes up, each once per player (kept on the player as `tips_seen`). `GameManager.tick` asks it once a second; the tablet and a report tell it that a tip is no longer needed |
 
 ### `gui/`
 
@@ -117,6 +120,19 @@ void rescue asks the same question first. Courses, their checkpoints,
 an optional shown name and best times live in `courses.yml`. `HatStation` is the lobby's too: it keeps a hat on the head of everyone in the lobby world who is
 not in a match, and opens a `ClickMenu` of the hats in `hats.list` when the station's blocks
 are right-clicked. It has nothing to do with a match beyond taking the hats off for one.
+`world/GameRoom` is the lobby's game room (`lobby.game-room`): a WorldGuard region or a box,
+and whoever stands in it is who `GameManager.candidates` takes. Once a second it counts the
+players in it, runs the countdown its button started, writes the floating text and the line
+over their hotbars, and during a meeting hides the players of the lobby from the living. As a
+match takes its players (`matchStarting`, called from `launch` before anyone is moved) it
+leaves a copy of each in the room, a mannequin from `BodyManager.spawnDecoy`: on a seat when
+there is one free, which is the copy riding an item display nobody sees, else where the
+player stood. A click on a copy makes a player of the lobby an observer of the match
+(`watch`), and `/lobby` undoes that (`leave`). The presets are here too: `applyPreset`, called
+from `GameManager.start`, hands the chosen preset's settings to
+`SpeedrunImpostorPlugin.overlay` and reloads, and the tick takes them off when no match is on
+or being made. `PresetMenu` is the lectern's screen, a `ClickMenu` drawn by
+`MenuLayouts.modes` for players with the pack.
 `TaskMenu`, `ConfirmMenu` and the vote menu inside `MeetingManager` are ordinary chest
 inventories that implement `ClickMenu`, so `GameListener` can hand clicks to them. A menu
 that needs to tell a left-click from a right-click or the drop key overrides the
@@ -156,7 +172,9 @@ IDLE --/impostor start--> STARTING --countdown--> RUNNING <--> MEETING
   +----------- end(result) / stop / reset -----------+
 ```
 
-1. **Start.** `launch` checks the player count, asks `MatchWorlds` for a new world (when
+1. **Start.** `start` lays the game room's preset over the settings and finds who plays
+   (`candidates`: everyone who is not in spectator mode, or with the game room whoever stands
+   in it). `launch` checks the player count, asks `MatchWorlds` for a new world (when
    `world.fresh-each-match` is on), gathers the players there and starts the countdown.
 2. **Roles.** When the countdown ends, impostors are picked (or taken from
    `/impostor assign`), tasks are dealt, tablets are handed out and the state becomes
@@ -173,9 +191,28 @@ IDLE --/impostor start--> STARTING --countdown--> RUNNING <--> MEETING
    the player to `GhostManager` and calls `checkWin`.
 6. **End.** `end(result, reason)` announces the result, reveals roles, and tells every
    manager to clean up. Players stay in the match world until `/impostor reset` or the next
-   start, which sends them to the lobby and deletes the world.
+   start, which sends them to the lobby and deletes the world. With the game room that reset
+   comes by itself (`planReturn`), `lobby.game-room.return-seconds` after the result.
 
 ## Ideas the code relies on
+
+**A match has an audience, and it is not always the whole server.** With the game room on,
+some players play and the rest stay in the lobby. `GameManager.concerns(player)` says whose
+business the match is: whoever plays in it, died in it or watches it, and anyone standing in
+a match world. `audience()` is everyone online it concerns. What a match tells or shows goes
+to the audience (`broadcast`, `broadcastTitle`, the sounds, the HUD, the boss bars), never to
+`Bukkit.getOnlinePlayers()`; chat is cut along the same line in `GameListener.onChat`.
+Without the game room `concerns` is true for everyone, which is how it always was.
+
+**A preset never touches the file.** `SpeedrunImpostorPlugin.overlay` sets a preset's
+values on the config in memory and remembers what the file said. `reloadConfig` lays them on
+again after every read, and `saveConfig` takes them off for the moment of the save, so
+anything that writes `config.yml` during a match (a seed, a location) writes the owner's
+values and the match still plays by the preset.
+
+**Another plugin does not get to refuse what this one spawns.** WorldGuard with
+`mob-spawning deny` cancels the spawn of every living entity, a mannequin included.
+`GameListener.onOwnSpawn` runs last and lets through anything carrying the plugin's mark.
 
 **The plugin marks everything it creates.** Entities it spawns (bodies, labels, meeting
 seats) carry the match id in their persistent data, players carry flags for "is a ghost",
@@ -285,6 +322,8 @@ thread-safe fields and schedule anything else back onto the server thread.
 ## Testing
 
 There are no unit tests in the repository. Changes have been checked by running a real
-server with scripted protocol clients that play through matches, and by hand on the local
+server with scripted protocol clients that play through matches (kept outside the
+repository; give that server WorldEdit and WorldGuard, and a region with `mob-spawning deny`,
+or a lobby like a real one hides its own kind of bug), and by hand on the local
 test server (`start-server.bat`, then `/impostor start force` to play alone; see "Testing
 alone" in the README).

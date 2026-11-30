@@ -34,6 +34,8 @@ public final class Settings {
     public int durationSeconds;
     public int minPlayers;
     public int impostorCount;
+    /** From this many players on, that many impostors (match.impostors-by-players); empty = always impostorCount. */
+    public final java.util.TreeMap<Integer, Integer> impostorSteps = new java.util.TreeMap<>();
     /** Everyone is told at the start how many impostors the match has. */
     public boolean announceImpostors;
     /** How much each earlier turn as impostor cuts a player's chance of the next. 1 = plain chance. */
@@ -230,6 +232,22 @@ public final class Settings {
     public int poisonDelay;
     public int poisonWarning;
     public int sheriffCooldown;
+    /** How many votes the Mayor's one vote counts for. */
+    public int mayorVotes;
+    /** The Engineer's fixes per match, and the wait after one. */
+    public int engineerUses;
+    public int engineerCooldown;
+    /** The Seer's looks per match, and the wait after one. */
+    public int seerUses;
+    public int seerCooldown;
+    /** The player's own role on the HUD strip. */
+    public boolean hudRole;
+    /** Advancements in chat during a match: "vanilla", "all", "progress" or "off". */
+    public String advancements;
+    /** One-time hints for new players, shown when the thing they are about first comes up. */
+    public boolean tips;
+    /** The tablet's lower rows with a word on every button ("labelled"), or the icons of before ("classic"). */
+    public boolean tabletLabelled;
     public int trackerUpdate;
     public int trackerSwitch;
     /** How long a protection lasts, and how long the Protector waits after casting one, in seconds. */
@@ -268,6 +286,8 @@ public final class Settings {
         durationSeconds = Math.max(60, c.getInt("match.duration-seconds", 2400));
         minPlayers = Math.max(2, c.getInt("match.min-players", 4));
         impostorCount = Math.max(1, c.getInt("match.impostor-count", 1));
+        impostorSteps.clear();
+        impostorSteps.putAll(steps(c.getString("match.impostors-by-players", "")));
         announceImpostors = c.getBoolean("match.announce-impostor-count", true);
         impostorRepeatWeight = Math.max(0.0, Math.min(1.0, c.getDouble("match.impostor-repeat-weight", 0.35)));
         startCountdown = Math.max(0, c.getInt("match.start-countdown-seconds", 10));
@@ -448,6 +468,11 @@ public final class Settings {
         poisonDelay = Math.max(0, c.getInt("roles.poisoner.delay-seconds", 30));
         poisonWarning = Math.max(0, Math.min(poisonDelay, c.getInt("roles.poisoner.warning-seconds", 10)));
         sheriffCooldown = Math.max(0, c.getInt("roles.sheriff.cooldown-seconds", 45));
+        mayorVotes = Math.max(1, Math.min(5, c.getInt("roles.mayor.votes", 2)));
+        engineerUses = Math.max(1, c.getInt("roles.engineer.uses", 2));
+        engineerCooldown = Math.max(0, c.getInt("roles.engineer.cooldown-seconds", 120));
+        seerUses = Math.max(1, c.getInt("roles.seer.uses", 1));
+        seerCooldown = Math.max(0, c.getInt("roles.seer.cooldown-seconds", 180));
         trackerUpdate = Math.max(1, c.getInt("roles.tracker.update-seconds", 5));
         trackerSwitch = Math.max(0, c.getInt("roles.tracker.switch-cooldown-seconds", 60));
         protectorSeconds = Math.max(1, c.getInt("roles.protector.seconds", 300));
@@ -482,6 +507,11 @@ public final class Settings {
         aliveCount = count.equals("meeting") || count.equals("instant") ? count : "found";
         String style = c.getString("hud.style", "strip").toLowerCase(Locale.ROOT);
         hudStrip = !style.equals("sidebar");
+        hudRole = c.getBoolean("hud.show-role", true);
+        String news = c.getString("hud.advancements", "progress").trim().toLowerCase(Locale.ROOT);
+        advancements = news.equals("vanilla") || news.equals("all") || news.equals("off") ? news : "progress";
+        tips = c.getBoolean("hud.tips", true);
+        tabletLabelled = !c.getString("tablet.layout", "labelled").trim().equalsIgnoreCase("classic");
         hudSidebar = style.equals("sidebar") || style.equals("both");
         String where = c.getString("hud.notices", "screen").trim().toLowerCase(Locale.ROOT);
         notices = where.equals("chat") || where.equals("both") ? where : "screen";
@@ -522,6 +552,33 @@ public final class Settings {
         }
         plugin.getLogger().warning("kill.body-pose '" + name + "' is not a valid mannequin pose; using SLEEPING.");
         return Pose.SLEEPING;
+    }
+
+    /** "8=2, 14=3": from 8 players on 2, from 14 on 3. Anything that is not a pair of whole numbers is left out. */
+    public static java.util.TreeMap<Integer, Integer> steps(String text) {
+        java.util.TreeMap<Integer, Integer> steps = new java.util.TreeMap<>();
+        for (String part : (text == null ? "" : text).split("[,;]")) {
+            String[] pair = part.trim().split("\\s*[=:]\\s*");
+            if (pair.length == 2) {
+                try {
+                    steps.put(Math.max(1, Integer.parseInt(pair[0].trim())), Math.max(1, Integer.parseInt(pair[1].trim())));
+                } catch (NumberFormatException ignored) {
+                    // Not a number: this step is not there.
+                }
+            }
+        }
+        return steps;
+    }
+
+    /** How many impostors a match of this many players has: impostor-count, or what the steps say once there are enough players for one. */
+    public int impostorsFor(int players) {
+        int count = impostorCount;
+        for (java.util.Map.Entry<Integer, Integer> step : impostorSteps.entrySet()) {
+            if (players >= step.getKey()) {
+                count = step.getValue();
+            }
+        }
+        return count;
     }
 
     private Location readLocation(ConfigurationSection section) {

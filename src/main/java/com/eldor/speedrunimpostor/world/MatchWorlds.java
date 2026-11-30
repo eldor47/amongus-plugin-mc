@@ -299,7 +299,7 @@ public final class MatchWorlds implements Listener {
         openBorder();
         plugin.game().broadcast(Text.prefixed("<yellow>An eye of ender has been made. <white>The world border is gone</white>, "
                 + "so the stronghold can be reached."));
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             online.playSound(online.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 0.9f, 0.8f);
         }
     }

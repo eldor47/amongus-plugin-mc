@@ -22,6 +22,8 @@ public final class PlayerData {
     public volatile SpecialRole special;
     /** Match second from which the role's own ability (a clean, a walk out of the body, a protection) is ready again. */
     public int abilityReadyAt;
+    /** How often the role's ability has been used this match (the Engineer's fixes, the Seer's looks). */
+    public int abilityUses;
     public volatile boolean alive = true;
 
     /** Kills made (impostor only). */

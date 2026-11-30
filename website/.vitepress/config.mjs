@@ -53,6 +53,7 @@ const sidebar = [
       { text: 'HUD and resource pack', link: '/server/hud-and-resource-pack' },
       { text: 'Meeting room', link: '/server/meeting-room' },
       { text: 'Lobby', link: '/server/lobby' },
+      { text: 'The game room', link: '/server/game-room' },
       { text: 'Lobby hats', link: '/server/lobby-hats' },
       { text: 'Lobby courses', link: '/server/lobby-courses' },
       { text: 'What it cannot enforce', link: '/server/limits' },

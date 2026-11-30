@@ -133,6 +133,11 @@ trade table. `/impostor trades reset` replaces it with the current default.
 Each match generates a new world, which takes a few seconds and a burst of CPU. On a small
 host expect a short stall at `/impostor start`.
 
+You do not have to be there for every match. With [the game room](../README.md#the-game-room)
+the players start one themselves: whoever stands in the room plays and the rest stay in the
+lobby, a button starts a countdown, a lectern chooses the kind of match, and everyone is
+brought back when it is over. It is made in the game with `/impostor gameroom`.
+
 ## Troubleshooting
 
 **The HUD is plain text and the menus are ordinary chests.**

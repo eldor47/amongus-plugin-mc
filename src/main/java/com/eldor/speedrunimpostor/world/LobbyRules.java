@@ -52,6 +52,12 @@ public final class LobbyRules implements Listener {
     private final NamespacedKey difficultyKey;
     /** On the player: they were taken into a match, and still carry what they had there. */
     private final NamespacedKey carriedKey;
+    /** On the player: the game mode they had in the lobby when a match took them, where it was not survival. */
+    private final NamespacedKey modeKey;
+    /** The gravity the lobby map's datapack gives the players, as seen while it was on; null when none was seen. */
+    private Double mapFloat;
+    /** Whether that datapack is switched off for a match right now. */
+    private boolean packsOff;
     private boolean peaceful;
     private boolean pvp;
     private boolean hunger;
@@ -72,6 +78,7 @@ public final class LobbyRules implements Listener {
         this.counterKey = new NamespacedKey(plugin, "gravity_counterweight");
         this.difficultyKey = new NamespacedKey(plugin, "difficulty_before");
         this.carriedKey = new NamespacedKey(plugin, "carried_from_match");
+        this.modeKey = new NamespacedKey(plugin, "lobby_game_mode");
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
     }
@@ -151,6 +158,52 @@ public final class LobbyRules implements Listener {
     /** A player is taken into a match: what they carry from now on is the match's. */
     public void entered(Player player) {
         player.getPersistentDataContainer().set(carriedKey, PersistentDataType.BYTE, (byte) 1);
+        rememberMode(player);
+    }
+
+    /**
+     * A match is played in survival and watched in spectator mode. Who built in the lobby in
+     * creative, or walked it in adventure, is that again when they are back in it.
+     */
+    public void rememberMode(Player player) {
+        PersistentDataContainer own = player.getPersistentDataContainer();
+        GameMode mode = player.getGameMode();
+        if ((mode == GameMode.CREATIVE || mode == GameMode.ADVENTURE) && !own.has(modeKey, PersistentDataType.STRING)) {
+            own.set(modeKey, PersistentDataType.STRING, mode.name());
+        }
+    }
+
+    /** Back in the lobby, and a player again (not a ghost that waits for the reset): the game mode of before the match. */
+    private void remode(Player player) {
+        PersistentDataContainer own = player.getPersistentDataContainer();
+        String was = own.get(modeKey, PersistentDataType.STRING);
+        if (was == null || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        own.remove(modeKey);
+        if (player.getGameMode() == GameMode.SURVIVAL) {
+            try {
+                player.setGameMode(GameMode.valueOf(was));
+            } catch (IllegalArgumentException ignored) {
+                // Written by something else: survival it is.
+            }
+        }
+    }
+
+    /**
+     * The lobby map's float, for whoever is in the lobby while a match is on. The datapack that
+     * gives it is switched off for the match, for everyone: with the game room some players stay
+     * behind, and a newcomer among them would walk the lobby at the game's own gravity.
+     */
+    private void keepFloat(AttributeInstance pull) {
+        double base = pull.getBaseValue();
+        if (!packsOff) {
+            if (base != pull.getDefaultValue()) {
+                mapFloat = base;
+            }
+        } else if (mapFloat != null && base == pull.getDefaultValue()) {
+            pull.setBaseValue(mapFloat);
+        }
     }
 
     /**
@@ -175,6 +228,7 @@ public final class LobbyRules implements Listener {
     // ------------------------------------------------------------------ gravity and the way back
 
     private void tick() {
+        packsOff = plugin.datapacks().offNow();
         for (Player player : Bukkit.getOnlinePlayers()) {
             apply(player);
         }
@@ -185,10 +239,14 @@ public final class LobbyRules implements Listener {
         boolean here = inLobby(player);
         AttributeInstance pull = player.getAttribute(Attribute.GRAVITY);
         if (pull != null && !probing.contains(player.getUniqueId())) {
+            if (here && gravity == 1.0) {
+                keepFloat(pull);
+            }
             weigh(pull, here);
         }
         if (here && !player.isDead()) {
             unpack(player);
+            remode(player);
         }
         if (here && !hunger && (player.getFoodLevel() < 20 || player.getSaturation() < 5.0f)) {
             // Whoever comes back from a match hungry is fed, and stays fed.

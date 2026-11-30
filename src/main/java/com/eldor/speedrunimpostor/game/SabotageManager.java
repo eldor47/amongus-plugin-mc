@@ -446,7 +446,7 @@ public final class SabotageManager {
             for (PlayerData imp : plugin.game().impostors()) {
                 Player player = imp.player();
                 if (player != null && (imp.alive || ghostMay(imp))) {
-                    player.sendMessage(Text.prefixed("<red>You can sabotage now: <white>/sabotage</white>. <gray>More sabotages unlock as the match goes on; the menu shows them."));
+                    player.sendMessage(Text.prefixed("<red>You can sabotage now: <white>Sabotage</white> on your tablet. <gray>More of them unlock as the match goes on."));
                     player.playSound(player.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 0.7f);
                 }
             }
@@ -625,7 +625,7 @@ public final class SabotageManager {
             game.broadcast(Text.prefixed(extra));
         }
         Sfx sound = type == SabotageType.EARTHQUAKE ? Sfx.EARTHQUAKE : Sfx.SABOTAGE;
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             sound.play(plugin, online);
         }
     }
@@ -672,6 +672,24 @@ public final class SabotageManager {
             target.setFallDistance(0f);
             target.playSound(destination, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1f);
         }
+    }
+
+    /**
+     * The Engineer's fix: the running sabotage ends now, as a meeting would end it, and everyone
+     * is told an engineer fixed it, never who. False when nothing is running.
+     */
+    public boolean repair() {
+        SabotageType fixed = active;
+        if (fixed == null) {
+            return false;
+        }
+        clearEffects();
+        plugin.hud().update();
+        plugin.game().broadcast(Text.prefixed("<aqua>An engineer fixed the sabotage: <white><name></white>.", "name", fixed.display));
+        for (Player online : plugin.game().onlineLiving()) {
+            online.playSound(online.getLocation(), Sound.BLOCK_ANVIL_USE, 0.5f, 1.4f);
+        }
+        return true;
     }
 
     /** Ends the active sabotage immediately (meetings and match end). */

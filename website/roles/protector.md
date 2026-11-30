@@ -68,4 +68,4 @@ roles:
 ```
 
 The Protector is one of the `roles.crew-roles-per-match`. With the default of 2, a match has
-the Protector and either the Sheriff or the Tracker.
+the Protector and one of the Sheriff, the Tracker, the Mayor, the Engineer and the Seer.

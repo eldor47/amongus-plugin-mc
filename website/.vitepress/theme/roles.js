@@ -111,6 +111,36 @@ export const ROLES = [
     ],
   },
   {
+    id: 'mayor', name: 'Mayor', side: 'crew', item: 'golden_helmet',
+    tagline: 'Their vote counts twice at every meeting, and nobody is told whose it was.',
+    facts: [
+      ['Use', 'Nothing to press: vote as everyone does'],
+      ['Counts for', '2 votes, a skip too'],
+      ['Shown', 'In the totals only, never as the Mayor\'s'],
+      ['Setting', 'roles.mayor'],
+    ],
+  },
+  {
+    id: 'engineer', name: 'Engineer', side: 'crew', item: 'iron_pickaxe',
+    tagline: 'Ends the sabotage that is running, from wherever they are.',
+    facts: [
+      ['Use', 'The tablet\'s Fix button'],
+      ['How often', '2 fixes a match'],
+      ['Cooldown', '2 minutes between fixes'],
+      ['Setting', 'roles.engineer'],
+    ],
+  },
+  {
+    id: 'seer', name: 'Seer', side: 'crew', item: 'ender_eye',
+    tagline: 'Looks into one player and learns whether they are an impostor.',
+    facts: [
+      ['Use', 'Face a player beside you and press the tablet\'s Look button'],
+      ['How often', 'Once a match'],
+      ['Reach', '3 blocks, in sight'],
+      ['Setting', 'roles.seer'],
+    ],
+  },
+  {
     id: 'jester', name: 'Jester', side: 'alone', item: 'bell',
     tagline: 'Looks like a crewmate. Wins alone by getting voted out.',
     facts: [

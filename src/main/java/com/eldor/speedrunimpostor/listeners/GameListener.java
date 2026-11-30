@@ -14,10 +14,14 @@ import com.eldor.speedrunimpostor.game.PlayerData;
 import com.eldor.speedrunimpostor.game.SabotageManager;
 import com.eldor.speedrunimpostor.game.SabotageManager.SabotageType;
 import com.eldor.speedrunimpostor.util.Text;
+import io.papermc.paper.advancement.AdvancementDisplay;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -51,6 +55,8 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -65,14 +71,84 @@ public final class GameListener implements Listener {
 
     // ------------------------------------------------------------------ connections
 
+    /** The same advancement made by several players within this long is told as one line. */
+    private static final long NEWS_TICKS = 60L;
+
+    /** An advancement waiting to be told: what it is called, and who has made it so far. */
+    private record News(String title, boolean challenge, List<String> names) {
+    }
+
+    private final Map<NamespacedKey, News> news = new HashMap<>();
+
     /**
      * An advancement of somebody who is not playing is nobody's news. A ghost following a player
      * into the Nether earns "We Need to Go Deeper" too, which read as if the crew had got there.
+     *
+     * <p>In a match the game's own line is replaced by a short one (hud.advancements). They say
+     * where the others have got to, which is worth knowing, but the game tells every one of
+     * them, a line per player: more than half of all chat in a full match. So only those that
+     * say where somebody is are told ("progress"), and several players making the same one in
+     * the same moment are one line. The console is told every one of them, as before.
      */
     @EventHandler
     public void onAdvancement(PlayerAdvancementDoneEvent event) {
-        if (plugin.game().isActive() && !plugin.game().isLiving(event.getPlayer().getUniqueId())) {
+        if (!plugin.game().isActive()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!plugin.game().isLiving(player.getUniqueId())) {
             event.message(null);
+            return;
+        }
+        String mode = plugin.settings().advancements;
+        // No message: a recipe, or the world's own rule keeps advancements out of chat.
+        if (mode.equals("vanilla") || event.message() == null) {
+            return;
+        }
+        AdvancementDisplay display = event.getAdvancement().getDisplay();
+        if (display == null) {
+            return;
+        }
+        event.message(null);
+        // The name everyone sees them under: a disguise is not given away here.
+        String name = PlainTextComponentSerializer.plainText().serialize(player.displayName());
+        String title = PlainTextComponentSerializer.plainText().serialize(display.title());
+        plugin.getLogger().info(name + " has made the advancement [" + title + "]");
+        NamespacedKey key = event.getAdvancement().getKey();
+        if (mode.equals("off") || (mode.equals("progress") && !tellsWhere(key))) {
+            return;
+        }
+        News waiting = news.get(key);
+        if (waiting == null) {
+            waiting = new News(title, display.frame() == AdvancementDisplay.Frame.CHALLENGE, new ArrayList<>());
+            news.put(key, waiting);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> tell(news.remove(key)), NEWS_TICKS);
+        }
+        if (!waiting.names().contains(name)) {
+            waiting.names().add(name);
+        }
+    }
+
+    /** The Nether and End tabs, and the three steps of the story that say where a player has got to. */
+    private static boolean tellsWhere(NamespacedKey key) {
+        if (!key.getNamespace().equals(NamespacedKey.MINECRAFT)) {
+            return false;
+        }
+        String path = key.getKey();
+        return path.startsWith("nether/") || path.startsWith("end/") || path.equals("story/enter_the_nether")
+                || path.equals("story/follow_ender_eye") || path.equals("story/enter_the_end");
+    }
+
+    private void tell(News told) {
+        if (told == null || told.names().isEmpty() || !plugin.game().isActive()) {
+            return;
+        }
+        int living = plugin.game().living().size();
+        String who = told.names().size() > 3 && told.names().size() >= living ? "everyone" : String.join(", ", told.names());
+        Component line = Text.mm((told.challenge() ? "<dark_purple>" : "<green>") + "<title><dark_gray>: <gray><who>",
+                "title", told.title(), "who", who);
+        for (Player online : plugin.game().audience()) {
+            online.sendMessage(line);
         }
     }
 
@@ -103,18 +179,30 @@ public final class GameListener implements Listener {
      * swap by an impostor who is not sneaking is remembered for this many ticks.
      */
     private static final int CHORD_TICKS = 4;
-    /** Impostors who pressed the swap key without sneaking: the tick, and the hotbar slot they held. */
+    /** Living players who pressed the swap key without sneaking: the tick, and the hotbar slot they held. */
     private final Map<UUID, int[]> swapped = new HashMap<>();
+
+    /**
+     * Sneak + swap-hands is the kill key, and it has to look the same whoever presses it. If a
+     * crewmate's items swapped while an impostor's stayed put, anyone could prove they are crew
+     * by pressing it in front of the others. So for every living player in a match the swap is
+     * held back while they sneak, and only an impostor (or the Sheriff) gets a kill out of it.
+     */
+    private boolean chordApplies(Player player) {
+        return plugin.settings().killHotkey && plugin.game().isActive() && plugin.game().isLiving(player.getUniqueId());
+    }
 
     @EventHandler(ignoreCancelled = true)
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
-        if (!plugin.settings().killHotkey || !plugin.kills().isKiller(player)) {
+        if (!chordApplies(player)) {
             return;
         }
         if (player.isSneaking()) {
             event.setCancelled(true);
-            plugin.kills().attempt(player);
+            if (plugin.kills().isKiller(player)) {
+                plugin.kills().attempt(player);
+            }
         } else {
             swapped.put(player.getUniqueId(), new int[] {Bukkit.getCurrentTick(), player.getInventory().getHeldItemSlot()});
         }
@@ -124,8 +212,7 @@ public final class GameListener implements Listener {
     public void onSneak(PlayerToggleSneakEvent event) {
         Player player = event.getPlayer();
         int[] swap = swapped.remove(player.getUniqueId());
-        if (swap == null || !event.isSneaking() || Bukkit.getCurrentTick() - swap[0] > CHORD_TICKS
-                || !plugin.settings().killHotkey || !plugin.kills().isKiller(player)) {
+        if (swap == null || !event.isSneaking() || Bukkit.getCurrentTick() - swap[0] > CHORD_TICKS || !chordApplies(player)) {
             return;
         }
         // The swap went through a moment ago; it was meant as the kill key, so it is put back.
@@ -135,7 +222,9 @@ public final class GameListener implements Listener {
             inventory.setItemInMainHand(inventory.getItemInOffHand());
             inventory.setItemInOffHand(main);
         }
-        plugin.kills().attempt(player);
+        if (plugin.kills().isKiller(player)) {
+            plugin.kills().attempt(player);
+        }
     }
 
     // ------------------------------------------------------------------ bodies and the emergency button
@@ -178,6 +267,19 @@ public final class GameListener implements Listener {
         }
     }
 
+    /**
+     * A plugin that guards the lobby may refuse every living thing that spawns there: WorldGuard
+     * does, with mob-spawning denied on a region, and to it a copy of a player is a mob like any
+     * other. What this plugin spawns itself (a body, a copy of a player in the game room) is
+     * let through all the same. Last of all listeners, so that it has the last word.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onOwnSpawn(org.bukkit.event.entity.EntitySpawnEvent event) {
+        if (event.isCancelled() && plugin.isOurs(event.getEntity())) {
+            event.setCancelled(false);
+        }
+    }
+
     // ------------------------------------------------------------------ damage rules
 
     @EventHandler(ignoreCancelled = true)
@@ -202,13 +304,19 @@ public final class GameListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent event) {
         GameManager game = plugin.game();
-        if (!plugin.settings().disablePvp || !game.isActive() || !(event.getEntity() instanceof Player victim)) {
+        if (!game.isActive() || !(event.getEntity() instanceof Player victim)) {
             return;
         }
         Entity damager = event.getDamager();
         Player attacker = damager instanceof Player direct ? direct
                 : damager instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter ? shooter : null;
-        if (attacker != null && attacker != victim && game.get(victim) != null && game.get(attacker) != null) {
+        if (attacker == null || attacker == victim) {
+            return;
+        }
+        boolean both = game.get(victim) != null && game.get(attacker) != null;
+        // With the game room the lobby and the match meet in the meeting room: neither can hurt the other.
+        boolean across = plugin.room().inUse() && (game.get(victim) != null) != (game.get(attacker) != null);
+        if (across || (plugin.settings().disablePvp && both)) {
             event.setCancelled(true);
         }
     }
@@ -361,17 +469,28 @@ public final class GameListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(AsyncChatEvent event) {
         GameManager game = plugin.game();
-        if (!game.isActive() || !isGhost(event.getPlayer())) {
+        if (!game.isActive()) {
             return;
         }
-        event.viewers().removeIf(viewer -> viewer instanceof Player player && game.isLiving(player.getUniqueId()));
+        if (!game.concerns(event.getPlayer())) {
+            // In the lobby while a match is on (the game room): the lobby talks, and the living of the match do not hear it.
+            event.viewers().removeIf(viewer -> viewer instanceof Player player && game.isLiving(player.getUniqueId()));
+            return;
+        }
+        if (!isGhost(event.getPlayer())) {
+            // The living are heard by the match, not by the lobby.
+            event.viewers().removeIf(viewer -> viewer instanceof Player player && !game.concerns(player));
+            return;
+        }
+        // A ghost is heard by the other ghosts: not by the living, and not by the lobby, which could pass it on.
+        event.viewers().removeIf(viewer -> viewer instanceof Player player && (game.isLiving(player.getUniqueId()) || !game.concerns(player)));
         event.renderer((source, displayName, message, viewer) ->
                 Text.mm("<dark_gray>[Ghost] <gray><name>: ", "name", source.getName()).append(message.color(NamedTextColor.GRAY)));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        if (!plugin.game().isActive() || !isGhost(event.getPlayer())) {
+        if (!plugin.game().isActive() || !isGhost(event.getPlayer()) || !plugin.game().concerns(event.getPlayer())) {
             return;
         }
         String command = event.getMessage().substring(1).split(" ", 2)[0].toLowerCase(Locale.ROOT);

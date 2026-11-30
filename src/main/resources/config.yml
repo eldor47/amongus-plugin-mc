@@ -5,6 +5,10 @@ match:
   duration-seconds: 2400          # 40 minutes
   min-players: 4                  # "/impostor start force" bypasses this for testing
   impostor-count: 1
+  # More impostors in a bigger match: "from this many players = that many impostors", as many
+  # steps as you like. With "8=2, 14=3" a match of 8 to 13 players has two impostors and one of
+  # 14 or more has three; a smaller one has impostor-count. "" = always impostor-count.
+  impostors-by-players: "8=2, 14=3"
   announce-impostor-count: true   # everyone is told at the start how many impostors the match has; /roles repeats it
   # true = the crew wins as soon as no impostor is left in the match: the last one voted out,
   # or gone for good after a disconnect. false = the crew still has to kill the dragon in time.
@@ -343,7 +347,7 @@ roles:
   # At the start everyone is told which roles are in this match, never who has them.
   announce: true
   impostor-role-chance: 100       # percent: how likely an impostor is to be dealt one of the impostor roles
-  crew-roles-per-match: 2         # how many crewmates get a crew role: the Protector, then Sheriff or Tracker. The Jester is extra
+  crew-roles-per-match: 2         # how many crewmates get a crew role: the Protector, then Sheriff, Tracker, Mayor, Engineer or Seer. The Jester is extra
 
   # --- impostors
   # Janitor: makes a body disappear (sneak + right-click it, or the button beside it). The victim
@@ -412,6 +416,22 @@ roles:
     cooldown-seconds: 60          # from one cast to the next
     while-alive: true             # false = only once the Protector has been eliminated
     announce: true                # everyone is told "A guardian angel has cast a protection", not who or on whom
+  # Mayor: their vote counts more at every meeting (a skip too). Nobody is told whose vote it was.
+  mayor:
+    enabled: true
+    votes: 2                      # what one vote by the Mayor counts for (1 to 5)
+  # Engineer: the ability button ends the sabotage that is running, from anywhere, as a meeting
+  # would. Everyone is told an engineer fixed it, never who.
+  engineer:
+    enabled: true
+    uses: 2                       # fixes per match
+    cooldown-seconds: 120         # from one fix to the next
+  # Seer: facing a player within kill.range and in sight, the ability button tells the Seer
+  # alone whether that player is an impostor (a Traitor is; a Jester is not).
+  seer:
+    enabled: true
+    uses: 1                       # looks per match
+    cooldown-seconds: 180         # from one look to the next, when uses is more than 1
 
   # --- on nobody's side
   # Jester: plays as a crewmate, and wins alone, ending the match, if voted out.
@@ -540,6 +560,22 @@ hud:
   # both     strip and sidebar together; /hud closes the sidebar
   style: strip
   title: "SPEEDRUN IMPOSTOR"      # heading of the detailed sidebar
+  # The player's own role at the left of the strip (SHERIFF, IMPOSTOR, CREWMATE ...). Only they
+  # are sent their strip, so nobody else can read it.
+  show-role: true
+  # Advancements in chat while a match is on. They say where the others have got to, but the
+  # game's own lines were more than half of all chat in a full match.
+  #   progress  only those that say where somebody is (the Nether and End tabs, entering the
+  #             Nether, finding the stronghold, entering the End), as one short line; several
+  #             players making the same one in the same moment share a line
+  #   all       every advancement, in the same short form
+  #   vanilla   the game's own lines, untouched
+  #   off       none in chat
+  # The console is told every one of them, whatever is chosen here.
+  advancements: progress
+  # Hints for new players, each shown once to a player and never again: the tablet, reporting a
+  # body, the kill key, the role's button, calling a meeting. /impostor tips shows them all again.
+  tips: true
   # The locator bar (the strip above the hotbar that shows where the others are) draws each
   # player's face in place of a coloured dot. The faces come in a second small resource pack
   # that the plugin makes from the players' skins, so this needs resource-pack.enabled and
@@ -567,6 +603,12 @@ hud:
 # menu, or the ballot while voting is open. It cannot be dropped, stored or lost.
 tablet:
   enabled: true
+  # labelled  every button is its icon and a word: My role, Stats, Sites, Meeting, Travel,
+  #           Sabotage ...
+  #           and the crew's tasks and goals share one row (hover "Goals" for the list)
+  # classic   the layout of before: icons for the buttons, an icon for each goal
+  # Players without the HUD pack always get the plain grid of items.
+  layout: labelled
   hotbar-slot: 9                  # 1-9; used when that slot is free
   name: "Crew Tablet"
 
@@ -640,6 +682,101 @@ lobby:
   void-rescue:
     enabled: false
     below-y: 55
+  # The game room: a part of the lobby that says who plays. With it on, a match takes whoever
+  # stands in the room when it starts (in creative too; only spectator mode is for watching),
+  # and everyone else stays in the lobby: they get no chat, titles or sounds of the match, keep
+  # their hats and courses, and whoever joins the server during a match arrives in the lobby.
+  # The living of a match do not hear the lobby's chat, and the lobby does not hear theirs.
+  #   Make the room in the game, standing in the lobby:
+  #     /impostor gameroom box            the room is your WorldEdit selection
+  #     /impostor gameroom region <name>  the room is a WorldGuard region
+  #     /impostor gameroom pos1 | pos2    without either: the box between two corners you stand in
+  #     /impostor gameroom button         the block you look at starts the countdown
+  #     /impostor gameroom display        the text with the number of players floats where you stand
+  #     /impostor gameroom on | off
+  # Off, or with no room made, a match takes everyone who is not in spectator mode.
+  game-room:
+    enabled: false
+    world: ""                     # the world the room is in; empty = the lobby
+    region: ""                    # a WorldGuard region, or
+    from: []                      # two opposite corners of a box, each as [x, y, z]
+    to: []
+    # The block that starts a match: a right-click by a player who stands in the room starts
+    # the countdown, once match.min-players are in the room. Whoever pressed it (or an admin)
+    # calls the start off by pressing it again, and it is called off when too many step out.
+    # Without a button only /impostor start starts a match.
+    button: []
+    # Where a text floats that says what is going on: "3 players inside", "Starting in 12",
+    # "Match in progress". Players in the room read the same over their hotbar.
+    display: []
+    countdown-seconds: 15
+    # Said to everyone when the countdown starts. <player> pressed the button, <seconds> is the
+    # countdown, <count> the players in the room, <needed> what a match needs. "" = nothing.
+    message: "<yellow><player></yellow> <gray>is starting a match in <white><seconds></white> seconds. <white>Step into the game room to play."
+    # Seconds after a match until everyone is brought back to the lobby and the match world is
+    # deleted, which is what /impostor reset does. 0 = only when an admin runs that.
+    return-seconds: 30
+    # A meeting may be held in a meeting room that is part of the lobby. true = for as long as
+    # it lasts the living of the match do not see the players of the lobby. They cannot hurt
+    # each other either way.
+    hide-from-meetings: true
+    # While a match is on, a copy of each of its players stands where they stood in the room
+    # when it took them, with their skin, their name and their hat: the lobby sees who is away
+    # playing. The players of the match do not see the copies.
+    stand-ins: true
+    # Where the copies sit: the cushions of your lobby. Stand on one and use
+    # /impostor gameroom seat; each is [x, y, z, facing]. The copies take them in this order,
+    # and with more players than seats the rest stand where they stood. [] = they all stand.
+    seats: []
+    # Raises (or with a negative number lowers) every seated copy by this many blocks, should
+    # they sit a little into the cushion or hover over it. 0.1 is a tenth of a block.
+    seat-offset: 0.0
+    # true = a click on a copy takes a player of the lobby into the match as a spectator, beside
+    # the player they clicked. They hear the match as a ghost does and cannot talk to the
+    # living. /lobby brings them back to where they stood; so does the end of the match.
+    spectate: true
+    # What kind of match the next one is. A preset is a name, a line about it, an icon (an item)
+    # and the settings of this file it changes: any setting, written as it is found in this file
+    # ("kill.cooldown-seconds" is cooldown-seconds under kill). They are changed for the match
+    # only: laid over the settings as it starts, taken off when it is over, never written into
+    # this file. A preset with no settings is this file as it is.
+    #   /impostor gameroom lectern   the block you look at opens the screen where the players
+    #                                of the room choose one, and switch the Jester on and off
+    #   /impostor gameroom preset <name>   the same from the console or for an admin
+    # The Jester's switch is roles.jester.enabled, further up: it stays as it was left.
+    lectern: []
+    preset: balanced              # the one that is chosen now
+    presets-by-players: true      # false = only admins choose; the players can still read the screen
+    presets:
+      beginner:
+        name: Beginner
+        icon: OAK_SAPLING
+        about: "No special roles, slower kills, fewer sabotages."
+        settings:
+          roles.enabled: false
+          kill.cooldown-seconds: 60
+          kill.grace-seconds: 120
+          sabotage.cooldown-seconds: 180
+          sabotage.ghost-sabotage: false
+          match.impostors-by-players: "10=2"
+      balanced:
+        name: Balanced
+        icon: IRON_SWORD
+        about: "The match as this server has it set up."
+        settings: {}
+      chaos:
+        name: Chaos
+        icon: TNT
+        about: "More roles, more impostors, quick kills and sabotage after sabotage."
+        settings:
+          roles.enabled: true
+          roles.crew-roles-per-match: 4
+          roles.impostor-role-chance: 100
+          kill.cooldown-seconds: 30
+          kill.grace-seconds: 30
+          sabotage.cooldown-seconds: 60
+          sabotage.ghost-cooldown-seconds: 45
+          match.impostors-by-players: "6=2, 10=3"
 
 # Hats for the lobby. Everyone in the lobby world who is not in a match wears one, and a
 # right-click on the hat station, a few blocks of your lobby build, opens a screen to pick

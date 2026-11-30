@@ -230,6 +230,12 @@ public final class HudFont {
 
     // ------------------------------------------------------------------ font files
 
+    /**
+     * Where the game's own letters sit in the strip: capitals share their top and bottom rows
+     * with the digits (the DIGITS sheet, 7 high with ascent 6), so a role name lines up with the timer.
+     */
+    private static final int STRIP_TEXT_ASCENT = 6;
+
     /** The definition file for {@code speedrunimpostor:hud}. */
     public String json() {
         StringBuilder out = new StringBuilder("{\"providers\":[");
@@ -239,7 +245,22 @@ public final class HudFont {
                 bitmapProvider(out, NAMESPACE + ":font/" + sheet.file + ".png", sheet.height, sheet.ascent, sheetChars(sheet));
             }
         }
+        bitmapProvider(out, "minecraft:font/ascii.png", 8, STRIP_TEXT_ASCENT, asciiRows());
         return out.append("]}").toString();
+    }
+
+    /** The game's own letters: its ascii.png is a 16x16 grid, of which only the printable ASCII cells are used. */
+    private static List<String> asciiRows() {
+        List<String> ascii = new ArrayList<>();
+        for (int line = 0; line < 16; line++) {
+            StringBuilder chars = new StringBuilder();
+            for (int column = 0; column < 16; column++) {
+                int code = line * 16 + column;
+                chars.append(code > ' ' && code <= '~' ? (char) code : '\0');
+            }
+            ascii.add(chars.toString());
+        }
+        return ascii;
     }
 
     /** The definition file for {@code speedrunimpostor:row<n>}: text, plates and bars that land on slot row n. */
@@ -251,17 +272,7 @@ public final class HudFont {
                 ascentFor(top + PLATE_OFFSET), sheetChars(Sheet.PLATES));
         bitmapProvider(out, NAMESPACE + ":font/" + Sheet.BAR.file + ".png", Sheet.BAR.height,
                 ascentFor(top + BAR_OFFSET), sheetChars(Sheet.BAR));
-        // The game's own letters. The texture is a 16x16 grid; only the printable ASCII cells are used.
-        List<String> ascii = new ArrayList<>();
-        for (int line = 0; line < 16; line++) {
-            StringBuilder chars = new StringBuilder();
-            for (int column = 0; column < 16; column++) {
-                int code = line * 16 + column;
-                chars.append(code > ' ' && code <= '~' ? (char) code : '\0');
-            }
-            ascii.add(chars.toString());
-        }
-        bitmapProvider(out, "minecraft:font/ascii.png", 8, ascentFor(top + TEXT_OFFSET), ascii);
+        bitmapProvider(out, "minecraft:font/ascii.png", 8, ascentFor(top + TEXT_OFFSET), asciiRows());
         return out.append("]}").toString();
     }
 
@@ -364,6 +375,21 @@ public final class HudFont {
                     space(DIGIT_WIDTH + 1 - advance(glyph));
                 } else if (c == ':') {
                     glyph(COLON);
+                }
+            }
+            return this;
+        }
+
+        /** Letters in the game's own font, e.g. a role name. A space moves on as the game's does. */
+        public Line text(String text) {
+            String clean = printable(text);
+            for (int i = 0; i < clean.length(); i++) {
+                char c = clean.charAt(i);
+                if (c == ' ') {
+                    space(SPACE_WIDTH);
+                } else {
+                    current.append(c);
+                    width += ASCII_WIDTHS[c - ' '] + 1;
                 }
             }
             return this;

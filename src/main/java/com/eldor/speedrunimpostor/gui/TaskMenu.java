@@ -53,6 +53,8 @@ public final class TaskMenu implements ClickMenu {
             player.sendMessage(Text.prefixed("<gray>There is no match in progress."));
             return;
         }
+        // They have found the tablet by themselves: no need to tell them about it.
+        plugin.tips().done(player, com.eldor.speedrunimpostor.game.Tips.Tip.TABLET);
         TaskManager tasks = plugin.tasks();
         boolean hasPack = plugin.pack().has(player);
         boolean fake = pd.isImpostor();
@@ -109,7 +111,39 @@ public final class TaskMenu implements ClickMenu {
         com.eldor.speedrunimpostor.game.SeedVote seedVote = plugin.seedVote();
         int seedCol = !seedVote.offered(player) ? -1 : ability == null ? MenuLayouts.ABILITY_COL : !morph ? MenuLayouts.MORPH_COL
                 : !travel ? MenuLayouts.CHECKPOINT_COL : -1;
-        String seedRefusal = seedCol < 0 || seedVote.running() ? null : seedVote.refusal(player);
+        String seedRefusal = !seedVote.offered(player) || seedVote.running() ? null : seedVote.refusal(player);
+
+        // ---- the buttons, each an icon and its word (tablet.layout): which there are, and where each goes ----
+        boolean labelled = hasPack && plugin.settings().tabletLabelled;
+        List<MenuLayouts.Card> cards = new ArrayList<>();
+        cards.add(new MenuLayouts.Card("role", "My role", MenuLayouts.WHITE));
+        if (stats) {
+            cards.add(new MenuLayouts.Card("stats", "Stats", MenuLayouts.AQUA));
+        }
+        if (sites) {
+            cards.add(new MenuLayouts.Card("sites", "Sites", MenuLayouts.YELLOW));
+        }
+        if (bell) {
+            cards.add(new MenuLayouts.Card("meeting", "Meeting", bellRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT));
+        }
+        if (travel) {
+            cards.add(new MenuLayouts.Card("travel", "Travel", travelRefusal == null ? MenuLayouts.AQUA : MenuLayouts.FAINT));
+        }
+        if (ability != null) {
+            cards.add(new MenuLayouts.Card("ability", abilityWord(pd),
+                    !ability.ready() ? MenuLayouts.FAINT : fake ? MenuLayouts.RED : MenuLayouts.GREEN));
+        }
+        if (morph) {
+            cards.add(new MenuLayouts.Card("morph", morphed ? "Unmorph" : "Morph", morphed || morphRefusal == null ? MenuLayouts.RED : MenuLayouts.FAINT));
+        }
+        if (rightButton != null) {
+            cards.add(new MenuLayouts.Card("right", rightButton, !canVote && !canSkip && canSabotage ? MenuLayouts.RED : MenuLayouts.WHITE));
+        }
+        if (seedVote.offered(player)) {
+            cards.add(new MenuLayouts.Card("seed", "New seed",
+                    seedVote.running() ? MenuLayouts.GREEN : seedRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT));
+        }
+        List<MenuLayouts.Placed> placed = labelled ? MenuLayouts.place(cards) : List.of();
 
         MenuLayouts.Tasks data = new MenuLayouts.Tasks(fake, rows, meter[0], meter[1], tasks.jammed(),
                 objectivesDone, objectives.size(), "My role", rightButton, !canVote && !canSkip && canSabotage,
@@ -120,7 +154,7 @@ public final class TaskMenu implements ClickMenu {
                 stats ? MenuLayouts.AQUA : -1, sites ? MenuLayouts.YELLOW : -1,
                 seedCol < 0 ? -1 : seedVote.running() ? MenuLayouts.GREEN : seedRefusal == null ? MenuLayouts.YELLOW : MenuLayouts.FAINT, seedCol);
         Component title = hasPack
-                ? Icons.title(MenuLayouts.tasks(plugin.pack().font(), data))
+                ? Icons.title(labelled ? MenuLayouts.tasksLabelled(plugin.pack().font(), data, placed) : MenuLayouts.tasks(plugin.pack().font(), data))
                 : Text.mm(fake ? "<dark_red>Fake tasks" : "<dark_aqua>Tasks");
         menu.inventory = Bukkit.createInventory(menu, 54, title);
 
@@ -229,13 +263,15 @@ public final class TaskMenu implements ClickMenu {
         int learned = tasks.intel().size();
         crewLore.add(Icons.line(learned == 0 ? "<dark_gray>No intel yet. What the crew learns is kept here."
                 : "<yellow>Click to read the intel so far (" + learned + ")."));
-        menu.row(MenuLayouts.CREW_ROW, 0, 9, Icons.custom(hasPack, Icons.CLIPBOARD, Material.WRITABLE_BOOK,
+        menu.row(MenuLayouts.CREW_ROW, 0, labelled ? CREW_SLOTS : 9, Icons.custom(hasPack, Icons.CLIPBOARD, Material.WRITABLE_BOOK,
                 Icons.line("<aqua>Crew tasks <white>" + meter[0] + "/" + meter[1] + " <gray>(" + percent + "%)"), crewLore), hasPack, () -> {
                     player.closeInventory();
                     IntelBook.open(plugin, player);
                 });
 
         int shown = Math.min(MenuLayouts.MAX_OBJECTIVES, objectives.size());
+        List<String> goalList = new ArrayList<>();
+        List<String> goalNext = new ArrayList<>();
         for (int i = 0; i < shown; i++) {
             TaskDef def = objectives.get(i);
             boolean done = tasks.specialDone(def);
@@ -262,12 +298,27 @@ public final class TaskMenu implements ClickMenu {
             }
             ItemStack icon = Icons.item(def.icon(), Icons.line((done ? "<green>" : "<white>") + "<name>", "name", def.name),
                     Icons.lines(about.toArray(new String[0])));
-            menu.inventory.setItem(MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, 9 - shown + i), done ? Icons.glint(icon) : icon);
+            goalList.add((done ? "<green>+ " : "<white>- ") + def.name + (done ? " <dark_gray>(done)" : ""));
+            if (!done && goalNext.isEmpty()) {
+                goalNext.addAll(about);
+            }
+            if (!labelled) {
+                menu.inventory.setItem(MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, 9 - shown + i), done ? Icons.glint(icon) : icon);
+            }
+        }
+        if (labelled && shown > 0) {
+            // The goals are words on the crew's row here, and this is what the row says about them.
+            goalList.addAll(goalNext);
+            ItemStack goals = Icons.filler(true, Icons.line("<gold>Goals <white>" + objectivesDone + "/" + objectives.size()),
+                    Icons.lines(goalList.toArray(new String[0])));
+            for (int col = CREW_SLOTS; col < 9; col++) {
+                menu.inventory.setItem(MenuLayouts.slot(MenuLayouts.CREW_ROW, col), goals);
+            }
         }
 
-        menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.LEFT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
-                Icons.item(Material.NAME_TAG, Icons.line("<yellow>My role"), Icons.lines("<gray>Privately shows your role again, and",
-                        "<gray>which roles are in this match.")),
+        menu.tile(placed, labelled, "role", MenuLayouts.BUTTON_ROW, MenuLayouts.LEFT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+                Icons.item(Material.NAME_TAG, Icons.line("<yellow>My role"), Icons.lines("<gray>What you are and how your role works,",
+                        "<gray>and which roles are in this match.", "<gray>It is written in chat, to you alone.")),
                 hasPack, () -> {
                     player.closeInventory();
                     if (plugin.game().get(player) == pd && plugin.game().isActive()) {
@@ -275,25 +326,24 @@ public final class TaskMenu implements ClickMenu {
                     }
                 });
         if (stats) {
-            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.STATS_COL);
-            menu.inventory.setItem(slot, Icons.item(Material.SPYGLASS, Icons.line("<aqua>Player stats"),
+            menu.tile(placed, labelled, "stats", MenuLayouts.OBJECTIVE_ROW, MenuLayouts.STATS_COL, 1,
+                    Icons.item(Material.SPYGLASS, Icons.line("<aqua>Player stats"),
                     Icons.lines("<gray>Everyone's numbers for this match: what they",
                             "<gray>collected, killed, opened and traded.",
                             "<gray>The crew's clues are about these numbers.",
-                            "<green>Click to compare.")));
-            menu.actions.put(slot, () -> StatsMenu.open(plugin, player));
+                            "<green>Click to compare.")),
+                    hasPack, () -> StatsMenu.open(plugin, player));
         }
         if (sites) {
-            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.SITES_COL);
-            menu.inventory.setItem(slot, Icons.item(Material.FILLED_MAP, Icons.line("<yellow>Sites"),
+            menu.tile(placed, labelled, "sites", MenuLayouts.OBJECTIVE_ROW, MenuLayouts.SITES_COL, 1,
+                    Icons.item(Material.FILLED_MAP, Icons.line("<yellow>Sites"),
                     Icons.lines("<gray>Where tasks are done: the Depot, the Signal",
                             "<gray>Fire, the Dig Site and the Bounty Den, each",
                             "<gray>with its place. Everyone has the same ones.",
-                            "<green>Click for the list.")));
-            menu.actions.put(slot, () -> SitesMenu.open(plugin, player));
+                            "<green>Click for the list.")),
+                    hasPack, () -> SitesMenu.open(plugin, player));
         }
-        if (seedCol >= 0) {
-            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, seedCol);
+        if (labelled ? seedVote.offered(player) : seedCol >= 0) {
             List<String> about = new ArrayList<>();
             if (seedVote.running()) {
                 Boolean voted = seedVote.voted(player);
@@ -315,11 +365,11 @@ public final class TaskMenu implements ClickMenu {
                 about.add(seedRefusal != null ? "<red>" + seedRefusal : "<green>Click to call the vote.");
             }
             ItemStack seed = Icons.item(Material.WHEAT_SEEDS, Icons.line("<yellow>New seed?"), Icons.lines(about.toArray(new String[0])));
-            menu.inventory.setItem(slot, seedVote.running() ? Icons.glint(seed) : seed);
-            menu.actions.put(slot, () -> {
-                player.closeInventory();
-                plugin.seedVote().click(player);
-            });
+            menu.tile(placed, labelled, "seed", MenuLayouts.OBJECTIVE_ROW, Math.max(0, seedCol), 1,
+                    seedVote.running() ? Icons.glint(seed) : seed, hasPack, () -> {
+                        player.closeInventory();
+                        plugin.seedVote().click(player);
+                    });
         }
         if (bell) {
             int left = plugin.meetings().callsLeft(player);
@@ -330,10 +380,10 @@ public final class TaskMenu implements ClickMenu {
             bellLore.add(Icons.line(bellRefusal != null ? bellRefusal
                     : personal ? "<green>You have " + left + (left == 1 ? " call" : " calls") + " left this match."
                     : "<green>The crew has " + left + " left this match."));
-            int slot = MenuLayouts.slot(MenuLayouts.BUTTON_ROW, MenuLayouts.MEETING_COL);
-            menu.inventory.setItem(slot, Icons.item(Material.BELL,
-                    Icons.line((bellRefusal == null ? "<yellow>" : "<gray>") + "Call an emergency meeting"), bellLore));
-            menu.actions.put(slot, () -> ConfirmMenu.openMeeting(plugin, player));
+            menu.tile(placed, labelled, "meeting", MenuLayouts.BUTTON_ROW, MenuLayouts.MEETING_COL, 1,
+                    Icons.item(Material.BELL,
+                    Icons.line((bellRefusal == null ? "<yellow>" : "<gray>") + "Call an emergency meeting"), bellLore),
+                    hasPack, () -> ConfirmMenu.openMeeting(plugin, player));
         }
         if (travel) {
             boolean known = plugin.checkpoints().hasCheckpoint();
@@ -342,10 +392,10 @@ public final class TaskMenu implements ClickMenu {
                     : "<gray>Takes you to where the run has got to,"));
             travelLore.add(Icons.line("<gray>which is also where anyone who dies respawns."));
             travelLore.add(Icons.line(travelRefusal != null ? travelRefusal : "<green>Ready. Click to go."));
-            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.CHECKPOINT_COL);
-            menu.inventory.setItem(slot, Icons.item(Material.RECOVERY_COMPASS,
-                    Icons.line((travelRefusal == null ? "<aqua>" : "<gray>") + "Go to the checkpoint"), travelLore));
-            menu.actions.put(slot, () -> {
+            menu.tile(placed, labelled, "travel", MenuLayouts.OBJECTIVE_ROW, MenuLayouts.CHECKPOINT_COL, 1,
+                    Icons.item(Material.RECOVERY_COMPASS,
+                    Icons.line((travelRefusal == null ? "<aqua>" : "<gray>") + "Go to the checkpoint"), travelLore),
+                    hasPack, () -> {
                 player.closeInventory();
                 plugin.checkpoints().travel(player);
             });
@@ -360,31 +410,31 @@ public final class TaskMenu implements ClickMenu {
                 morphLore.add(Icons.line("<gray>skin and name for " + Text.time(plugin.settings().morphDuration) + "."));
                 morphLore.add(Icons.line(morphRefusal != null ? morphRefusal : "<green>Ready. Click to pick a player."));
             }
-            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.MORPH_COL);
-            menu.inventory.setItem(slot, Icons.item(Material.PLAYER_HEAD,
-                    Icons.line((morphed || morphRefusal == null ? "<red>" : "<gray>") + (morphed ? "Change back" : "Morph")), morphLore));
-            menu.actions.put(slot, () -> {
+            menu.tile(placed, labelled, "morph", MenuLayouts.OBJECTIVE_ROW, MenuLayouts.MORPH_COL, 1,
+                    Icons.item(Material.PLAYER_HEAD,
+                    Icons.line((morphed || morphRefusal == null ? "<red>" : "<gray>") + (morphed ? "Change back" : "Morph")), morphLore),
+                    hasPack, () -> {
                 player.closeInventory();
                 plugin.disguises().openMenu(player);
             });
         }
         if (ability != null) {
-            int slot = MenuLayouts.slot(MenuLayouts.OBJECTIVE_ROW, MenuLayouts.ABILITY_COL);
-            menu.inventory.setItem(slot, Icons.item(ability.icon(),
+            menu.tile(placed, labelled, "ability", MenuLayouts.OBJECTIVE_ROW, MenuLayouts.ABILITY_COL, 1,
+                    Icons.item(ability.icon(),
                     Icons.line((!ability.ready() ? "<gray>" : fake ? "<red>" : "<green>") + ability.name()),
-                    Icons.lines(ability.lore().toArray(new String[0]))));
-            menu.actions.put(slot, () -> {
+                    Icons.lines(ability.lore().toArray(new String[0]))),
+                    hasPack, () -> {
                 player.closeInventory();
                 plugin.roles().ability(player, new String[0]);
             });
         }
         if (canVote) {
-            menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+            menu.tile(placed, labelled, "right", MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
                     Icons.item(Material.WRITABLE_BOOK, Icons.line("<red>Vote"), Icons.lines("<gray>Open the ballot.")),
                     hasPack, () -> plugin.meetings().openVoteMenu(player));
         } else if (canSkip) {
             int needed = plugin.meetings().skipNeeded();
-            menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+            menu.tile(placed, labelled, "right", MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
                     Icons.item(Material.CLOCK, Icons.line("<yellow>Skip the discussion"), Icons.lines("<gray>Say you are ready to vote.",
                             "<gray>Voting opens early when " + needed + (needed == 1 ? " player is." : " players are."))),
                     hasPack, () -> {
@@ -392,11 +442,57 @@ public final class TaskMenu implements ClickMenu {
                         plugin.meetings().readyToVote(player);
                     });
         } else if (canSabotage) {
-            menu.row(MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
+            menu.tile(placed, labelled, "right", MenuLayouts.BUTTON_ROW, MenuLayouts.RIGHT_BUTTON_COL, MenuLayouts.BUTTON_WIDTH,
                     Icons.item(Material.TNT, Icons.line("<red>Sabotage"), Icons.lines("<gray>Open the sabotage menu.")),
                     hasPack, () -> plugin.sabotage().openMenu(player));
         }
         player.openInventory(menu.inventory);
+    }
+
+    /** With the words, the crew's tasks have this much of their row, and the goals the rest. */
+    private static final int CREW_SLOTS = 5;
+
+    /** The word on the button of a role: short enough for its card. */
+    private static String abilityWord(PlayerData pd) {
+        if (pd.special == null) {
+            return "Ability";
+        }
+        return switch (pd.special) {
+            case JANITOR -> "Clean";
+            case WRAITH -> "Unseen";
+            case TRACKER -> "Track";
+            case PROTECTOR -> "Protect";
+            case ENGINEER -> "Fix";
+            case SEER -> "Look";
+            default -> pd.special.display();
+        };
+    }
+
+    /**
+     * Puts a button where this player's layout has it. With the words (tablet.layout: labelled)
+     * that is its icon in the first slot of its card, the rest of the card carrying the tooltip
+     * and the click, or the icon alone when the words ran out; a button that found no place is
+     * left out. Otherwise it goes where it always was: at row and col, width slots wide.
+     */
+    private void tile(List<MenuLayouts.Placed> placed, boolean labelled, String key, int row, int col, int width,
+                      ItemStack icon, boolean hasPack, Runnable action) {
+        if (labelled) {
+            MenuLayouts.Placed at = placed.stream().filter(card -> card.card().key().equals(key)).findFirst().orElse(null);
+            if (at == null) {
+                return;
+            }
+            row = at.row();
+            col = at.col();
+            width = at.width();
+        }
+        if (width > 1) {
+            row(row, col, width, icon, hasPack, action);
+            return;
+        }
+        inventory.setItem(MenuLayouts.slot(row, col), icon);
+        if (action != null) {
+            actions.put(MenuLayouts.slot(row, col), action);
+        }
     }
 
     /**

@@ -210,6 +210,7 @@ public final class RoleManager implements Listener {
             for (PlayerData pd : all) {
                 pd.special = same.get(pd.id);
                 pd.abilityReadyAt = 0;
+                pd.abilityUses = 0;
             }
             forcedRoles.clear();
             return;
@@ -218,6 +219,7 @@ public final class RoleManager implements Listener {
         for (PlayerData pd : all) {
             pd.special = null;
             pd.abilityReadyAt = 0;
+            pd.abilityUses = 0;
             SpecialRole forced = forcedRoles.get(pd.id);
             if (forced != null && forced != SpecialRole.TRAITOR && forced.side() == pd.role) {
                 pd.special = forced;
@@ -261,7 +263,7 @@ public final class RoleManager implements Listener {
             others--;
         }
         List<SpecialRole> good = new ArrayList<>();
-        for (SpecialRole role : List.of(SpecialRole.SHERIFF, SpecialRole.TRACKER)) {
+        for (SpecialRole role : List.of(SpecialRole.SHERIFF, SpecialRole.TRACKER, SpecialRole.MAYOR, SpecialRole.ENGINEER, SpecialRole.SEER)) {
             if (enabled(role) && !used.contains(role)) {
                 good.add(role);
             }
@@ -301,7 +303,8 @@ public final class RoleManager implements Listener {
         startRoles = names;
         String summary = matchSummary();
         if (summary != null) {
-            plugin.game().broadcast(Text.prefixed(summary + " <gray>/roles shows this again" + (names.isEmpty() ? "." : ", /role yours.")));
+            // "My role" on the tablet shows it again, with the player's own role (/roles and /role too).
+            plugin.game().broadcast(Text.prefixed(summary));
         }
     }
 
@@ -382,6 +385,17 @@ public final class RoleManager implements Listener {
                         + "A meeting called before then: they fall in their seat as it opens.",
                         "time", Text.time(settings().poisonDelay), "warn", Text.time(settings().poisonWarning)));
             }
+            if (pd.special == SpecialRole.MAYOR && settings().mayorVotes != 2) {
+                player.sendMessage(Text.mm("<gray> - On this server it counts <white><n></white> times.", "n", String.valueOf(settings().mayorVotes)));
+            }
+            if (pd.special == SpecialRole.ENGINEER) {
+                player.sendMessage(Text.mm("<gray> - <white><n></white> " + (settings().engineerUses == 1 ? "fix" : "fixes") + " this match, <white><wait></white> apart. Everyone is told an engineer fixed it, never who.",
+                        "n", String.valueOf(settings().engineerUses), "wait", Text.time(settings().engineerCooldown)));
+            }
+            if (pd.special == SpecialRole.SEER) {
+                player.sendMessage(Text.mm("<gray> - <white><n></white> " + (settings().seerUses == 1 ? "look" : "looks") + " this match. The player must be within <white><range></white> blocks and in sight. A Traitor shows as an impostor, a Jester as not one.",
+                        "n", String.valueOf(settings().seerUses), "range", String.valueOf((int) Math.round(settings().killRange))));
+            }
             if (pd.special == SpecialRole.MORPHLING && plugin.game().elapsed() < settings().morphUnlock) {
                 player.sendMessage(Text.mm("<gray> - It unlocks <white><time></white> into the match.", "time", Text.time(settings().morphUnlock)));
             }
@@ -393,7 +407,8 @@ public final class RoleManager implements Listener {
 
     private boolean hasButton(PlayerData pd) {
         return pd.special == SpecialRole.JANITOR || pd.special == SpecialRole.WRAITH
-                || pd.special == SpecialRole.TRACKER || pd.special == SpecialRole.PROTECTOR;
+                || pd.special == SpecialRole.TRACKER || pd.special == SpecialRole.PROTECTOR
+                || pd.special == SpecialRole.ENGINEER || pd.special == SpecialRole.SEER;
     }
 
     /** "Janitor, " for the line that names the impostors when a match ends; "" without a role. */
@@ -1153,7 +1168,7 @@ public final class RoleManager implements Listener {
         if (settings.protectorAnnounce) {
             // Everyone hears that it happened. Not who cast it, and not on whom.
             String line = "<aqua>A guardian angel has cast a protection on someone.";
-            for (Player online : Bukkit.getOnlinePlayers()) {
+            for (Player online : plugin.game().audience()) {
                 if (!settings.notices.equals("chat")) {
                     plugin.hud().notice(online, Text.mm(line), 6);
                 }
@@ -1348,6 +1363,28 @@ public final class RoleManager implements Listener {
                 }
                 ready = tracking ? "<green>Click to pick someone else." : "<green>Ready. Click to pick a player.";
             }
+            case ENGINEER -> {
+                icon = Material.IRON_PICKAXE;
+                name = "Fix the sabotage";
+                lore.add("<gray>Ends the sabotage that is running,");
+                lore.add("<gray>from wherever you are.");
+                lore.add("<gray>Fixes left: <white>" + Math.max(0, settings.engineerUses - pd.abilityUses));
+                if (wait == null) {
+                    wait = engineerRefusal(pd);
+                }
+                ready = plugin.sabotage().active() != null ? "<green>Ready. Click to fix " + plugin.sabotage().active().display + "." : "<green>Ready.";
+            }
+            case SEER -> {
+                icon = Material.ENDER_EYE;
+                name = "Look into a player";
+                lore.add("<gray>Face a player beside you: you alone");
+                lore.add("<gray>learn whether they are an impostor.");
+                lore.add("<gray>Looks left: <white>" + Math.max(0, settings.seerUses - pd.abilityUses));
+                if (wait == null) {
+                    wait = seerRefusal(pd);
+                }
+                ready = "<green>Ready. Face a player and click.";
+            }
             default -> {
                 icon = Material.SHIELD;
                 name = "Protect a player";
@@ -1401,6 +1438,78 @@ public final class RoleManager implements Listener {
 
     // ------------------------------------------------------------------ players' commands
 
+    // ------------------------------------------------------------------ Engineer and Seer
+
+    /** Why the Engineer cannot fix right now (a meeting aside), or null. */
+    private String engineerRefusal(PlayerData pd) {
+        GameManager game = plugin.game();
+        if (pd.abilityUses >= settings().engineerUses) {
+            return "<red>No fixes left this match.";
+        }
+        if (game.elapsed() < pd.abilityReadyAt) {
+            return "<yellow>Ready again in " + Text.time(pd.abilityReadyAt - game.elapsed()) + ".";
+        }
+        return plugin.sabotage().active() == null ? "<yellow>No sabotage is running." : null;
+    }
+
+    private void repair(Player player, PlayerData pd) {
+        if (!plugin.game().isRunning()) {
+            player.sendMessage(Text.prefixed("<red>Not during a meeting."));
+            return;
+        }
+        String refusal = engineerRefusal(pd);
+        if (refusal != null) {
+            player.sendMessage(Text.prefixed(refusal));
+            return;
+        }
+        if (plugin.sabotage().repair()) {
+            pd.abilityUses++;
+            pd.abilityReadyAt = plugin.game().elapsed() + settings().engineerCooldown;
+            int left = Math.max(0, settings().engineerUses - pd.abilityUses);
+            player.sendActionBar(Text.mm("<aqua>Fixed. <gray>" + (left == 0 ? "No fixes left." : left + (left == 1 ? " fix" : " fixes") + " left.")));
+        }
+    }
+
+    /** Why the Seer cannot look right now (a meeting aside), or null. */
+    private String seerRefusal(PlayerData pd) {
+        GameManager game = plugin.game();
+        if (pd.abilityUses >= settings().seerUses) {
+            return "<red>No looks left this match.";
+        }
+        return game.elapsed() < pd.abilityReadyAt ? "<yellow>Ready again in " + Text.time(pd.abilityReadyAt - game.elapsed()) + "." : null;
+    }
+
+    private void look(Player player, PlayerData pd) {
+        GameManager game = plugin.game();
+        if (!game.isRunning()) {
+            player.sendMessage(Text.prefixed("<red>Not during a meeting."));
+            return;
+        }
+        String refusal = seerRefusal(pd);
+        if (refusal != null) {
+            player.sendMessage(Text.prefixed(refusal));
+            return;
+        }
+        List<PlayerData> others = new ArrayList<>(game.living());
+        others.remove(pd);
+        Player target = plugin.kills().findTarget(player, others);
+        if (target == null) {
+            player.sendMessage(Text.prefixed("<yellow>Face a living player within <white><range></white> blocks, in sight.",
+                    "range", String.valueOf((int) Math.round(settings().killRange))));
+            return;
+        }
+        PlayerData seen = game.get(target);
+        pd.abilityUses++;
+        pd.abilityReadyAt = game.elapsed() + settings().seerCooldown;
+        boolean evil = seen.isImpostor();
+        String verdict = evil ? "<red><bold>is an impostor.</bold>" : "<green>is not an impostor.";
+        player.showTitle(Title.title(Text.mm("<white>" + seen.name), Text.mm(verdict),
+                Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofSeconds(3), java.time.Duration.ofMillis(500))));
+        player.sendMessage(Text.prefixed("<light_purple>You looked into <white><name></white>: " + verdict, "name", seen.name));
+        // Only the Seer hears it: nothing gives away that someone was looked at.
+        player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, evil ? 0.6f : 1.4f);
+    }
+
     /** /ability: whatever the player's role switches on. */
     public void ability(Player player, String[] args) {
         GameManager game = plugin.game();
@@ -1433,6 +1542,9 @@ public final class RoleManager implements Listener {
                 }
             }
             case SHERIFF -> plugin.kills().attempt(player);
+            case ENGINEER -> repair(player, pd);
+            case SEER -> look(player, pd);
+            case MAYOR -> player.sendMessage(Text.prefixed("<gray>Your vote counts twice at meetings: there is nothing to press."));
             case SNIPER -> player.sendMessage(Text.prefixed("<gray>Your crossbow is your ability: it loads itself when your kill is ready."));
             default -> player.sendMessage(Text.prefixed("<gray>Your role has nothing to switch on."));
         }

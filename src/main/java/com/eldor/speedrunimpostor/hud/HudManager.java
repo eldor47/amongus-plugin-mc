@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.GameManager;
 import com.eldor.speedrunimpostor.game.GameState;
 import com.eldor.speedrunimpostor.game.PlayerData;
+import com.eldor.speedrunimpostor.game.SpecialRole;
 import com.eldor.speedrunimpostor.game.TaskManager.PlayerTask;
 import com.eldor.speedrunimpostor.util.Text;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -71,7 +73,7 @@ public final class HudManager {
     }
 
     public void attachAll() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : plugin.game().audience()) {
             attach(player);
         }
     }
@@ -276,6 +278,10 @@ public final class HudManager {
         if (pd != null && !pd.alive) {
             line.glyph(HudFont.GHOST).space(5);
         }
+        if (pd != null && plugin.settings().hudRole) {
+            Badge badge = badge(pd);
+            line.color(pd.alive ? badge.color() : DIM).text(badge.label()).space(5);
+        }
         int remaining = game.remaining();
         line.color(WHITE).glyph(HudFont.CLOCK).space(2)
                 .color(game.state() == GameState.MEETING ? DIM : remaining <= 60 ? RED : remaining <= 300 ? YELLOW : WHITE)
@@ -314,6 +320,30 @@ public final class HudManager {
         return glyphs(line);
     }
 
+    private static final int GOLD = 0xFFB347;
+    private static final int PINK = 0xE58CFF;
+
+    /** The player's own role as the strip shows it: what it says, its colour, and that colour as a MiniMessage tag. */
+    private record Badge(String label, int color, String tag) {
+    }
+
+    /**
+     * Only ever on the player's own strip, which nobody else is sent: the special role's name
+     * when they have one (SHERIFF, JANITOR ...), else IMPOSTOR or CREWMATE. Impostor roles are
+     * red, crew roles gold, the Jester pink, a plain crewmate aqua.
+     */
+    private static Badge badge(PlayerData pd) {
+        if (pd.special == SpecialRole.JESTER) {
+            return new Badge("JESTER", PINK, "<#E58CFF>");
+        }
+        String label = pd.special != null ? pd.special.display().toUpperCase(Locale.ROOT)
+                : pd.isImpostor() ? "IMPOSTOR" : "CREWMATE";
+        if (pd.isImpostor()) {
+            return new Badge(label, RED, "<#FF5C5C>");
+        }
+        return pd.special != null ? new Badge(label, GOLD, "<#FFB347>") : new Badge(label, AQUA, "<#5CD6FF>");
+    }
+
     /** An ability icon followed by its timer, or by a green tick when it is ready (time == null). */
     private void cooldown(HudFont.Line line, char icon, String time, boolean running) {
         if (time == null) {
@@ -343,6 +373,10 @@ public final class HudManager {
         StringBuilder text = new StringBuilder();
         if (pd != null && !pd.alive) {
             text.append("<dark_gray>Ghost | ");
+        }
+        if (pd != null && plugin.settings().hudRole) {
+            Badge badge = badge(pd);
+            text.append(pd.alive ? badge.tag() + "<bold>" + badge.label() + "</bold>" : "<dark_gray>" + badge.label()).append(" <dark_gray>| ");
         }
         int remaining = game.remaining();
         text.append(game.state() == GameState.MEETING ? "<gray>" : remaining <= 60 ? "<red>" : remaining <= 300 ? "<yellow>" : "<white>")

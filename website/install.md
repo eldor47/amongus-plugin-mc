@@ -51,12 +51,16 @@ yourself.
 
 ## 3. Play a match
 
-1. Everyone who should play is in **survival** mode. Players in creative or spectator are
-   left alone, as observers.
+1. Everyone who is not in **spectator** mode plays. Players in spectator mode are left alone,
+   as observers.
 2. An operator types `/impostor start`.
 3. A new world is made for the match, everyone is gathered at its spawn, and after a short
    countdown each player is privately told their role.
 4. The match ends when someone wins. `/impostor reset` brings everyone back to the lobby.
+
+With a [game room](/server/game-room) in your lobby the players start matches themselves:
+whoever stands in the room plays, a button starts a countdown, a lectern chooses between
+Beginner, Balanced and Chaos, and everyone is back in the lobby when the match is over.
 
 To try it alone, `/impostor start force` ignores the minimum player count, and
 `/impostor assign <you> impostor` beforehand makes you the impostor.

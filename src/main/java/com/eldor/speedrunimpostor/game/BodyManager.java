@@ -254,6 +254,16 @@ public final class BodyManager {
         }
     }
 
+    /** True when a body lies within range of the player, in their world. */
+    boolean anyNear(Player player, double range) {
+        for (Body body : bodies.values()) {
+            if (body.center.getWorld() == player.getWorld() && body.center.distanceSquared(player.getLocation()) <= range * range) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * A body counts as found once a living crewmate is close enough to see it. The impostor does
      * not count (the killer is standing on it), and neither does anyone waiting to respawn.
@@ -366,6 +376,11 @@ public final class BodyManager {
      * It looks the way the others see the player right now, cannot be hurt and is nobody's body.
      */
     public Mannequin spawnDecoy(Player player, Location location) {
+        return spawnDecoy(player, location, Component.empty());
+    }
+
+    /** The same, with a line under the name: the copies in the game room say what a click on them does. */
+    public Mannequin spawnDecoy(Player player, Location location, Component description) {
         return location.getWorld().spawn(location, Mannequin.class, entity -> {
             entity.setProfile(ResolvableProfile.resolvableProfile(player.getPlayerProfile()));
             entity.setImmovable(true);
@@ -376,7 +391,7 @@ public final class BodyManager {
             String name = player.getPlayerProfile().getName();
             entity.customName(Component.text(name != null ? name : player.getName()));
             entity.setCustomNameVisible(true);
-            entity.setDescription(Component.empty());
+            entity.setDescription(description);
             entity.setMainHand(player.getMainHand());
             entity.setRotation(location.getYaw(), location.getPitch());
             entity.setBodyYaw(location.getYaw());

@@ -89,6 +89,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             case "parkour" -> plugin.tasks().sites().parkour().command(player, args);
             case "checkpoint" -> plugin.courses().back(player, args.length > 0 && args[0].equalsIgnoreCase("start"));
             case "spectate" -> spectate(player, args);
+            case "lobby" -> plugin.room().leave(player);
             case "hud" -> player.sendMessage(Text.prefixed(plugin.hud().toggleSidebar(player)
                     ? "<gray>Detailed sidebar <green>on<gray>. Use <white>/hud<gray> again to hide it."
                     : "<gray>Detailed sidebar <red>off<gray>. Use <white>/hud<gray> to bring it back."));

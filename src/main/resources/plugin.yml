@@ -10,7 +10,7 @@ softdepend: [WorldEdit, FastAsyncWorldEdit, WorldGuard]
 commands:
   impostor:
     description: Admin controls for the Speedrun Impostor game
-    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|stats|sites|parkour|schematics|bounty|settings|reload|set|unset>
+    usage: /impostor <start|stop|reset|status|assign|picks|reveal|skip|sabotage|seed|seedtype|trades|course|gameroom|stats|sites|parkour|schematics|bounty|settings|tips|defaults|reload|set|unset>
     aliases: [sri, speedrunimpostor]
     permission: speedrunimpostor.admin
   eliminate:
@@ -80,6 +80,10 @@ commands:
     description: Eliminated players - jump to a living player
     usage: /spectate [player]
     aliases: [spec]
+    permission: speedrunimpostor.play
+  lobby:
+    description: Back to the lobby, for somebody who watches a match from the game room
+    usage: /lobby
     permission: speedrunimpostor.play
   role:
     description: Privately show your role again

@@ -30,6 +30,7 @@ const PAGES = [
   { section: 'HUD and resource pack', path: '/server/hud-and-resource-pack' },
   { section: 'Meeting room and emergency button', path: '/server/meeting-room' },
   { section: 'Lobby', path: '/server/lobby' },
+  { section: 'The game room', path: '/server/game-room' },
   { section: 'Lobby hats', path: '/server/lobby-hats' },
   { section: 'Lobby courses', path: '/server/lobby-courses' },
   { section: 'Things the plugin cannot enforce', path: '/server/limits' },

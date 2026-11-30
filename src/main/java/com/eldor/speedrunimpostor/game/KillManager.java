@@ -196,7 +196,7 @@ public final class KillManager {
     }
 
     /** The valid target closest to where the killer is looking, or null. */
-    private Player findTarget(Player killer, List<PlayerData> candidates) {
+    Player findTarget(Player killer, List<PlayerData> candidates) {
         Settings settings = plugin.settings();
         Location eye = killer.getEyeLocation();
         Vector direction = eye.getDirection();

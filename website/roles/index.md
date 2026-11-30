@@ -8,7 +8,9 @@ outline: [2, 3]
 A role is something a player is **on top of** being a crewmate or an impostor. When the
 match starts everyone is told how many impostors there are and which roles are in the match,
 never who has them, and each player is told their own. `/role` shows yours again, and
-`/roles` repeats what everyone was told.
+`/roles` repeats what everyone was told. Your own role is on the left of the strip at the
+top of your screen for the whole match, and a role with something to do gets a second card
+at the start that says what.
 
 <RoleGrid />
 
@@ -17,7 +19,7 @@ never who has them, and each player is told their own. `/role` shows yours again
 | | Default | Setting |
 |---|---|---|
 | Every impostor | One of the impostor roles. No role is dealt twice in a match | `roles.impostor-role-chance` (100%) |
-| The crew | Two crew roles: the **Protector**, who is in every match, and the Sheriff or the Tracker | `roles.crew-roles-per-match` (2) |
+| The crew | Two crew roles: the **Protector**, who is in every match, and one of the Sheriff, the Tracker, the Mayor, the Engineer and the Seer | `roles.crew-roles-per-match` (2) |
 | The Jester | One crewmate, when at least 7 are playing | `roles.jester.min-players` (7) |
 | The Traitor | Nobody at the start: a crewmate becomes one if the impostors are out too early | `roles.traitor` |
 
@@ -26,12 +28,14 @@ nothing for an impostor who is alone from the start.
 
 ## Using a role
 
-A role that has something to press has a **button on the tablet**, on the row of the
-objectives. It shows whether the ability is ready, and why not when it is not.
+A role that has something to press has a **button on the tablet** with a word for what it
+does: **Clean**, **Unseen**, **Track**, **Protect**, **Fix**, **Look**. It is dimmed when the
+ability is not ready, and hovering it says why.
 
-- **Janitor, Wraith, Tracker, Protector:** the ability button, third slot from the left.
-  The Tracker and the Protector then pick a player from a screen of heads.
-- **Morphling:** the head button beside it.
+- **Janitor, Wraith, Tracker, Protector, Engineer, Seer:** that button. The Tracker and the
+  Protector then pick a player from a screen of heads; the Seer faces a player first.
+- **Morphling:** the **Morph** button.
+- **Mayor:** nothing to press. The vote counts twice by itself.
 - **Sneak + right-click with the tablet in your hand** presses the button without opening
   the tablet. Everyone carries a tablet, so nobody can tell from it who has a role.
 - **Sheriff and Poisoner:** the kill key, sneak + swap-hands (F).

@@ -500,6 +500,17 @@ public final class LobbyCourses implements Listener {
         player.playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 0.5f, 1.4f);
     }
 
+    /**
+     * The line over the hotbar. In the game room that line is the room's (how many are in it,
+     * the countdown), and two writers on one line flicker: there the course says nothing, and
+     * the clock runs on unseen.
+     */
+    private void bar(Player player, net.kyori.adventure.text.Component line) {
+        if (!plugin.room().contains(player)) {
+            player.sendActionBar(line);
+        }
+    }
+
     /** Which course each plate belongs to. */
     private void index() {
         startAt.clear();
@@ -522,7 +533,7 @@ public final class LobbyCourses implements Listener {
         List<Best> now = course.ranked();
         int place = now.indexOf(course.times.get(player.getUniqueId())) + 1;
         player.playSound(player.getLocation(), better ? Sound.ENTITY_PLAYER_LEVELUP : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
-        player.sendActionBar(Text.mm("<green><course>: <white><time>", "course", course.title(), "time", clock(ms)));
+        bar(player, Text.mm("<green><course>: <white><time>", "course", course.title(), "time", clock(ms)));
         player.sendMessage(Text.prefixed("<gray><course>: <white><time></white>. " + (old == null ? "<green>Your first time on it."
                         : better ? "<green>Your best yet</green>, " + clock(old.ms() - ms) + " faster." : "Your best is <white>" + clock(old.ms()) + "</white>.")
                         + " <gray>You are <white>#" + place + "</white> of " + now.size() + ".",
@@ -576,7 +587,7 @@ public final class LobbyCourses implements Listener {
             }
             int spots = run.course.checkpoints.size();
             String count = spots == 0 ? "" : " <dark_gray>| <green>" + (spots - run.missing().size()) + "/" + spots;
-            player.sendActionBar(Text.mm("<aqua><course> <dark_gray>| <white><time>" + count, "course", run.course.title(), "time", clock(ms)));
+            bar(player, Text.mm("<aqua><course> <dark_gray>| <white><time>" + count, "course", run.course.title(), "time", clock(ms)));
             if (spots > 0 && tick % 10 == 0) {
                 // The checkpoints still to reach, seen by the runner alone.
                 for (Location spot : run.course.checkpoints) {
@@ -681,7 +692,7 @@ public final class LobbyCourses implements Listener {
             // The clock starts again from the plate.
             stop(id);
             to = home.start().clone();
-            player.sendActionBar(Text.mm("<aqua><course> <dark_gray>| <gray>from the start", "course", home.course().title()));
+            bar(player, Text.mm("<aqua><course> <dark_gray>| <gray>from the start", "course", home.course().title()));
         }
         to.setWorld(lobby());
         to.setPitch(0f);

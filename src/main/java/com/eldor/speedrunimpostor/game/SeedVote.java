@@ -78,6 +78,8 @@ public final class SeedVote {
                 : !game.isActive() ? "There is no match to vote a new seed for."
                 : !plugin.settings().freshWorld ? "Every match is played in the same world here: there is no seed to change."
                 : !game.isLiving(player.getUniqueId()) ? "Only players who are alive in the match can call a vote."
+                : game.bloodshed() ? "Someone has already been eliminated in this match: a new world would bring them back."
+                : game.inMeeting() ? "Not during a meeting."
                 : window > 0 && game.elapsed() > window ? "A new seed can only be voted for in the first " + Text.time(window) + " of a match."
                 : called.contains(player.getUniqueId()) ? "You have already called a vote in this match."
                 : null;
@@ -90,7 +92,7 @@ public final class SeedVote {
     public boolean offered(Player player) {
         GameManager game = plugin.game();
         return enabled && plugin.settings().freshWorld && game.isActive() && game.isLiving(player.getUniqueId())
-                && (running || window == 0 || game.elapsed() <= window);
+                && !game.bloodshed() && (running || window == 0 || game.elapsed() <= window);
     }
 
     /** The tile on the tablet: calls the vote, votes for it, or turns a vote already given around. */
@@ -153,7 +155,7 @@ public final class SeedVote {
         game.broadcast(Text.prefixed("<yellow><name></yellow> <gray>wants a <white>new seed</white>. <white><n></white> of the living must agree within <white><time></white>: ",
                 "name", player.getName(), "n", String.valueOf(needed), "time", Text.time(seconds)).append(buttons));
         bar = BossBar.bossBar(title(1, needed), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             online.showBossBar(bar);
             online.playSound(online.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.2f);
         }
@@ -198,7 +200,10 @@ public final class SeedVote {
         int needed = living.size() / 2 + 1;
         int agreed = count(yes);
         int against = count(no);
-        if (!living.isEmpty() && agreed >= needed) {
+        if (plugin.game().bloodshed()) {
+            // Belt and braces: markBloodshed() ends the vote already.
+            stop();
+        } else if (!living.isEmpty() && agreed >= needed) {
             stop();
             plugin.game().reseed();
         } else if (left <= 0 || living.size() - against < needed) {
@@ -232,6 +237,15 @@ public final class SeedVote {
             }
             bar = null;
         }
+    }
+
+    /** Ends a running vote without a result, telling everyone why. */
+    public void cancel(String why) {
+        if (!running) {
+            return;
+        }
+        stop();
+        plugin.game().broadcast(Text.prefixed(why));
     }
 
     /** The match is over: a vote that was running ends with it, and everyone may call one again in the next. */

@@ -869,7 +869,7 @@ public final class TaskManager implements Listener {
     /** Tells everyone something about the impostor or the route, and keeps it for the tablet's log. */
     private void tellCrew(String message, String... placeholders) {
         remember(message, placeholders);
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : plugin.game().audience()) {
             note(player, plugin.settings().noticeSeconds, message, placeholders);
         }
     }
@@ -892,7 +892,7 @@ public final class TaskManager implements Listener {
     /** Something everyone is told that is no intel: the log does not keep it. */
     void tellAll(String message, String... placeholders) {
         Bukkit.getConsoleSender().sendMessage(Text.prefixed(message, placeholders));
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : plugin.game().audience()) {
             note(player, plugin.settings().noticeSeconds, message, placeholders);
         }
     }
@@ -1775,7 +1775,7 @@ public final class TaskManager implements Listener {
                     }
                 }
             }
-            for (Player online : Bukkit.getOnlinePlayers()) {
+            for (Player online : plugin.game().audience()) {
                 Sfx.MILESTONE.play(plugin, online);
             }
         }

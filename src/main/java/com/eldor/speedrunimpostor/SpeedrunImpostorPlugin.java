@@ -47,6 +47,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private GhostManager ghosts;
     private BodyManager bodies;
     private KillManager kills;
+    private com.eldor.speedrunimpostor.game.Tips tips;
     private SabotageManager sabotage;
     private TaskManager tasks;
     private com.eldor.speedrunimpostor.game.SplitLocks locks;
@@ -58,6 +59,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private StructureCompass compass;
     private com.eldor.speedrunimpostor.gui.HatStation hats;
     private com.eldor.speedrunimpostor.world.LobbyRules lobbyRules;
+    private com.eldor.speedrunimpostor.world.GameRoom room;
     private com.eldor.speedrunimpostor.world.LobbyDatapacks datapacks;
     private com.eldor.speedrunimpostor.game.SeedVote seedVote;
     private com.eldor.speedrunimpostor.world.LobbyCourses courses;
@@ -82,6 +84,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         ghosts = new GhostManager(this);
         bodies = new BodyManager(this);
         kills = new KillManager(this);
+        tips = new com.eldor.speedrunimpostor.game.Tips(this);
         sabotage = new SabotageManager(this);
         tasks = new TaskManager(this);
         locks = new com.eldor.speedrunimpostor.game.SplitLocks(this);
@@ -100,6 +103,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         customGen = new com.eldor.speedrunimpostor.world.CustomGen(this);
         customGen.install(getFile());
         datapacks = new com.eldor.speedrunimpostor.world.LobbyDatapacks(this);
+        room = new com.eldor.speedrunimpostor.world.GameRoom(this);
         barter = new BarterManager(this);
         checkpoints = new CheckpointManager(this);
         disguises = new DisguiseManager(this);
@@ -133,6 +137,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(hats, this);
         Bukkit.getPluginManager().registerEvents(lobbyRules, this);
         Bukkit.getPluginManager().registerEvents(datapacks, this);
+        Bukkit.getPluginManager().registerEvents(room, this);
         Bukkit.getPluginManager().registerEvents(courses, this);
         Bukkit.getPluginManager().registerEvents(worlds, this);
         Bukkit.getPluginManager().registerEvents(customGen, this);
@@ -148,7 +153,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "parkour", "role", "roles", "hud", "spectate", "morph", "ability", "track", "checkpoint"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "parkour", "role", "roles", "hud", "spectate", "lobby", "morph", "ability", "track", "checkpoint"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -168,6 +173,9 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     public void onDisable() {
         if (courses != null) {
             courses.disable();
+        }
+        if (room != null) {
+            room.disable();
         }
         if (game != null && game.isActive()) {
             game.stop("The server is shutting down.");
@@ -286,6 +294,73 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         }
     }
 
+    /**
+     * What a preset of the game room changes, laid over config.yml for the length of a match:
+     * setting by setting, in memory only. The file is never written with them. Reading the
+     * file again lays them back on, and saving it takes them off for the moment of the save.
+     */
+    private final java.util.Map<String, Object> overlay = new java.util.LinkedHashMap<>();
+    /** What config.yml itself says for each of those settings; null where it leaves one to its default. */
+    private final java.util.Map<String, Object> under = new java.util.HashMap<>();
+
+    public java.util.Map<String, Object> overlay() {
+        return java.util.Collections.unmodifiableMap(overlay);
+    }
+
+    /** Takes off what was laid over the settings, and lays these over them. The caller reloads. */
+    public void overlay(java.util.Map<String, Object> values) {
+        org.bukkit.configuration.file.FileConfiguration config = getConfig();
+        for (String path : overlay.keySet()) {
+            config.set(path, under.get(path));
+        }
+        overlay.clear();
+        under.clear();
+        overlay.putAll(values);
+        lay();
+    }
+
+    private void lay() {
+        org.bukkit.configuration.file.FileConfiguration config = getConfig();
+        for (java.util.Map.Entry<String, Object> entry : overlay.entrySet()) {
+            under.put(entry.getKey(), config.isSet(entry.getKey()) ? config.get(entry.getKey()) : null);
+            config.set(entry.getKey(), entry.getValue());
+        }
+    }
+
+    @Override
+    public void reloadConfig() {
+        super.reloadConfig();
+        if (!overlay.isEmpty()) {
+            under.clear();
+            lay();
+        }
+    }
+
+    @Override
+    public void saveConfig() {
+        if (overlay.isEmpty()) {
+            super.saveConfig();
+            return;
+        }
+        org.bukkit.configuration.file.FileConfiguration config = getConfig();
+        for (java.util.Map.Entry<String, Object> entry : overlay.entrySet()) {
+            Object now = config.get(entry.getKey());
+            if (java.util.Objects.equals(now, entry.getValue())) {
+                config.set(entry.getKey(), under.get(entry.getKey()));
+            } else {
+                // Somebody set it on purpose in the meantime: that is what the file says from now on.
+                under.put(entry.getKey(), now);
+            }
+        }
+        try {
+            super.saveConfig();
+        } finally {
+            for (java.util.Map.Entry<String, Object> entry : overlay.entrySet()) {
+                config.set(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
     public void reload() {
         settings.load();
         customGen.loadSettings();
@@ -297,6 +372,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         hats.load();
         lobbyRules.load();
         datapacks.load();
+        room.load();
         seedVote.load();
         if (settingsMenu != null) {
             settingsMenu.reloaded();
@@ -346,6 +422,15 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         return kills;
     }
 
+    public com.eldor.speedrunimpostor.game.Tips tips() {
+        return tips;
+    }
+
+    /** /impostor defaults: config.yml or tasks.yml as this version ships them. */
+    public Defaults defaults() {
+        return new Defaults(this);
+    }
+
     public SabotageManager sabotage() {
         return sabotage;
     }
@@ -389,6 +474,11 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public com.eldor.speedrunimpostor.world.LobbyRules lobbyRules() {
         return lobbyRules;
+    }
+
+    /** The part of the lobby that says who plays (lobby.game-room). */
+    public com.eldor.speedrunimpostor.world.GameRoom room() {
+        return room;
     }
 
     public com.eldor.speedrunimpostor.world.LobbyDatapacks datapacks() {

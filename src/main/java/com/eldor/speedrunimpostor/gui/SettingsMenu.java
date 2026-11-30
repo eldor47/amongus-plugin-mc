@@ -771,6 +771,11 @@ public final class SettingsMenu {
                 .add(bool(C, "hud.locator-heads", "Faces on the locator bar", Material.PLAYER_HEAD))
                 .add(choice(C, "hud.alive-count", "Alive count drops", Material.SKELETON_SKULL, "found", "meeting", "instant")
                         .note("found = when a crewmate comes near the body or at the next meeting, meeting = only at the next meeting, instant = at once."))
+                .add(choice(C, "hud.advancements", "Advancements in chat", Material.KNOWLEDGE_BOOK, "progress", "all", "vanilla", "off")
+                        .note("progress = only those that say where a player is, one short line each. all = every one, short. vanilla = the game's own lines."))
+                .add(bool(C, "hud.tips", "Tips for new players", Material.LANTERN))
+                .add(choice(C, "tablet.layout", "Tablet buttons", Material.NAME_TAG, "labelled", "classic")
+                        .note("labelled = an icon and a word on every button. classic = icons alone."))
                 .add(choice(C, "hud.notices", "Intel shown", Material.OAK_SIGN, "screen", "chat", "both"))
                 .add(num(C, "hud.notice-seconds", "Intel stays on screen", Material.CLOCK, 2, 60, 1, 5)));
 
@@ -800,6 +805,16 @@ public final class SettingsMenu {
                 .add(dec(C, "lobby.gravity", "Gravity", Material.FEATHER, 0.05, 1, 0.05, 0.25))
                 .add(bool(C, "lobby.void-rescue.enabled", "Rescue from the void", Material.ENDER_PEARL))
                 .add(num(C, "lobby.void-rescue.below-y", "Rescue below height", Material.LADDER, -64, 320, 5, 20))
+                .add(bool(C, "lobby.game-room.enabled", "Game room", Material.OAK_DOOR)
+                        .note("Whoever stands in the room when a match starts plays; the rest stay in the lobby. Made with /impostor gameroom."))
+                .add(num(C, "lobby.game-room.countdown-seconds", "Game room: countdown", Material.CLOCK, 3, 120, 1, 5))
+                .add(num(C, "lobby.game-room.return-seconds", "Game room: back in the lobby after", Material.ENDER_PEARL, 0, 300, 5, 30)
+                        .note("Seconds after a match until everyone is brought back and the match world is deleted. 0 = only with /impostor reset."))
+                .add(bool(C, "lobby.game-room.hide-from-meetings", "Game room: lobby hidden in meetings", Material.GLASS))
+                .add(bool(C, "lobby.game-room.stand-ins", "Game room: copies of those who play", Material.ARMOR_STAND)
+                        .note("While a match is on, a copy of each of its players stands where they stood in the room."))
+                .add(bool(C, "lobby.game-room.spectate", "Game room: click a copy to watch", Material.SPYGLASS)
+                        .note("A click on a copy takes a player of the lobby into the match as a spectator. /lobby brings them back."))
                 .add(bool(C, "hats.enabled", "Hats", Material.LEATHER_HELMET)));
         return top;
     }
@@ -868,6 +883,9 @@ public final class SettingsMenu {
             case SHERIFF -> Material.BOW;
             case TRACKER -> Material.COMPASS;
             case PROTECTOR -> Material.TOTEM_OF_UNDYING;
+            case MAYOR -> Material.GOLDEN_HELMET;
+            case ENGINEER -> Material.IRON_PICKAXE;
+            case SEER -> Material.ENDER_EYE;
             case JESTER -> Material.CAKE;
         };
     }

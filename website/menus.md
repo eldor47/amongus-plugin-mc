@@ -18,16 +18,22 @@ Hover over anything on it for more.
 | Where | What | Click it to |
 |---|---|---|
 | Top three rows | **Your tasks**, with where each is done, its difficulty and its reward | Swap it for another one (on a cooldown). The Parkour House task takes you to the house instead; shift-click swaps it |
-| The bar under them | **The crew meter**: every crewmate's finished tasks together, and what it pays at 25, 50, 75 and 100 % | Read the **intel log**: every clue the crew has earned |
-| Objectives row, from the left | **Player stats** (a spyglass) | Open everyone's numbers |
+| The row under them, at the left | **Crew 3/12**: every crewmate's finished tasks together. Hover it for what it pays at 25, 50, 75 and 100 % | Read the **intel log**: every clue the crew has earned |
+| The same row, at the right | **Goals 1/4**: the objectives (Nether, fortress, bastion, stronghold) | Hover it for the list and what the next one gives |
+| The two rows of buttons | **My role** (a name tag) | See your role and what it does again |
+| | **Stats** (a spyglass) | Open everyone's numbers |
 | | **Sites** (a map) | Open the list of sites |
-| | **Your role's button**, if your role has one (Tracker, Protector, Wraith, Janitor...) | Use it. Sneak + right-click with the tablet in hand does the same without opening it |
-| | **Morph** (a head), for the Morphling only; **New seed?** (seeds) in the first 5 minutes, when the server allows a seed vote | Pick a player to look like; vote for a new world |
-| | **Go to the checkpoint** (a recovery compass) | Go there, on a cooldown |
-| Objectives row, the rest | **The objectives**: Nether, fortress, bastion, stronghold. They glow once done | |
-| Bottom left | **My role** | See your role and what it does again |
-| Bottom middle | **The bell** | Call an emergency meeting (it asks first). One per player, per match |
-| Bottom right | Changes with the moment: **Skip talk** in a meeting's discussion, **Vote** while voting is open, **Sabotage** for the impostor | Do that |
+| | **Meeting** (a bell) | Call an emergency meeting (it asks first). One per player, per match |
+| | **Travel** (a recovery compass) | Go to the checkpoint, on a cooldown |
+| | **Your role's button**, if your role has one: Clean, Unseen, Track, Protect, Fix, Look | Use it. Sneak + right-click with the tablet in hand does the same without opening it |
+| | **Morph** (a head), for the Morphling only | Pick a player to look like |
+| | Changes with the moment: **Skip talk** in a meeting's discussion, **Vote** while voting is open, **Sabotage** for the impostor | Do that |
+| | **New seed** (seeds), in the first 5 minutes, when the server allows a seed vote | Vote for a new world |
+
+Each button is its icon and a word. A crewmate's five fit as they are. Somebody with more
+buttons than fit (a role with a button, an impostor) keeps the words of what they act with,
+and Stats and Sites, then Travel, stand as their icons alone. The picture above is of the
+tablet before the buttons had words (`tablet.layout: classic` still gives that one).
 
 The impostor's tablet is headed **Fake tasks**. It looks the same from the outside, so carrying
 a tablet tells nobody anything.

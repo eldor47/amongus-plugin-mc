@@ -75,6 +75,22 @@ public final class WorldGuardHook {
         region.setFlag(flag, flag.parseInput(FlagContext.create().setSender(sender).setInput(input).setObject("region", region).build()));
     }
 
+    /** Whether this block is inside the region of that name: null when the world has no such region. */
+    public static Boolean inside(World world, String id, int x, int y, int z) {
+        RegionManager regions = regions(world);
+        ProtectedRegion region = regions == null ? null : regions.getRegion(id);
+        return region == null ? null : region.contains(x, y, z);
+    }
+
+    /** The names of the regions of this world, in order. */
+    public static List<String> names(World world) {
+        RegionManager regions = regions(world);
+        List<String> names = new ArrayList<>(regions == null ? List.<String>of() : regions.getRegions().keySet());
+        names.remove("__global__");
+        java.util.Collections.sort(names);
+        return names;
+    }
+
     /** Takes away every region of this world whose name starts this way. */
     public static void release(World world, String prefix) {
         RegionManager regions = regions(world);

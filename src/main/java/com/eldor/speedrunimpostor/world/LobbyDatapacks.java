@@ -104,6 +104,11 @@ public final class LobbyDatapacks implements Listener {
         }
     }
 
+    /** True while the plugin has a datapack of the lobby switched off for a match. */
+    public boolean offNow() {
+        return !written().isEmpty();
+    }
+
     /** True when there is a datapack that is switched off for matches. */
     public boolean any() {
         return !names.isEmpty();

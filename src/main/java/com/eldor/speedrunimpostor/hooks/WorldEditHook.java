@@ -34,6 +34,22 @@ public final class WorldEditHook {
     private WorldEditHook() {
     }
 
+    /**
+     * What this player has selected in the world they stand in, as the box round it: min x, y, z
+     * and max x, y, z. Null when they have selected nothing there.
+     */
+    public static int[] selection(org.bukkit.entity.Player player) {
+        try {
+            com.sk89q.worldedit.regions.Region region = WorldEdit.getInstance().getSessionManager().get(BukkitAdapter.adapt(player))
+                    .getSelection(BukkitAdapter.adapt(player.getWorld()));
+            BlockVector3 min = region.getMinimumPoint();
+            BlockVector3 max = region.getMaximumPoint();
+            return new int[] {min.x(), min.y(), min.z(), max.x(), max.y(), max.z()};
+        } catch (com.sk89q.worldedit.IncompleteRegionException e) {
+            return null;
+        }
+    }
+
     /** A schematic that was read: how big it is, which layer is the ground, and where certain blocks are in it. */
     public static final class Schematic {
         private final Clipboard clipboard;

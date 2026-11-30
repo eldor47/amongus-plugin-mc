@@ -365,6 +365,7 @@ public final class MeetingManager {
         if (!game.isLiving(reporter.getUniqueId()) || !game.isRunning()) {
             return;
         }
+        plugin.tips().done(reporter, Tips.Tip.BODY);
         begin(reporter, body);
     }
 
@@ -376,6 +377,7 @@ public final class MeetingManager {
         plugin.roles().beforeMeeting();
         game.setState(GameState.MEETING);
         active = true;
+        plugin.seedVote().cancel("<gray>The vote for a new seed is over: a meeting was called.");
         votes.clear();
         ready.clear();
         spectatorReturns.clear();
@@ -398,7 +400,7 @@ public final class MeetingManager {
             pauseEffects(player);
             Teleports.go(plugin, player, seat(i, seated.size()));
         }
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             bringSpectator(online);
         }
         if (settings.freezeWorld && !Bukkit.getServerTickManager().isFrozen()) {
@@ -406,36 +408,36 @@ public final class MeetingManager {
             frozeWorld = true;
         }
 
+        // One line for the whole of it: who called it, and who is out by now.
+        List<String> dead = game.participants().stream().filter(pd -> !pd.alive).map(pd -> pd.name).sorted().toList();
+        String out = dead.isEmpty() ? "" : " <gray>Out so far: <white>" + String.join(", ", dead) + "</white>.";
         if (body != null) {
             game.broadcastTitle(Text.mm("<red><bold>BODY REPORTED"),
                     Text.mm("<gray><reporter> found <victim>'s body", "reporter", caller.getName(), "victim", body.name), 4);
-            game.broadcast(Text.prefixed("<red><reporter> reported <victim>'s body. <gray><victim> died <ago>.", "reporter", caller.getName(),
+            game.broadcast(Text.prefixed("<red><reporter> reported <victim>'s body. <gray><victim> died <ago>." + out, "reporter", caller.getName(),
                     "victim", body.name, "ago", Text.roughAgo(game.elapsed() - body.diedAt)));
         } else {
             game.broadcastTitle(Text.mm("<yellow><bold>EMERGENCY MEETING"), Text.mm("<gray>Called by <name>", "name", caller.getName()), 4);
             game.broadcast(settings.meetingsPerPlayer > 0
-                    ? Text.prefixed("<yellow><name> called an emergency meeting.", "name", caller.getName())
-                    : Text.prefixed("<yellow><name> called an emergency meeting. <gray>(<left> left this match)", "name", caller.getName(),
+                    ? Text.prefixed("<yellow><name> called an emergency meeting." + out, "name", caller.getName())
+                    : Text.prefixed("<yellow><name> called an emergency meeting. <gray>(<left> left this match)" + out, "name", caller.getName(),
                             "left", String.valueOf(game.emergencyLeft())));
         }
-        List<String> dead = game.participants().stream().filter(pd -> !pd.alive).map(pd -> pd.name).sorted().toList();
-        game.broadcast(Text.prefixed("<gray>Eliminated so far: <white><names>", "names", dead.isEmpty() ? "nobody" : String.join(", ", dead)));
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             (body != null ? Sfx.REPORT : Sfx.MEETING).play(plugin, online);
         }
 
         bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             online.showBossBar(bar);
         }
         if (settings.discussionSeconds > 0) {
             setPhase(Phase.DISCUSSION, settings.discussionSeconds);
-            game.broadcast(Text.prefixed("<gray>Discuss! Voting opens in <white><time></white>"
-                    + (skipNeeded() <= 0 ? "." : ", or sooner when " + (settings.skipDiscussion.equals("all") ? "all" : "most")
-                            + " of you click " + READY_BUTTON + "<gray> (or type <white>/ready</white>)."),
-                    "time", Text.time(settings.discussionSeconds)));
+            // How long is left is on the bar at the top of the screen, and so is how many are ready.
+            game.broadcast(Text.prefixed("<gray>Discuss! " + (skipNeeded() <= 0 ? "Voting opens when the timer at the top runs out."
+                    : "Done talking? Click " + READY_BUTTON + "<gray>.")));
         } else {
-            startVoting();
+            startVoting(false);
         }
         plugin.hud().update();
         // The poisoned fall in their seats, a moment after everyone has sat down.
@@ -498,12 +500,16 @@ public final class MeetingManager {
         }
     }
 
-    /** A player leaving mid-meeting is put back first, so they do not log back in inside the room. */
+    /**
+     * A player leaving mid-meeting must not log back in inside the room. They are not moved now:
+     * a teleport to another world while the server is taking the player out of theirs can hang
+     * the server thread (it did, for half a minute, and everyone timed out). Where they go back
+     * to is in their saved data instead, and {@link #rescueIfStranded} puts them there on join.
+     */
     void handleQuit(PlayerData pd, Player player) {
         resumeEffects(player);
         if (pd.returnLocation != null) {
-            Teleports.go(plugin, player, resolve(pd.returnLocation));
-            player.getPersistentDataContainer().remove(returnKey);
+            rememberReturn(player, pd.returnLocation);
             pd.returnLocation = null;
         }
     }
@@ -528,11 +534,11 @@ public final class MeetingManager {
         player.sendMessage(Text.prefixed("<gray>You were brought to the meeting. You go back to where you were when it ends."));
     }
 
-    /** A spectator leaving mid-meeting is put back first, like the living are. */
+    /** A spectator leaving mid-meeting goes back on their next join, like the living (see {@link #handleQuit}). */
     public void spectatorQuit(Player player) {
         Location back = spectatorReturns.remove(player.getUniqueId());
         if (back != null && back.getWorld() != null) {
-            Teleports.go(plugin, player, back);
+            rememberReturn(player, back);
         }
     }
 
@@ -577,7 +583,10 @@ public final class MeetingManager {
     }
 
     private void rememberReturn(Player player) {
-        Location at = player.getLocation();
+        rememberReturn(player, player.getLocation());
+    }
+
+    private void rememberReturn(Player player, Location at) {
         player.getPersistentDataContainer().set(returnKey, PersistentDataType.STRING, at.getWorld().getName() + ";" + at.getX() + ";"
                 + at.getY() + ";" + at.getZ() + ";" + at.getYaw() + ";" + at.getPitch());
     }
@@ -613,6 +622,13 @@ public final class MeetingManager {
         }
     }
 
+    /** For somebody who stops watching the match while a meeting is on. */
+    public void hideBar(Player player) {
+        if (bar != null) {
+            player.hideBossBar(bar);
+        }
+    }
+
     // ------------------------------------------------------------------ phases
 
     /** The discussion beeps once a second for this long before voting opens. */
@@ -635,8 +651,10 @@ public final class MeetingManager {
             case RESULTS -> "<white><bold>RESULTS</bold> <gray>";
         };
         int needed = phase == Phase.DISCUSSION ? skipNeeded() : 0;
+        // How many have voted is here and not in chat, where it was a line for every vote.
+        String voted = phase == Phase.VOTING ? "  <gray>Voted <white>" + votes.size() + "/" + plugin.game().onlineLiving().size() : "";
         bar.name(Text.mm(label + Text.time(secondsLeft)
-                + (needed > 0 ? "  <gray>Ready to vote <white>" + readyCount() + "/" + needed : "")));
+                + (needed > 0 ? "  <gray>Ready to vote <white>" + readyCount() + "/" + needed : "") + voted));
         bar.color(phase == Phase.VOTING ? BossBar.Color.RED : phase == Phase.DISCUSSION ? BossBar.Color.YELLOW : BossBar.Color.WHITE);
         bar.progress(Math.max(0f, Math.min(1f, secondsLeft / (float) phaseLength)));
     }
@@ -670,7 +688,7 @@ public final class MeetingManager {
             return;
         }
         switch (phase) {
-            case DISCUSSION -> startVoting();
+            case DISCUSSION -> startVoting(false);
             case VOTING -> finishVoting();
             case RESULTS -> finish(true);
         }
@@ -760,15 +778,15 @@ public final class MeetingManager {
     }
 
     private void cutDiscussion() {
-        plugin.game().broadcast(Text.prefixed("<yellow>Enough players are ready to vote: the discussion is cut short."));
-        startVoting();
+        startVoting(true);
     }
 
-    private void startVoting() {
+    /** early: enough players said they were ready, and the discussion was cut short. */
+    private void startVoting(boolean early) {
         ready.clear();
         setPhase(Phase.VOTING, plugin.settings().votingSeconds);
-        plugin.game().broadcast(Text.prefixed("<red>Voting is open for <white><time></white>! <gray>Pick a player in the menu (your tablet reopens it), or use /vote <player|skip>.",
-                "time", Text.time(plugin.settings().votingSeconds)));
+        plugin.game().broadcast(Text.prefixed("<red>Voting is open! <gray>" + (early ? "Enough of you were ready. " : "")
+                + "Pick a player in the menu. Your tablet opens it again."));
         for (Player player : plugin.game().onlineLiving()) {
             Sfx.VOTING.play(plugin, player);
             openVoteMenu(player);
@@ -906,7 +924,7 @@ public final class MeetingManager {
         voter.sendMessage(Text.prefixed("<green>You voted <choice>.", "choice", label));
         Sfx.VOTE.play(plugin, voter);
         int voters = game.onlineLiving().size();
-        game.broadcast(Text.prefixed("<gray>A vote was cast. <white>(<n>/<m>)", "n", String.valueOf(votes.size()), "m", String.valueOf(voters)));
+        updateBar();
         if (plugin.settings().endVotingEarly && votes.size() >= voters) {
             finishVoting();
         }
@@ -923,17 +941,22 @@ public final class MeetingManager {
 
         Map<UUID, Integer> tally = new LinkedHashMap<>();
         int skips = 0;
+        int cast = 0;
         for (Map.Entry<UUID, UUID> vote : votes.entrySet()) {
             if (!game.isLiving(vote.getKey())) {
                 continue;
             }
+            cast++;
+            // The Mayor's vote weighs more, a skip by the Mayor too.
+            PlayerData voter = game.get(vote.getKey());
+            int weight = voter != null && voter.special == SpecialRole.MAYOR ? plugin.settings().mayorVotes : 1;
             if (SKIP.equals(vote.getValue())) {
-                skips++;
+                skips += weight;
             } else {
-                tally.merge(vote.getValue(), 1, Integer::sum);
+                tally.merge(vote.getValue(), weight, Integer::sum);
             }
         }
-        int abstained = Math.max(0, game.living().size() - tally.values().stream().mapToInt(Integer::intValue).sum() - skips);
+        int abstained = Math.max(0, game.living().size() - cast);
 
         // Eject only on a strict plurality: ties and a winning (or tying) skip eject nobody.
         UUID top = null;
@@ -997,7 +1020,7 @@ public final class MeetingManager {
             game.broadcastTitle(Text.mm("<white>No one was ejected"), Text.mm("<gray><why>", "why", why), 5);
             game.broadcast(Text.prefixed("<white>No one was ejected. <gray><why>", "why", why));
         }
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             (ejected != null ? Sfx.EJECT : Sfx.NO_EJECT).play(plugin, online);
         }
         setPhase(Phase.RESULTS, settings.resultsSeconds);

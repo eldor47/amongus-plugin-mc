@@ -38,6 +38,7 @@ Contents of this page:
 [Lobby courses](#lobby-courses) ·
 [Piglin trades](#piglin-trades) ·
 [Settings worth knowing](#settings-worth-knowing) ·
+[The game room](#the-game-room) ·
 [Things the plugin cannot enforce](#things-the-plugin-cannot-enforce) ·
 [Website](#website)
 
@@ -56,15 +57,19 @@ design (timers, cooldowns, ranges, counts) lives there.
 
 ## Running a match
 
-1. Everyone who should play is in **survival**. Anyone in creative or spectator is treated
-   as an observer (camera accounts, admins) and is left alone.
+1. Everyone who is not in **spectator mode** plays: survival, adventure and creative alike
+   (a match is played in survival, and afterwards a player has the game mode of before again).
+   Anyone in spectator mode is an observer (camera accounts, admins) and is left alone. With
+   the [game room](#the-game-room) on it is whoever stands in that room, and everyone else
+   stays in the lobby.
 2. `/impostor start` - a new world is generated for the match (a few seconds), players are
    healed, cleared and gathered at its spawn, and after a short countdown each one is
    privately told their role.
 3. The match ends on its own when a win condition is met, or with `/impostor stop`. Players
    stay in the match world afterwards so they can look around.
 4. `/impostor reset` returns everyone to the lobby in survival and deletes the match world.
-   Starting the next match does this automatically.
+   Starting the next match does this automatically, and so does the
+   [game room](#the-game-room), half a minute after a match.
 
 ### Who is the impostor
 
@@ -102,7 +107,7 @@ For a big lobby, look at these:
 
 | Setting | Default | With about ten players or more |
 |---|---|---|
-| `match.impostor-count` | `1` | `2`. One impostor cannot thin out fourteen crewmates in 40 minutes. The impostors are told who the other one is, and they win as soon as the crew no longer outnumbers them. Voting one out does not end the match. |
+| `match.impostors-by-players` | `"8=2, 14=3"` | Does it for you: from 8 players on a match has two impostors, from 14 on three, and a smaller one has `match.impostor-count` (1). One impostor cannot thin out fourteen crewmates in 40 minutes. The impostors are told who the others are, and they win as soon as the crew no longer outnumbers them. Voting one out does not end the match. Write your own steps, or `""` for `impostor-count` whatever the size. |
 | `meeting.voting-seconds` | `20` | `30` or more: there are more names to read. |
 | `meeting.calls-per-player` | `1` | Every player has an emergency meeting, so fifteen players have fifteen. `0` shares `meeting.emergency-meetings` (3) between all of them instead. |
 | `max-players` in `server.properties` | `20` | Not a plugin setting: the server, and the plan of a rented host, must allow that many. |
@@ -615,8 +620,10 @@ A role is something a player is on top of being a crewmate or an impostor. At th
 match everyone is told how many impostors there are (`match.announce-impostor-count`) and
 which roles are in the match, never who has them (`roles.announce`): "This match has 2
 impostors. Roles in this match: Janitor, Sheriff, Protector, Jester." Each player is told
-their own role. Later in the match `/roles` repeats that line, and `/role` (or "My role" on
-the tablet) repeats the player's own role and ends with it. The count is the one the match
+their own role: on two cards on the screen (the side, then the role's name with a line on what
+to do with it) and in a line or two of chat. Everything else about it is behind "My role" on
+the tablet (or `/role`), which writes it out in chat and ends with that line; `/roles` repeats
+the line alone. The count is the one the match
 began with, so it does not give away that an impostor is out.
 
 **Using a role.** A role that has something to press has a button on the
@@ -640,10 +647,13 @@ Sniper the crossbow, so they have no button.
 | Sheriff | crew | Has the kill key (sneak + F, or `/eliminate`) and can aim it at anyone. An impostor dies. If the Sheriff shoots a crewmate, the Sheriff dies instead |
 | Tracker | crew | Picks a player, and a line at the top of their screen has an arrow to that player and the distance. It knows where the player was a few seconds ago, and keeps showing the last place if they die. Another player can be picked after a minute |
 | Protector | crew | Picks a player, and for 5 minutes the next kill aimed at that player fails: an impostor's kill, a Sniper's bolt or a Sheriff's shot. The killer's cooldown is spent all the same, and the killer is told the player was protected. A kill it stops uses the protection up; the Protector and the player it saved are told. One cast a minute. Everyone is told "A guardian angel has cast a protection on someone", never who cast it or on whom. **Eliminated, the Protector keeps going:** `/ability` lists the living players as buttons in chat, and while they are watching a player (left-click them) it protects that one. It does not stop a vote or an ordinary death. The Protector cannot pick themselves, and the player they pick is not told |
+| Mayor | crew | Their vote counts twice at every meeting, a skip too (`roles.mayor.votes`). Nobody is told whose vote it was |
+| Engineer | crew | The ability button ends the sabotage that is running, from anywhere, as a meeting would. Two fixes a match, two minutes apart; everyone is told an engineer fixed it, never who |
+| Seer | crew | Facing a player within kill range and in sight, the ability button tells the Seer alone whether that player is an impostor (a Traitor is, a Jester is not). One look a match |
 | Jester | alone | Plays as a crewmate and wins alone, ending the match, if the crew votes them out. The impostors can kill them, and a Sheriff who shoots them does not die |
 
 **Who gets one.** Every impostor is dealt one of the impostor roles (`roles.impostor-role-chance`),
-two crewmates get a crew role (`roles.crew-roles-per-match`): the Protector, who is in every match, and the Sheriff or the Tracker. One crewmate is the Jester
+two crewmates get a crew role (`roles.crew-roles-per-match`): the Protector, who is in every match, and then the Sheriff, Tracker, Mayor, Engineer or Seer. One crewmate is the Jester
 when at least 7 play (`roles.jester.min-players`). No role is dealt twice in a match.
 
 **Switching roles on and off.** Each role has `enabled` under `roles` in `config.yml`, and
@@ -659,7 +669,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 
 | Command | Who | What |
 |---|---|---|
-| `/impostor start [force]` | admin | Start a match |
+| `/impostor start [force]` | admin | Start a match: with everyone who is not in spectator mode or, with the [game room](#the-game-room) on, with everyone in it |
 | `/impostor stop` | admin | End the match with no winner |
 | `/impostor reset` | admin | Stop, return everyone to the lobby in survival, delete the match world |
 | `/impostor seed [list\|add\|remove\|next]` | admin | The world seeds matches are played on |
@@ -680,8 +690,11 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/impostor parkour` | admin | The schematics for the [Parkour House](#the-parkour-house), which can be used, and where the house of this match is |
 | `/impostor bounty` | admin | Call out an [open bounty](#bounties) now, whatever the clock says |
 | `/impostor course [<name> <start\|end\|checkpoint\|spawn\|board\|rename\|top\|reset\|remove>]` | admin | Timed parkour courses in the lobby. See [Lobby courses](#lobby-courses) |
+| `/impostor gameroom [box\|region <name>\|pos1\|pos2\|button\|display\|seat\|lectern\|preset <name>\|on\|off\|clear]` | admin | The part of the lobby that says who plays. See [The game room](#the-game-room) |
 | `/impostor settings` | admin | The [settings menu](#settings-worth-knowing): switch settings on and off and change the numbers with clicks |
 | `/impostor reload` | admin | Reload `config.yml` |
+| `/impostor defaults` | admin | Says what a reset would do. `defaults config` puts the rules of the game back as they ship and keeps the server's setup (the lobby, hats and resource-pack sections, the meeting room, button and fallback spot, the seed list); `defaults config roles sabotage` resets only those sections; `defaults tasks` resets `tasks.yml`; `defaults all` both. The old file is copied to `plugins/SpeedrunImpostor/backups` first. Not during a match. Courses, sounds, sites and worlds are separate files and are never touched |
+| `/impostor tips` | admin | Everyone online is shown the [tips for new players](#tips-for-new-players) again |
 | `/eliminate` (`/ikill`) | impostor | Kill the nearest valid crewmate |
 | `/sabotage [name]` | impostor | Open the menu or trigger one directly. An eliminated impostor gets the list in chat |
 | `/morph [player]` | Morphling | Look like that living player for a while; with no name, pick from a menu or change back |
@@ -701,6 +714,7 @@ role that is switched off too. `none` takes a role away. `/impostor reveal` show
 | `/checkpoint [start]` (`/cp`) | players | On a lobby course, back to the last checkpoint you reached; `start` starts the course over. See [Lobby courses](#lobby-courses) |
 | `/hud` | players | Show or hide the detailed sidebar |
 | `/spectate [player]` (`/spec`) | eliminated players | Jump to a living player; with no name, a list to click |
+| `/lobby` | whoever watches a match | Back to the lobby, for a player who went to watch from the [game room](#the-game-room) |
 
 Permissions: `speedrunimpostor.admin` (op), `speedrunimpostor.settings` (op, and part of admin) and `speedrunimpostor.play` (everyone).
 
@@ -714,7 +728,7 @@ completely.
 |---|---|---|
 | `speedrunimpostor.admin` | Operators | Use `/impostor` and everything under it: start, stop and set up matches |
 | `speedrunimpostor.settings` | Operators, and whoever has `speedrunimpostor.admin` | Change settings in the menu of `/impostor settings` |
-| `speedrunimpostor.play` | Everyone | Use the player commands: `/ikill`, `/sabotage`, `/report`, `/meeting`, `/vote`, `/ready`, `/tasks`, `/intel`, `/stats`, `/sites`, `/parkour`, `/checkpoint`, `/seedvote`, `/hud`, `/morph`, `/spectate`, `/role`, `/roles`, `/ability`, `/track` |
+| `speedrunimpostor.play` | Everyone | Use the player commands: `/ikill`, `/sabotage`, `/report`, `/meeting`, `/vote`, `/ready`, `/tasks`, `/intel`, `/stats`, `/sites`, `/parkour`, `/checkpoint`, `/seedvote`, `/hud`, `/morph`, `/spectate`, `/lobby`, `/role`, `/roles`, `/ability`, `/track` |
 
 Without a permissions plugin that is all there is to it: operators run the matches and
 everyone plays.
@@ -1197,13 +1211,19 @@ turns objectives and personal tasks off together.
 When a match begins every living player gets a **Crew Tablet** in the last hotbar slot.
 Right-clicking it opens:
 
-- **Tasks** (normally): the tasks you hold with their progress (hover for difficulty and reward, click to swap one), the crew meter (click it for the intel log), the shared objectives,
-  a spyglass at the start of the objectives row for [everyone's stats](#player-stats-and-clues),
-  a map beside it for the list of [sites](#sites),
-  and buttons for "My role", the emergency meeting bell and, for the impostor, "Sabotage".
-  The impostor's version is headed "Fake tasks"; the Morphling's has a head button for Morph. A compass left
-  of the objectives takes you to the [checkpoint](#checkpoints). A player whose [role](#roles) has
-  something to press has its button on that row too, third slot from the left.
+- **Tasks** (normally): the tasks you hold with their progress (hover for difficulty and reward, click to swap one),
+  then one row for the crew: "Crew 3/12" (click it for the intel log) and "Goals 1/4" (hover it for the list of
+  shared objectives), then the buttons, each its icon and a word: **My role**, **Stats** ([everyone's stats](#player-stats-and-clues)),
+  **Sites** (the list of [sites](#sites)), **Meeting**, **Travel** (to the [checkpoint](#checkpoints)), the button of a
+  [role](#roles) that has something to press (Clean, Protect, Fix ...), Morph, and Vote, Skip talk or, for the
+  impostor, Sabotage. The impostor's version is headed "Fake tasks". A button is three slots wide, or four for a
+  long word. A crewmate's five fit the two rows as they are; a player with more (a role with a button, an impostor)
+  keeps the words of what they act with, and Stats and Sites, then Travel, stand as their icons alone.
+
+  ![The tablet before, and with an icon and a word on every button](docs/tablet-labelled-preview.png)
+
+  `tablet.layout: classic` brings back the layout of before: the crew meter on a row of its own, an icon for each
+  objective, and icons for the buttons. Players without the HUD pack get the plain grid of items either way.
 - **The meeting question** (after clicking the bell): "Call the meeting" or "Cancel".
 - **The ballot** (while voting is open and you have not voted yet): one row per player with
   five or fewer candidates, two columns of name cards up to twelve, three columns of narrower
@@ -1226,6 +1246,40 @@ knowledge book.
 ## HUD and resource pack
 
 ![The HUD strip in different match states](docs/hud-preview.png)
+
+### Tips for new players
+
+A player new to the game is told things when they come up, a line under the strip for a few
+seconds, each once and never again (it is kept with the player, across matches and restarts):
+
+| When | Tip |
+|---|---|
+| 14 seconds into their first match, unless they opened it already | Right-click your tablet to see your tasks. |
+| the first time they stand near a body (not an impostor) | A body! Right-click it to report it. |
+| an impostor's first kill is ready | Your kill is ready: sneak + F beside a crewmate. |
+| a Sheriff's first shot is ready | Your shot is ready: sneak + F beside a player. |
+| 45 seconds in, with a role that has a button | Your role has a button on your tablet. |
+| four minutes in | Suspect someone? Your tablet can call a meeting. |
+
+Never two within 25 seconds, the body aside. `hud.tips: false` turns them off, and
+`/impostor tips` shows them all again to everyone online.
+
+### What goes to chat
+
+Chat in a match is kept to what has to be read. The count of votes is on the meeting's bar at
+the top of the screen ("VOTING 0:45  Voted 3/14"), not a line per vote. A meeting opens with one
+line (who called it, and who is out so far). Advancements are short and only those that say
+where somebody is (`hud.advancements`):
+
+| `hud.advancements` | In chat |
+|---|---|
+| `progress` (default) | the Nether and End tabs, entering the Nether, finding the stronghold and entering the End, as `We Need to Go Deeper: Aodahn_, logsbtw`. The same one made by several players within three seconds is one line |
+| `all` | every advancement, in that short form |
+| `vanilla` | the game's own lines |
+| `off` | none |
+
+The console is told every advancement whatever is chosen, so the log still shows who did what
+and when.
 
 During a match one compact strip sits at the top centre of the screen:
 
@@ -1533,6 +1587,120 @@ hats go into the speedrun, and its hat takes the place of a helmet a player puts
 
 With `world.fresh-each-match: false` a match is played in the lobby world itself, and none of
 this is applied.
+
+## The game room
+
+Optional, and off until you make one: a part of the lobby that says who plays. Whoever stands
+in it when a match starts is in the match. Everyone else stays in the lobby, with their hats
+and their courses, and gets nothing of the match: no chat, no titles, no sounds, no HUD. So a
+server can have people who only hang about, and the players start a match themselves, without
+an admin.
+
+Stand in the lobby and make it:
+
+| Command | What |
+|---|---|
+| `/impostor gameroom box` | The room is your WorldEdit selection (the wand, or `//pos1` and `//pos2`). |
+| `/impostor gameroom region <name>` | The room is a WorldGuard region of the world you stand in, whatever its shape. Tab lists the regions. |
+| `/impostor gameroom pos1`, `pos2` | Without either plugin: the box between two corners you stand in. |
+| `/impostor gameroom button` | The block you look at starts a match. Any block: a button, a lectern, a bell. |
+| `/impostor gameroom display` | A text floats where you stand: "3 players inside", "Starting in 12", "Match in progress". |
+| `/impostor gameroom on`, `off` | Off, a match takes everyone, as it does without a room. |
+| `/impostor gameroom seat` | Stand on a cushion: while a match is on, a copy of one of its players sits there, facing as you face. Once for each cushion. |
+| `/impostor gameroom lectern` | The block you look at opens the choice of [presets](#what-kind-of-match-presets). Any block; a lectern looks the part. |
+| `/impostor gameroom preset <name>` | Sets the preset from the console, or as an admin from anywhere. |
+| `/impostor gameroom clear <room\|button\|display\|seats\|lectern>` | Takes one of them away. |
+| `/impostor gameroom` | What is set, who is in the room now, and these commands. |
+
+How a match starts:
+
+- **The button.** A player who stands in the room right-clicks it. With `match.min-players`
+  in the room a countdown starts (`lobby.game-room.countdown-seconds`, 15), everyone on the
+  server is told ("Eldor is starting a match in 15 seconds. Step into the game room to play.",
+  `lobby.game-room.message`), and whoever is in the room when it ends plays. The players in
+  the room see the count on their screen for the last seconds.
+- **Calling it off.** Whoever pressed the button, or an admin, presses it again. It is also
+  called off when players step out and too few are left.
+- **`/impostor start`** starts at once, with whoever is in the room. `force` ignores the
+  minimum, as ever.
+- **Creative counts.** Whoever is in the room plays, in creative too. Only spectator mode is
+  for watching. After the match a player has the game mode they had in the lobby.
+
+The floating text, and the line over the hotbar of everyone in the room, say how many are in
+it and what a match needs. During a match they say how long it has been on and with how many,
+and how many are waiting in the room for the next.
+
+While a match is on:
+
+- **The lobby and the match are apart.** The living of a match do not get the lobby's chat,
+  and the lobby does not get theirs. Ghosts talk among themselves, as before, and not to the
+  lobby, which could pass it on.
+- **Whoever joins the server arrives in the lobby**, and can step into the room for the next
+  match. Without the room a newcomer is made a spectator of the match.
+- **Nobody of the lobby and nobody of the match can hurt each other**, and during a meeting
+  the living of the match do not see the players of the lobby
+  (`lobby.game-room.hide-from-meetings`): a meeting room that is part of the lobby map is not
+  theirs to stand about in. The lobby can watch the meeting.
+- **The lobby map's datapack is off**, for everyone, as it is in every match (see
+  [Lobby](#lobby)). The float it gives is kept up by the plugin for those in the lobby;
+  whatever else the datapack does in the lobby waits until the match is over.
+
+### What kind of match: presets
+
+The players of the room choose what the next match is. A right-click on the lectern
+(`/impostor gameroom lectern`) opens a screen with a row for each preset, the chosen one in
+green, and a last row that switches the Jester on and off. A click chooses, and the room is
+told ("Carol set the next match to Chaos: ..."). The floating text and the line over the
+hotbar say "Next match: Chaos", and everyone in the match is told as it starts.
+
+| Preset | What it changes |
+|---|---|
+| **Beginner** | No special roles; 60 seconds between two kills and no kill in the first two minutes; 180 seconds between two sabotages, and eliminated impostors do not sabotage; two impostors only from 10 players on |
+| **Balanced** | Nothing: the match as `config.yml` has it |
+| **Chaos** | Four crew roles and every impostor with a role; 30 seconds between kills, the first after 30; 60 seconds between sabotages; two impostors from 6 players on, three from 10 |
+
+- **A preset is a list of settings of `config.yml`** (`lobby.game-room.presets`): a name, a
+  line about it, an item as its icon, and under `settings:` any setting of the file with the
+  value it has in that kind of match. Change the three, take one out, add your own (up to
+  five fit the screen). A setting that does not exist is named in the console and left out.
+- **They hold for the match and no longer.** The settings are laid over `config.yml` as the
+  match starts and taken off when it is over. Nothing is written into the file, and what you
+  set there is what Balanced, and every setting a preset does not name, goes by.
+- **Who chooses.** Anyone who stands in the room, until the countdown starts; from then on,
+  and during a match, the lectern only shows. `presets-by-players: false` leaves the choice
+  to admins. `/impostor start` uses the chosen preset too.
+- **The Jester** is `roles.jester.enabled`, the same switch as `/impostor roles jester on`:
+  it stays as it was left, for every preset that deals roles. In one that has no special
+  roles (Beginner) the row says so and does nothing.
+
+### Who is away playing, and watching them
+
+While a match is on, a copy of each of its players stays in the room: their skin, their name,
+their hat, and under the name "In the match. Click to watch". The lobby sees at a glance who
+is playing.
+
+- **They sit on your cushions.** Stand on a cushion and run `/impostor gameroom seat`, once
+  for each. The copies take the seats in that order, facing the way you faced; with more
+  players than seats the rest stand where they stood when the match took them, and with no
+  seats they all do. A copy that sits a little into the cushion, or hovers over it, is put
+  right with `lobby.game-room.seat-offset` (blocks; 0.1 raises them all by a tenth).
+- **A click takes you to watch.** A player of the lobby who hits or right-clicks a copy is
+  taken into the match as a spectator, beside that player (or, when that one is out of the
+  match, beside another). A watcher is what a ghost is: they get the match's HUD and chat,
+  are heard by the ghosts and not by the living, and `/spectate` jumps from player to player.
+- **`/lobby` brings them back** to where they stood, in the game mode they had. So does the
+  end of the match.
+- The players of the match do not see their own copies, should a meeting bring them into the
+  room.
+- `lobby.game-room.stand-ins: false` has no copies, and `spectate: false` has them without
+  the click.
+
+After a match everyone is brought back to the lobby and the match world is deleted, by itself:
+`lobby.game-room.return-seconds` after the result (30; 0 = only with `/impostor reset`). The
+button does nothing until then. The vote for a new seed is not touched by any of this: the
+same players go on in the new world.
+
+One match at a time. A second room, or a match beside a match, is not what this is.
 
 ## Lobby hats
 

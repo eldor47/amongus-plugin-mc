@@ -73,6 +73,8 @@ public final class CheckpointManager implements Listener {
 
     private Location checkpoint;
     private String label = "";
+    /** This match has been told what a checkpoint is for. */
+    private boolean explained;
     private boolean endReached;
     private boolean blindReached;
     /** The crew has left the Nether with the fortress and the bastion done, whether or not that moves the checkpoint. */
@@ -92,6 +94,7 @@ public final class CheckpointManager implements Listener {
         releaseAll();
         checkpoint = null;
         label = "";
+        explained = false;
         endReached = false;
         blindReached = false;
         leftForBlind = false;
@@ -141,9 +144,11 @@ public final class CheckpointManager implements Listener {
         Location safe = SafeLocations.resolveReturn(where);
         checkpoint = (safe != null ? safe : where).clone();
         label = name;
-        String how = buttonShown() ? "Anyone who dies respawns there, and the tablet can take you there."
-                : "Anyone who dies respawns there.";
-        plugin.game().broadcast(Text.prefixed("<gold>Checkpoint: <white><name></white>. <gray><how>", "name", name, "how", how));
+        // What a checkpoint is for is said with the first of a match, and not again with each one.
+        String how = explained ? "" : buttonShown() ? " <gray>Anyone who dies respawns there, and your tablet can take you there."
+                : " <gray>Anyone who dies respawns there.";
+        explained = true;
+        plugin.game().broadcast(Text.prefixed("<gold>Checkpoint: <white><name></white>." + how, "name", name));
     }
 
     /**

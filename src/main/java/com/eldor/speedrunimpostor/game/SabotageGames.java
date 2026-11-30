@@ -548,7 +548,7 @@ public final class SabotageGames implements Listener {
             becomeIt(first);
         }
         updateTagBar(seconds);
-        for (Player online : Bukkit.getOnlinePlayers()) {
+        for (Player online : plugin.game().audience()) {
             online.showBossBar(tagBar);
         }
     }

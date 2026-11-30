@@ -110,7 +110,7 @@ named under the IMPOSTOR title at the start, and **My role** on the tablet tells
 | [Poisoner](/roles/poisoner) | Your kill poisons: they fall 30 seconds later, wherever they are, even at a meeting |
 | [Traitor](/roles/traitor) | Not dealt at the start: a crewmate who turns impostor when the impostors are gone early |
 
-A role with a button has it on the tablet's objectives row. **Sneak + right-click** with the
+A role with a button has it on the tablet, under its own word (Clean, Unseen...). **Sneak + right-click** with the
 tablet in your hand presses it without opening the tablet, and `/ability` does the same.
 
 ## Fake tasks
@@ -148,6 +148,6 @@ your own (75 seconds):
 |---|---|
 | Kill | Sneak + F within 3 blocks, or `/eliminate` |
 | Sabotage | Tablet, Sabotage button, or `/sabotage` |
-| Your role's button | Tablet, objectives row; or sneak + right-click the tablet; or `/ability` |
+| Your role's button | Tablet, the button with your role's word; or sneak + right-click the tablet; or `/ability` |
 | Morph (Morphling) | The head button on the tablet, or `/morph <player>` |
 | As a ghost | Left-click the air for the sabotage book |

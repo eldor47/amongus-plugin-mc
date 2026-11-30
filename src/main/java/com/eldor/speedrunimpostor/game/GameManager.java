@@ -56,10 +56,20 @@ public final class GameManager {
     private boolean testMode;
     /** Set once an impostor's role has been revealed by an ejection and none remain. */
     private boolean impostorsKnownGone;
+    /**
+     * True once anyone in this match has been killed, poisoned, ejected or taken by a sabotage.
+     * From then on the seed cannot be changed: a new world would bring the dead back.
+     */
+    private boolean bloodshed;
     private BukkitTask ticker;
     /** Seconds in a row with no participant online; the match is on hold while this counts. */
     private int emptySeconds;
     private String lastResult = "No match has been played yet.";
+    /** When everyone is brought back to the lobby after a match (lobby.game-room), in milliseconds; 0 when that is not planned. */
+    private long returnAt;
+    private BukkitTask returnTask;
+    /** True while /impostor reset ends a match: it brings everyone back itself. */
+    private boolean resetting;
 
     public GameManager(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
@@ -110,6 +120,19 @@ public final class GameManager {
 
     public ImpostorPicker picker() {
         return picker;
+    }
+
+    /** True once someone in this match has died or been voted out (a disconnect does not count). */
+    public boolean bloodshed() {
+        return bloodshed;
+    }
+
+    /** Someone has been hurt for good: no new seed from now on, and a vote that is running ends. */
+    void markBloodshed() {
+        if (!bloodshed) {
+            bloodshed = true;
+            plugin.seedVote().cancel("<gray>The vote for a new seed is over: someone has been eliminated, and a new world would bring them back.");
+        }
     }
 
     public boolean impostorsKnownGone() {
@@ -179,8 +202,35 @@ public final class GameManager {
         return (int) participants.values().stream().filter(pd -> pd.deathPublic).count();
     }
 
-    public void broadcast(Component message) {
+    /**
+     * Whether the match is this player's business. Without the game room it is everyone's, as
+     * it always was. With it (lobby.game-room) only some of the server plays: the match concerns
+     * those who play in it, died in it or watch it, and the rest are in the lobby, where they
+     * hear and see nothing of it. Before a match it concerns whoever stands in the room.
+     */
+    public boolean concerns(Player player) {
+        if (!plugin.room().inUse()) {
+            return true;
+        }
+        if (participants.containsKey(player.getUniqueId()) || plugin.ghosts().isFlagged(player) || plugin.worlds().isMatchWorld(player.getWorld())) {
+            return true;
+        }
+        return !isActive() && !plugin.worlds().hasWorlds() && plugin.room().contains(player);
+    }
+
+    /** Everyone online whom the match concerns: who is told what happens in it. */
+    public List<Player> audience() {
+        List<Player> out = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
+            if (concerns(player)) {
+                out.add(player);
+            }
+        }
+        return out;
+    }
+
+    public void broadcast(Component message) {
+        for (Player player : audience()) {
             player.sendMessage(message);
         }
         Bukkit.getConsoleSender().sendMessage(message);
@@ -189,7 +239,7 @@ public final class GameManager {
     public void broadcastTitle(Component title, Component subtitle, int staySeconds) {
         Title shown = Title.title(title, subtitle,
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(staySeconds), Duration.ofMillis(700)));
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : audience()) {
             player.showTitle(shown);
         }
     }
@@ -202,7 +252,43 @@ public final class GameManager {
     private boolean reseeding;
     /** The impostors of the match that was ended for a new seed, for the one that follows it; null otherwise. */
     private Set<UUID> keptImpostors;
+    /** Who plays in the match that follows a vote for a new seed: the players of the one it ended, wherever they stand. */
+    private Set<UUID> keptPlayers;
     private long keptUntil;
+
+    /** True from the start of a match until its world is being made. */
+    public boolean starting() {
+        return starting;
+    }
+
+    /** Seconds until everyone is brought back to the lobby after a match, or 0 when that is not planned. */
+    public int returnLeft() {
+        return returnAt == 0 ? 0 : (int) Math.max(1, (returnAt - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    private void cancelReturn() {
+        if (returnTask != null) {
+            returnTask.cancel();
+            returnTask = null;
+        }
+        returnAt = 0;
+    }
+
+    /** With the game room nobody waits for an admin: the match world is cleared away by itself. */
+    private void planReturn(int seconds) {
+        cancelReturn();
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        returnAt = System.currentTimeMillis() + seconds * 1000L;
+        returnTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            returnTask = null;
+            returnAt = 0;
+            if (!isActive() && !starting && !plugin.worlds().preparing()) {
+                reset(Bukkit.getConsoleSender());
+            }
+        }, seconds * 20L);
+    }
 
     /**
      * The vote for a new seed has passed: the match ends without a word about who was what, and
@@ -222,6 +308,7 @@ public final class GameManager {
                 specials.put(pd.id, pd.special);
             }
         }
+        keptPlayers = new java.util.HashSet<>(participants.keySet());
         reseeding = true;
         try {
             end(Result.ABORTED, "A new seed was voted for.");
@@ -235,6 +322,7 @@ public final class GameManager {
         start(Bukkit.getConsoleSender(), true);
         if (!starting && !plugin.worlds().preparing() && !isActive()) {
             keptImpostors = null;
+            keptPlayers = null;
             plugin.roles().keep(null);
         }
     }
@@ -254,9 +342,12 @@ public final class GameManager {
         }
         // A change made in the settings menu a moment ago is applied before the match reads them.
         plugin.settingsMenu().flush();
+        // The preset chosen in the game room is laid over the settings; it comes off when the match is over.
+        plugin.room().applyPreset();
         if (candidates(sender, force) == null) {
             return;
         }
+        cancelReturn();
         // The lobby map's datapacks go off first, and the world is made once the server is done with that.
         starting = true;
         plugin.datapacks().off(() -> {
@@ -274,21 +365,34 @@ public final class GameManager {
 
     /** Everyone who would play, or null (after telling the sender why) if a match cannot start. */
     private List<Player> candidates(CommandSender sender, boolean force) {
+        if (keptPlayers != null && System.currentTimeMillis() > keptUntil) {
+            keptPlayers = null;
+        }
+        // With the game room (lobby.game-room) it is whoever stands in it; the rest stay in the lobby.
+        boolean room = keptPlayers == null && plugin.room().inUse();
         List<Player> candidates = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            GameMode mode = player.getGameMode();
-            if (mode == GameMode.SURVIVAL || mode == GameMode.ADVENTURE || plugin.ghosts().isFlagged(player)) {
+            if (keptPlayers != null) {
+                if (keptPlayers.contains(player.getUniqueId())) {
+                    candidates.add(player);
+                }
+                continue;
+            }
+            // Creative too: whoever builds in the lobby plays like everyone else. Only spectator mode is for watching.
+            boolean plays = player.getGameMode() != GameMode.SPECTATOR || plugin.ghosts().isFlagged(player);
+            if (plays && (!room || plugin.room().contains(player))) {
                 candidates.add(player);
             }
         }
         if (candidates.isEmpty()) {
-            sender.sendMessage(Text.prefixed("<red>No players to start with. Players in creative or spectator mode count as observers."));
+            sender.sendMessage(Text.prefixed(room ? "<red>Nobody is in the game room. <gray>Whoever stands in it when the match starts plays."
+                    : "<red>No players to start with. Players in spectator mode count as observers."));
             return null;
         }
         int min = plugin.settings().minPlayers;
         if (candidates.size() < min && !force) {
-            sender.sendMessage(Text.prefixed("<red>Need at least <min> players (have <have>). Use <white>/impostor start force</white> to test anyway.",
-                    "min", String.valueOf(min), "have", String.valueOf(candidates.size())));
+            sender.sendMessage(Text.prefixed("<red>Need at least <min> players (have <have><where>). Use <white>/impostor start force</white> to test anyway.",
+                    "min", String.valueOf(min), "have", String.valueOf(candidates.size()), "where", room ? " in the game room" : ""));
             return null;
         }
         return candidates;
@@ -301,6 +405,7 @@ public final class GameManager {
         }
         Settings settings = plugin.settings();
         List<Player> candidates = candidates(sender, force);
+        keptPlayers = null;
         if (candidates == null) {
             return;
         }
@@ -309,6 +414,8 @@ public final class GameManager {
         plugin.disguises().reset();
         plugin.compass().reset();
         participants.clear();
+        plugin.tips().reset();
+        bloodshed = false;
         for (Player player : candidates) {
             PlayerData pd = new PlayerData(player);
             pd.meetingsLeft = settings.meetingsPerPlayer;
@@ -335,6 +442,8 @@ public final class GameManager {
         }
         Location spawn = plugin.worlds().spawnPoint(main);
         int border = settings.freshWorld ? plugin.worlds().applyBorder() : 0;
+        // Before they go: where each of them stands in the game room, a copy of them stays.
+        plugin.room().matchStarting(candidates);
         for (Player player : candidates) {
             preparePlayer(player, spawn);
         }
@@ -357,6 +466,10 @@ public final class GameManager {
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         broadcast(Text.prefixed("<yellow>A match is starting with <white><count></white> <players><test>.",
                 "count", String.valueOf(candidates.size()), "players", candidates.size() == 1 ? "player" : "players", "test", testMode ? " (test mode: too few players for the last-crewmate rule)" : ""));
+        String mode = plugin.room().modeLine();
+        if (mode != null) {
+            broadcast(Text.prefixed(mode));
+        }
         // The seed type, where nobody can miss it, while the match counts down.
         String[] seedType = plugin.worlds().hasWorlds() ? plugin.customGen().startTitle(plugin.worlds().overworld()) : null;
         if (seedType != null) {
@@ -395,7 +508,8 @@ public final class GameManager {
         }
         Map<UUID, String> players = new java.util.LinkedHashMap<>();
         participants.forEach((id, pd) -> players.put(id, pd.name));
-        int wanted = Math.min(plugin.settings().impostorCount, Math.max(0, players.size() - 1));
+        int impostorCount = plugin.settings().impostorsFor(participants.size());
+        int wanted = Math.min(impostorCount, Math.max(0, players.size() - 1));
         // Someone an admin gave a crew role for this match is kept out of the pick, while that leaves enough players.
         for (UUID id : plugin.roles().forcedCrew()) {
             if (players.size() > wanted && !preassigned.contains(id)) {
@@ -404,7 +518,7 @@ public final class GameManager {
         }
         List<UUID> forced = new ArrayList<>();
         for (UUID id : preassigned) {
-            if (participants.containsKey(id) && forced.size() < plugin.settings().impostorCount) {
+            if (participants.containsKey(id) && forced.size() < impostorCount) {
                 forced.add(id);
             }
         }
@@ -475,26 +589,73 @@ public final class GameManager {
                 showRole(player, pd, true);
             }
         }
-        broadcast(Text.prefixed("<green>The speedrun has begun! Defeat the Ender Dragon within <white><time></white>.",
-                "time", Text.time(plugin.settings().durationSeconds)));
-        plugin.faces().refreshAll();
         String seedType = plugin.worlds().hasWorlds() ? plugin.customGen().startLine(plugin.worlds().overworld()) : null;
-        if (seedType != null) {
-            broadcast(Text.prefixed(seedType));
-        }
+        broadcast(Text.prefixed("<green>The speedrun has begun! Defeat the Ender Dragon within <white><time></white>."
+                + (seedType != null ? " <reset>" + seedType : ""), "time", Text.time(plugin.settings().durationSeconds)));
+        plugin.faces().refreshAll();
         plugin.roles().matchBegan();
         plugin.tablet().syncAll();
         plugin.compass().syncAll();
     }
 
-    /** Privately tells a participant their role. */
+    /**
+     * The second card at the start, for a player with a special role: the role's own name, big,
+     * and the one line that says what to do with it. It follows the side's card, so nobody
+     * reads "CREWMATE" and misses that they are the Sheriff. The role stays on the HUD strip.
+     */
+    private void roleCard(Player player, PlayerData pd, String color) {
+        if (pd.special == null) {
+            return;
+        }
+        SpecialRole role = pd.special;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            PlayerData now = get(player);
+            if (!player.isOnline() || now == null || now.special != role || !isActive()) {
+                return;
+            }
+            player.showTitle(Title.title(Text.mm(color + "<bold>" + role.display().toUpperCase(java.util.Locale.ROOT)),
+                    Text.mm("<white>" + role.hint()),
+                    Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(5), Duration.ofMillis(800))));
+            player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.2f);
+        }, 100L);
+    }
+
+    /**
+     * What a player is told in chat when the match begins: who they are and the one thing to do
+     * first, in a line or two. The cards on the screen say the rest, and everything there is to
+     * know is behind "My role" on the tablet (or /role), which is {@link #showRole} without a title.
+     * It used to be eight lines at once, under the card, and new players read none of them.
+     */
+    private void briefRole(Player player, PlayerData pd) {
+        Settings settings = plugin.settings();
+        String more = " <dark_gray>More: <gray>My role<dark_gray> on your tablet.";
+        if (pd.isImpostor()) {
+            List<String> partners = impostors().stream().filter(o -> o != pd).map(o -> o.name).toList();
+            player.sendMessage(Text.mm("<red><bold>You are the IMPOSTOR.</bold></red> <gray>Kill: <white>"
+                    + (settings.killHotkey ? "sneak + F" : "/eliminate") + "</white> beside a crewmate. Sabotage: your <white>tablet</white>."
+                    + (partners.isEmpty() ? "" : " With you: <red>" + String.join(", ", partners) + "</red>.") + more));
+        } else if (pd.special == SpecialRole.JESTER) {
+            player.sendMessage(Text.mm("<light_purple><bold>You are the JESTER.</bold></light_purple> <gray>Get voted out and you win alone. "
+                    + "To everyone else you are a crewmate." + more));
+        } else {
+            player.sendMessage(Text.mm("<aqua><bold>You are a CREWMATE.</bold></aqua> <gray>Right-click your <white>tablet</white> for your tasks." + more));
+        }
+        if (pd.special != null && pd.special != SpecialRole.JESTER) {
+            player.sendMessage(Text.mm("<gold><bold>" + pd.special.display() + ":</bold></gold> <gray>" + pd.special.hint()));
+        }
+    }
+
+    /** Privately tells a participant their role: briefly with the title, in full without it. */
     public void showRole(Player player, PlayerData pd, boolean withTitle) {
         Settings settings = plugin.settings();
         if (pd.isImpostor()) {
             if (withTitle) {
                 player.showTitle(Title.title(Text.mm("<red><bold>IMPOSTOR"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>Stop the speedrun. Don't get caught."),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
+                roleCard(player, pd, "<red>");
                 Sfx.ROLE_IMPOSTOR.play(plugin, player);
+                briefRole(player, pd);
+                return;
             }
             player.sendMessage(Text.mm("<red><bold>You are the IMPOSTOR.</bold></red> <gray>Only you can see this."));
             player.sendMessage(Text.mm("<gray> - Kill: <white>" + (settings.killHotkey ? "sneak + swap-hands (F)</white> or <white>" : "")
@@ -511,6 +672,8 @@ public final class GameManager {
                 player.showTitle(Title.title(Text.mm("<light_purple><bold>JESTER"), Text.mm("<gray>Get yourself voted out."),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
                 Sfx.ROLE_CREW.play(plugin, player);
+                briefRole(player, pd);
+                return;
             }
             player.sendMessage(Text.mm("<light_purple><bold>You are the JESTER.</bold></light_purple> <gray>Only you can see this. You are on nobody's side."));
             player.sendMessage(Text.mm("<gray> - To everyone else you are a crewmate, with a crewmate's tasks. The impostors can kill you."));
@@ -518,7 +681,10 @@ public final class GameManager {
             if (withTitle) {
                 player.showTitle(Title.title(Text.mm("<aqua><bold>CREWMATE"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>Beat the dragon. Find the impostor."),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
+                roleCard(player, pd, "<gold>");
                 Sfx.ROLE_CREW.play(plugin, player);
+                briefRole(player, pd);
+                return;
             }
             player.sendMessage(Text.mm("<aqua><bold>You are a CREWMATE.</bold></aqua> <gray>Someone among you is the impostor."));
             player.sendMessage(Text.mm("<gray> - Kill the Ender Dragon before the timer runs out. Right-click your tablet (or use <white>/tasks</white>) to see your tasks."));
@@ -585,6 +751,7 @@ public final class GameManager {
                 plugin.sabotage().tick();
                 plugin.tasks().tick();
                 plugin.roles().tick();
+                plugin.tips().tick();
                 checkDisconnects();
                 if (state == GameState.RUNNING && elapsed >= plugin.settings().durationSeconds) {
                     timeUp();
@@ -647,6 +814,9 @@ public final class GameManager {
             return;
         }
         pd.alive = false;
+        if (cause != Cause.DISCONNECTED) {
+            markBloodshed();
+        }
         // Before they are made a ghost: what their role gave them is not theirs any more.
         plugin.roles().onEliminated(pd);
         // A kill is nobody's business until the body is found or a meeting shows who is missing.
@@ -799,7 +969,7 @@ public final class GameManager {
                     "sab", String.valueOf(plugin.sabotage().count())));
             broadcast(Text.mm("<dark_gray><strikethrough>                                        "));
             boolean anyGhost = false;
-            for (Player player : Bukkit.getOnlinePlayers()) {
+            for (Player player : audience()) {
                 // Each player hears whether their own side won; onlookers hear the crew's result.
                 PlayerData mine = get(player);
                 boolean won = mine != null && mine.special == SpecialRole.JESTER ? result == Result.JESTER_WIN
@@ -807,7 +977,11 @@ public final class GameManager {
                 (won ? Sfx.VICTORY : Sfx.DEFEAT).play(plugin, player);
                 anyGhost |= plugin.ghosts().isFlagged(player);
             }
-            if (anyGhost) {
+            int back = plugin.room().inUse() && plugin.isEnabled() && !resetting ? plugin.room().returnSeconds() : 0;
+            if (back > 0) {
+                broadcast(Text.prefixed("<gray>Everyone is back in the lobby in <white><n></white> seconds.", "n", String.valueOf(back)));
+                planReturn(back);
+            } else if (anyGhost && !resetting) {
                 broadcast(Text.prefixed("<gray>Eliminated players stay in spectator mode until an admin runs <white>/impostor reset</white>."));
             }
         }
@@ -820,14 +994,21 @@ public final class GameManager {
     /** Stops any match and puts every eliminated player back into survival at world spawn. */
     public void reset(CommandSender sender) {
         if (isActive()) {
-            end(Result.ABORTED, "The match was reset by an admin.");
+            resetting = true;
+            try {
+                end(Result.ABORTED, "The match was reset by an admin.");
+            } finally {
+                resetting = false;
+            }
         }
         if (plugin.worlds().preparing()) {
             sender.sendMessage(Text.prefixed("<red>A match world is being generated. Try again in a few seconds."));
             return;
         }
+        cancelReturn();
         preassigned.clear();
         keptImpostors = null;
+        keptPlayers = null;
         plugin.roles().keep(null);
         int restored = 0;
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -888,9 +1069,16 @@ public final class GameManager {
             }
             return;
         }
+        PlayerData pd = get(player);
+        if (pd == null && plugin.room().inUse() && !plugin.worlds().isMatchWorld(player.getWorld())) {
+            // With the game room, whoever arrives while a match is on is in the lobby and stays there.
+            if (plugin.ghosts().isFlagged(player)) {
+                plugin.ghosts().restore(player);
+            }
+            return;
+        }
         plugin.hud().attach(player);
         plugin.meetings().showBar(player);
-        PlayerData pd = get(player);
         if (pd == null) {
             if (!player.hasPermission("speedrunimpostor.admin")) {
                 plugin.ghosts().makeObserver(player);
