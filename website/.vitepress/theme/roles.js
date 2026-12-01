@@ -92,7 +92,7 @@ export const ROLES = [
   },
   {
     id: 'sheriff', name: 'Sheriff', side: 'crew', item: 'nether_star',
-    tagline: 'Can kill. Shoot an impostor and they die; shoot a crewmate and you do.',
+    tagline: 'Can kill. Shoot an impostor and they die; shoot a crewmate and you both do.',
     facts: [
       ['Use', 'The kill key: sneak + swap-hands (F), or /eliminate'],
       ['Cooldown', '45 seconds'],

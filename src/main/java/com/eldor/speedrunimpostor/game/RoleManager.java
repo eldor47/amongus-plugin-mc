@@ -581,10 +581,11 @@ public final class RoleManager implements Listener {
         pd.killReadyAt = game.elapsed() + settings().sheriffCooldown;
         boolean guilty = shot.isImpostor() || shot.special == SpecialRole.JESTER;
         if (settings().killLogAttempts) {
-            plugin.getLogger().info("Sheriff " + plugin.disguises().realName(sheriff) + " shot " + shot.name + ": " + (guilty ? "hit" : "a crewmate, so the Sheriff dies"));
+            plugin.getLogger().info("Sheriff " + plugin.disguises().realName(sheriff) + " shot " + shot.name + ": " + (guilty ? "hit" : "a crewmate, so both die"));
         }
-        // A crewmate was never going to die of this shot, so a protection on one is left alone.
-        if (guilty && blocked(sheriff, shot)) {
+        // A protection stops the shot on anyone. It saves the crewmate of a misfire, not the Sheriff.
+        boolean saved = blocked(sheriff, shot);
+        if (guilty && saved) {
             plugin.kills().answered(sheriff);
             sheriff.sendActionBar(Text.mm("<red><name> is protected. <gray>Your shot did nothing. Next in <time>.", "name", shot.name,
                     "time", Text.time(settings().sheriffCooldown)));
@@ -599,10 +600,20 @@ public final class RoleManager implements Listener {
             Sfx.KILL.play(plugin, sheriff);
             game.eliminate(shot, Cause.KILLED, where);
         } else {
+            // A misfire: the crewmate falls, and the Sheriff with them.
+            Location at = target.getLocation();
             Location where = sheriff.getLocation();
-            plugin.bodies().spawn(sheriff, where);
-            sheriff.sendMessage(Text.prefixed("<red><name> was innocent. <gray>Your shot turned on you.", "name", shot.name));
-            game.eliminate(pd, Cause.KILLED, where);
+            sheriff.sendMessage(Text.prefixed(saved
+                    ? "<red><name> was innocent, and a Protector saved them. <gray>Your shot turned on you."
+                    : "<red><name> was innocent. <gray>Your shot killed them, and you with them.", "name", shot.name));
+            game.atOnce(() -> {
+                if (!saved) {
+                    plugin.bodies().spawn(target, at);
+                    game.eliminate(shot, Cause.KILLED, at);
+                }
+                plugin.bodies().spawn(sheriff, where);
+                game.eliminate(pd, Cause.KILLED, where);
+            });
         }
     }
 

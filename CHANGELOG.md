@@ -4,6 +4,23 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-01: version 1.9.1
+
+Version 1.9.0 is tagged and its jar kept; this one is `speedrunimpostor-1.9.1.jar`. Remove the
+older jar from `plugins` when you upload it. One restart.
+
+### Changed
+- **A Sheriff who shoots a crewmate kills them both.** Before, only the Sheriff died and the
+  crewmate was unharmed; now the crewmate falls too, and two bodies are left. A Protector's
+  protection on the crewmate saves the crewmate, but not the Sheriff. The match is judged
+  once both are down, so it cannot end between the two.
+
+### Tested
+- With bots, on a flat world: the Sheriff is told a wrong shot kills them both; a shot at a
+  crewmate leaves both out with two bodies and the match going on; a shot at a protected
+  crewmate saves the crewmate, who is told someone tried, and the Sheriff is out; a misfire
+  on the last crewmate besides the Sheriff ends the match once, with the impostor winning.
+
 ## 2026-11-30: version 1.9.0
 
 Presets for the game room, chosen at a lectern, and more impostors in a bigger match. The jar

@@ -397,7 +397,7 @@ roles:
 
   # --- crewmates
   # Sheriff: has the impostor's kill key. An impostor they shoot dies; if they shoot a crewmate,
-  # the Sheriff dies instead.
+  # the crewmate and the Sheriff both die.
   sheriff:
     enabled: true
     cooldown-seconds: 45

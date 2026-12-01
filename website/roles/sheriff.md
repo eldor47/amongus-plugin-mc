@@ -7,7 +7,8 @@ title: Sheriff
 <RoleBox id="sheriff" />
 
 The Sheriff is a crewmate with the impostor's kill. It is the only way the crew can remove
-an impostor without a vote, and a wrong guess costs the Sheriff their own life.
+an impostor without a vote, and a wrong guess costs two lives: the crewmate's and the
+Sheriff's own.
 
 ## How to use it
 
@@ -24,7 +25,8 @@ player is in reach but not in sight, or how far away the nearest one is.
 |---|---|
 | An impostor | They are eliminated |
 | The [Jester](/roles/jester) | They are eliminated, and you live |
-| A crewmate | **You** are eliminated. The crewmate is unharmed |
+| A crewmate | **You both** are eliminated, and two bodies are left |
+| A crewmate under a [Protector](/roles/protector)'s protection | The crewmate is saved. **You** are eliminated all the same |
 | An impostor under a [Protector](/roles/protector)'s protection | Nothing. The shot is spent |
 
 A body is left either way, like after any kill, and nobody is told who fired.

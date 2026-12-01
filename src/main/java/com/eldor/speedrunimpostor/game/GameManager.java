@@ -48,6 +48,8 @@ public final class GameManager {
     private final ImpostorPicker picker = new ImpostorPicker();
 
     private volatile GameState state = GameState.IDLE;
+    /** Inside atOnce: the match is judged when all of the eliminations are done, not after each. */
+    private int winHeld;
     private String matchId = "";
     private int elapsed;
     private int countdown;
@@ -836,7 +838,23 @@ public final class GameManager {
         }
         plugin.tasks().ghosts().begin(pd);
         plugin.sabotage().impostorDied(pd);
-        if (cause != Cause.EJECTED && state == GameState.RUNNING) {
+        if (cause != Cause.EJECTED && state == GameState.RUNNING && winHeld == 0) {
+            checkWin();
+        }
+    }
+
+    /**
+     * Eliminations that happen together (a Sheriff's misfire takes the Sheriff and the crewmate):
+     * the match is judged once, after all of them, so it cannot end between the two.
+     */
+    public void atOnce(Runnable eliminations) {
+        winHeld++;
+        try {
+            eliminations.run();
+        } finally {
+            winHeld--;
+        }
+        if (winHeld == 0 && state == GameState.RUNNING) {
             checkWin();
         }
     }
