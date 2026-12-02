@@ -13,6 +13,10 @@ match:
   # true = the crew wins as soon as no impostor is left in the match: the last one voted out,
   # or gone for good after a disconnect. false = the crew still has to kill the dragon in time.
   crew-wins-when-impostors-gone: false
+  # After a crew or impostor win, everyone is brought up to the meeting room for this long: the
+  # winners still standing in the middle, the rest watching, with fireworks for the crew and
+  # lightning for the impostors. Then everyone is back where they were. 0 = no scene.
+  win-scene-seconds: 10
   # The impostor is picked by chance, but the role goes round: each time a player has already
   # been the impostor more often than the least-picked player in the match, their chance of
   # being picked is multiplied by this. Counted since the server started; /impostor picks
@@ -206,6 +210,10 @@ meeting:
   button-radius: 5.0              # /meeting works this close to the emergency button
   pause-match-timer: true         # the 40 minute clock (and cooldowns) stop during meetings
   freeze-world: true              # freeze mobs, furnaces, etc. during meetings (like /tick freeze)
+  # true = a player voted out is shot out of the room like a cannonball, for everyone to watch,
+  # and the verdict comes when they are gone; the Jester goes straight up and bursts like a
+  # firework. false = they are a ghost at once, as the verdict is read.
+  eject-animation: true
   return-protection-seconds: 5    # brief invulnerability when returning from a meeting
   # Everyone is blind for this long when a meeting puts them back, so nobody can watch where
   # the others go. 0 = no blindness.

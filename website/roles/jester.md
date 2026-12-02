@@ -11,8 +11,9 @@ the crew to vote them out.
 
 ## How to win
 
-**Be voted out in a meeting.** The match ends at once with "JESTER WINS", and both the crew
-and the impostors lose.
+**Be voted out in a meeting.** Instead of being shot out of the room like anyone else, you
+go straight up and burst like a purple and green firework, laughing. Then the match ends with
+"JESTER WINS", and both the crew and the impostors lose.
 
 Every other ending is a loss for the Jester: a crew win, an impostor win, or being killed.
 

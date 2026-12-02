@@ -342,6 +342,8 @@ public final class GameManager {
             sender.sendMessage(Text.prefixed("<red>The match is already being started."));
             return;
         }
+        // A win scene still playing from the last match is over now.
+        plugin.winScene().stop();
         // A change made in the settings menu a moment ago is applied before the match reads them.
         plugin.settingsMenu().flush();
         // The preset chosen in the game room is laid over the settings; it comes off when the match is over.
@@ -936,7 +938,34 @@ public final class GameManager {
             ticker = null;
         }
 
-        plugin.meetings().shutdown(previous == GameState.MEETING);
+        // A win is shown in the meeting room, which then stays up until the scene is over.
+        boolean scene = !reseeding && !resetting && plugin.isEnabled() && plugin.settings().winSceneSeconds > 0
+                && (result == Result.CREW_WIN || result == Result.IMPOSTOR_WIN);
+        plugin.meetings().shutdown(previous == GameState.MEETING, scene);
+        Location stage = scene ? plugin.meetings().stage() : null;
+        List<Player> winners = new ArrayList<>();
+        List<Player> standing = new ArrayList<>();
+        List<Player> watchers = new ArrayList<>();
+        if (stage != null) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                PlayerData pd = participants.get(player.getUniqueId());
+                if (pd == null && !plugin.worlds().isMatchWorld(player.getWorld())) {
+                    continue;
+                }
+                if (pd != null && pd.alive && player.getGameMode() != GameMode.SPECTATOR) {
+                    boolean won = result == Result.CREW_WIN ? !pd.isImpostor() && pd.special != SpecialRole.JESTER : pd.isImpostor();
+                    (won ? winners : standing).add(player);
+                } else if (player.getGameMode() == GameMode.SPECTATOR) {
+                    watchers.add(player);
+                }
+            }
+            if (winners.isEmpty()) {
+                stage = null;
+            }
+        }
+        if (scene && stage == null) {
+            plugin.meetings().releaseRoom();
+        }
         plugin.checkpoints().reset();
         plugin.tasks().matchOver();
         plugin.seedVote().matchOver();
@@ -995,7 +1024,14 @@ public final class GameManager {
                 (won ? Sfx.VICTORY : Sfx.DEFEAT).play(plugin, player);
                 anyGhost |= plugin.ghosts().isFlagged(player);
             }
+            if (stage != null) {
+                plugin.winScene().play(stage, result == Result.CREW_WIN, plugin.settings().winSceneSeconds, winners, standing, watchers);
+            }
             int back = plugin.room().inUse() && plugin.isEnabled() && !resetting ? plugin.room().returnSeconds() : 0;
+            if (back > 0 && plugin.winScene().playing()) {
+                // Not before the scene is over.
+                back = Math.max(back, plugin.settings().winSceneSeconds + 2);
+            }
             if (back > 0) {
                 broadcast(Text.prefixed("<gray>Everyone is back in the lobby in <white><n></white> seconds.", "n", String.valueOf(back)));
                 planReturn(back);
@@ -1006,11 +1042,14 @@ public final class GameManager {
 
         lastResult = result + " - " + reason + " (after " + Text.time(elapsed) + ")";
         participants.clear();
-        plugin.crashGuard().clear();
+        if (!plugin.winScene().playing()) {
+            plugin.crashGuard().clear();
+        }
     }
 
     /** Stops any match and puts every eliminated player back into survival at world spawn. */
     public void reset(CommandSender sender) {
+        plugin.winScene().stop();
         if (isActive()) {
             resetting = true;
             try {

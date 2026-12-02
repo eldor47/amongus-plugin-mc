@@ -72,6 +72,8 @@ each other directly; there is no event bus between them.
 | `BodyManager` | The mannequin left by a kill, its outline for nearby players, noticing when a crewmate finds it, and reporting it |
 | `GhostManager` | Eliminated players: spectator mode, the ghost flag, restoring them afterwards |
 | `MeetingManager` | Meetings from start to finish: the room, seating, the three phases, votes, ejection, returning everyone |
+| `Ejection` | The flight of a player voted out (owned by `MeetingManager`): the cannon shot out of the room, the Jester's firework; the verdict runs when it is over or cut short |
+| `WinScene` | After a crew or impostor win: everyone in the meeting room, winners in the middle, fireworks or lightning, then everyone back; the room is kept up until then (`MeetingManager.shutdown(..., keepRoom)`, `releaseRoom`) |
 | `TaskManager` | Personal tasks (dealing, rotation, swapping, rewards), shared crew objectives, the crew meter with its clues and items |
 | `MatchStats` | Every player's numbers for the match (items collected, mobs killed, chests, trades, distance) and the clues about them: something true of an impostor that at least `stats.suspects-left` living players fit, with the fit of all clues so far kept per impostor so that they never add up to a name. Owned by `TaskManager`; `gui/StatsMenu` shows the table |
 | `SeedVote` | The vote for a new seed: `/seedvote` calls it or votes, a timer of its own counts the minute, and when more than half of the living agree it calls `GameManager.reseed`, which ends the match without the summary and starts the next with the impostors and special roles of the old one (`keptImpostors`, `RoleManager.keep`). |

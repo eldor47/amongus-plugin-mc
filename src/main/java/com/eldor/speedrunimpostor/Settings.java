@@ -96,6 +96,10 @@ public final class Settings {
     public double buttonRadius;
     public boolean pauseTimer;
     public boolean freezeWorld;
+    /** A player voted out is shot out of the room (the Jester goes up like a firework) for everyone to see. */
+    public boolean ejectAnimation;
+    /** How long the winners stand in the meeting room after a crew or impostor win. 0 = no scene. */
+    public int winSceneSeconds;
     public int returnProtection;
     /** Eliminated players are brought to the meeting room for the meeting, then put back. */
     public boolean bringSpectators;
@@ -338,6 +342,8 @@ public final class Settings {
         buttonRadius = Math.max(1.0, c.getDouble("meeting.button-radius", 5.0));
         pauseTimer = c.getBoolean("meeting.pause-match-timer", true);
         freezeWorld = c.getBoolean("meeting.freeze-world", true);
+        ejectAnimation = c.getBoolean("meeting.eject-animation", true);
+        winSceneSeconds = Math.max(0, Math.min(60, c.getInt("match.win-scene-seconds", 10)));
         returnProtection = Math.max(0, c.getInt("meeting.return-protection-seconds", 5));
         bringSpectators = c.getBoolean("meeting.bring-spectators", true);
         pausePotions = c.getBoolean("meeting.pause-potion-effects", true);

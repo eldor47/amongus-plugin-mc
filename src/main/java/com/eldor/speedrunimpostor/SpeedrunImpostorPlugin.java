@@ -46,6 +46,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     private GameManager game;
     private GhostManager ghosts;
     private BodyManager bodies;
+    private com.eldor.speedrunimpostor.game.WinScene winScene;
     private KillManager kills;
     private com.eldor.speedrunimpostor.game.Tips tips;
     private SabotageManager sabotage;
@@ -83,6 +84,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         seedVote = new com.eldor.speedrunimpostor.game.SeedVote(this);
         ghosts = new GhostManager(this);
         bodies = new BodyManager(this);
+        winScene = new com.eldor.speedrunimpostor.game.WinScene(this);
         kills = new KillManager(this);
         tips = new com.eldor.speedrunimpostor.game.Tips(this);
         sabotage = new SabotageManager(this);
@@ -179,6 +181,9 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         }
         if (game != null && game.isActive()) {
             game.stop("The server is shutting down.");
+        }
+        if (winScene != null) {
+            winScene.stop();
         }
         if (worlds != null) {
             worlds.markForDeletion();
@@ -446,6 +451,10 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public MeetingManager meetings() {
         return meetings;
+    }
+
+    public com.eldor.speedrunimpostor.game.WinScene winScene() {
+        return winScene;
     }
 
     public HudManager hud() {

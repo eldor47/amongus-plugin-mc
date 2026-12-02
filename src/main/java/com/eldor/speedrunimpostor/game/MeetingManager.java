@@ -89,6 +89,8 @@ public final class MeetingManager {
     private int phaseLength = 1;
     private int lastMeetingEnd;
     private boolean frozeWorld;
+    /** The flight of the player voted out, while it lasts. */
+    private final Ejection ejection;
     private BossBar bar;
     private final Map<UUID, UUID> votes = new LinkedHashMap<>();
     /** Players who have asked to cut this meeting's discussion short. */
@@ -113,6 +115,7 @@ public final class MeetingManager {
         this.plugin = plugin;
         this.stationKey = new NamespacedKey(plugin, "station");
         this.returnKey = new NamespacedKey(plugin, "meeting_return");
+        this.ejection = new Ejection(plugin);
     }
 
     public boolean active() {
@@ -137,7 +140,8 @@ public final class MeetingManager {
 
     /** Living participants cannot move, interact or take damage while a meeting is active. */
     public boolean isFrozen(Player player) {
-        return active && plugin.game().isLiving(player.getUniqueId());
+        // The one voted out is on their way out of the room.
+        return active && plugin.game().isLiving(player.getUniqueId()) && !ejection.flying(player);
     }
 
     /** Height of the sky platform's floor in this world, or a huge number when it has none. */
@@ -159,6 +163,7 @@ public final class MeetingManager {
 
     /** Prepares the meeting room and emergency button for a new match. */
     void setup() {
+        releaseRoom();
         active = false;
         votes.clear();
         lastMeetingEnd = 0;
@@ -188,8 +193,11 @@ public final class MeetingManager {
         plugin.crashGuard().write(changed);
     }
 
-    /** Called when the match ends for any reason. */
-    void shutdown(boolean midMeeting) {
+    /**
+     * Called when the match ends for any reason. keepRoom leaves the meeting room standing, for the
+     * win scene: {@link #releaseRoom} takes it down afterwards.
+     */
+    void shutdown(boolean midMeeting, boolean keepRoom) {
         if (active || midMeeting) {
             finish(false);
         }
@@ -197,11 +205,9 @@ public final class MeetingManager {
             Bukkit.getServerTickManager().setFrozen(false);
             frozeWorld = false;
         }
-        for (Map.Entry<Block, BlockData> entry : roomBlocks.entrySet()) {
-            entry.getKey().setBlockData(entry.getValue(), false);
+        if (!keepRoom) {
+            releaseRoom();
         }
-        roomBlocks.clear();
-        skyWorld = null;
         if (stationLocation != null && stationLocation.getWorld() != null) {
             stationLocation.getChunk();
         }
@@ -212,6 +218,42 @@ public final class MeetingManager {
             }
         }
         stationEntities.clear();
+    }
+
+    /** Puts back what the sky room was built over. Nothing when it is not standing. */
+    void releaseRoom() {
+        if (roomBlocks.isEmpty()) {
+            skyWorld = null;
+            return;
+        }
+        World world = skyWorld;
+        if (world != null && Bukkit.getWorld(world.getUID()) != null) {
+            for (Map.Entry<Block, BlockData> entry : roomBlocks.entrySet()) {
+                entry.getKey().setBlockData(entry.getValue(), false);
+            }
+        }
+        roomBlocks.clear();
+        skyWorld = null;
+        if (!plugin.game().isActive()) {
+            plugin.crashGuard().clear();
+        }
+    }
+
+    /** The middle of the meeting room, while there is one in a loaded world; null otherwise. */
+    Location stage() {
+        if (roomCenter == null || roomCenter.getWorld() == null || Bukkit.getWorld(roomCenter.getWorld().getUID()) == null) {
+            return null;
+        }
+        return roomCenter.clone();
+    }
+
+    /** A player taken away from where they were, put back there on their next join if a crash or a quit comes first. */
+    void markAway(Player player, Location from) {
+        rememberReturn(player, from);
+    }
+
+    void clearAway(Player player) {
+        player.getPersistentDataContainer().remove(returnKey);
     }
 
     /** A lit platform high above world spawn, ringed with invisible walls. */
@@ -989,46 +1031,89 @@ public final class MeetingManager {
             }
         }
 
-        if (ejected != null) {
-            boolean wasImpostor = ejected.isImpostor();
-            // Read before the elimination, which is not to be relied on to leave the role in place.
-            String role = settings.revealSpecialRole && ejected.special != null ? " (" + ejected.special.display() + ")" : "";
-            if (plugin.roles().isJester(ejected)) {
-                // The one player who wanted this. The match is theirs, whatever else was going on.
-                game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name), Text.mm("<light_purple>They were the Jester!"), 5);
-                game.broadcast(Text.prefixed("<red><name> was ejected. <light_purple>They were the Jester, and that is what they wanted.", "name", ejected.name));
-                game.end(GameManager.Result.JESTER_WIN, ejected.name + " was the Jester, and was voted out.");
-                return;
-            }
-            game.eliminate(ejected, Cause.EJECTED, ejected.returnLocation);
-            String verdict = !settings.revealRole ? "Their role remains a mystery."
-                    : wasImpostor ? "They were the Impostor" + role + "." : "They were not the Impostor" + role + ".";
-            if (settings.revealRole && wasImpostor) {
-                game.markImpostorsKnownGone();
-            }
-            game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name),
-                    Text.mm((settings.revealRole && wasImpostor ? "<green>" : "<gray>") + verdict), 5);
-            game.broadcast(Text.prefixed("<red><name> was ejected. <white><verdict>", "name", ejected.name, "verdict", verdict));
-            // With crew-wins-when-impostors-gone the match ends as this meeting closes, and says so itself.
-            if (settings.revealRole && wasImpostor && game.livingImpostors().isEmpty() && !settings.crewWinsWhenImpostorsGone) {
-                game.broadcast(Text.prefixed("<green>The impostor is gone, but the run is not over: you still have to kill the dragon in time."));
-            }
-        } else {
+        if (ejected == null) {
             // A tie is two players level at the top with no more votes to skip than they have.
             String why = topVotes == 0 && skips == 0 ? "Nobody voted."
                     : tie && skips <= topVotes ? "The vote was tied." : "The vote was skipped.";
             game.broadcastTitle(Text.mm("<white>No one was ejected"), Text.mm("<gray><why>", "why", why), 5);
             game.broadcast(Text.prefixed("<white>No one was ejected. <gray><why>", "why", why));
+            for (Player online : game.audience()) {
+                Sfx.NO_EJECT.play(plugin, online);
+            }
+            setPhase(Phase.RESULTS, settings.resultsSeconds);
+            return;
         }
-        for (Player online : plugin.game().audience()) {
-            (ejected != null ? Sfx.EJECT : Sfx.NO_EJECT).play(plugin, online);
+        boolean wasImpostor = ejected.isImpostor();
+        // Read before the elimination, which is not to be relied on to leave the role in place.
+        String role = settings.revealSpecialRole && ejected.special != null ? " (" + ejected.special.display() + ")" : "";
+        // Shown to everyone when they can see it: someone still standing in the room's world.
+        Player flier = ejected.player();
+        boolean flight = settings.ejectAnimation && flier != null && flier.isOnline() && !flier.isDead()
+                && flier.getGameMode() != GameMode.SPECTATOR && roomCenter != null && flier.getWorld() == roomCenter.getWorld();
+        for (Player online : game.audience()) {
+            Sfx.EJECT.play(plugin, online);
         }
-        setPhase(Phase.RESULTS, settings.resultsSeconds);
+        if (plugin.roles().isJester(ejected)) {
+            // The one player who wanted this. The match is theirs, whatever else was going on.
+            Runnable jesterWins = () -> {
+                if (!game.isActive()) {
+                    return;
+                }
+                game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name), Text.mm("<light_purple>They were the Jester!"), 5);
+                game.broadcast(Text.prefixed("<red><name> was ejected. <light_purple>They were the Jester, and that is what they wanted.", "name", ejected.name));
+                game.end(GameManager.Result.JESTER_WIN, ejected.name + " was the Jester, and was voted out.");
+            };
+            if (!flight) {
+                jesterWins.run();
+                return;
+            }
+            // The match is over either way: the world runs again, for the firework.
+            if (frozeWorld) {
+                Bukkit.getServerTickManager().setFrozen(false);
+                frozeWorld = false;
+            }
+            setPhase(Phase.RESULTS, settings.resultsSeconds + Ejection.FIREWORK_TICKS / 20 + 1);
+            ejection.firework(flier, jesterWins);
+            return;
+        }
+        Runnable verdict = () -> {
+            if (!game.isActive()) {
+                return;
+            }
+            game.eliminate(ejected, Cause.EJECTED, ejected.returnLocation);
+            String said = !settings.revealRole ? "Their role remains a mystery."
+                    : wasImpostor ? "They were the Impostor" + role + "." : "They were not the Impostor" + role + ".";
+            if (settings.revealRole && wasImpostor) {
+                game.markImpostorsKnownGone();
+            }
+            game.broadcastTitle(Text.mm("<red><name> was ejected", "name", ejected.name),
+                    Text.mm((settings.revealRole && wasImpostor ? "<green>" : "<gray>") + said), 5);
+            game.broadcast(Text.prefixed("<red><name> was ejected. <white><verdict>", "name", ejected.name, "verdict", said));
+            // With crew-wins-when-impostors-gone the match ends as this meeting closes, and says so itself.
+            if (settings.revealRole && wasImpostor && game.livingImpostors().isEmpty() && !settings.crewWinsWhenImpostorsGone) {
+                game.broadcast(Text.prefixed("<green>The impostor is gone, but the run is not over: you still have to kill the dragon in time."));
+            }
+        };
+        if (flight) {
+            setPhase(Phase.RESULTS, settings.resultsSeconds + Ejection.CANNON_TICKS / 20 + 1);
+            ejection.cannon(flier, roomCenter, verdict);
+        } else {
+            verdict.run();
+            setPhase(Phase.RESULTS, settings.resultsSeconds);
+        }
     }
 
     /** Ends the meeting and returns everyone. resume is false when the whole match is ending. */
     private void finish(boolean resume) {
         GameManager game = plugin.game();
+        if (ejection.running()) {
+            // Cut short (an admin skipped, the match ended): the verdict comes now. For the Jester
+            // that ends the match, and this meeting with it.
+            ejection.complete();
+            if (!active) {
+                return;
+            }
+        }
         active = false;
         plugin.roles().poisons().meetingEnded();
         if (frozeWorld) {

@@ -392,6 +392,20 @@ The server runs in online mode, so each tester needs their own Minecraft account
   `match.crew-wins-when-impostors-gone: true` it does end it: the crew wins as the meeting
   closes that removed the last impostor, and also when the last impostor is removed for
   staying disconnected.
+- **The ejected player is shot out of the room** for everyone to watch: a blast lifts them
+  out of their seat and over the wall, and they fall away below the platform, leaving a
+  trail of smoke hanging in the frozen air. The verdict ("They were not the Impostor.") comes
+  when they are gone, about three and a half seconds later, and they become a ghost then.
+  Nothing hurts them on the way. A voted-out Jester goes straight up instead and bursts like
+  a purple and green firework, laughing, and then the Jester wins; the world runs again for
+  that, since the match is over. `meeting.eject-animation: false` makes them a ghost at once,
+  as before.
+- **A win is shown in the meeting room.** After a crew or an impostor win, everyone is
+  brought up to it for 10 seconds (`match.win-scene-seconds`): the winners still standing
+  glow in a row in the middle under "CREW WINS" or "IMPOSTORS WIN", the living who lost stand
+  in front of them, and the ghosts look on from above. The crew gets fireworks, the impostors
+  lightning and red fireworks. Nothing hurts anyone there. Then everyone is back where they
+  were and the room is taken down. The return to the lobby waits until it is over.
 - **Eliminated players** become spectators, drop their items where they died (so blaze rods
   and eyes of ender are never lost), and can only chat with other ghosts. They are brought to
   every meeting to listen and put back afterwards, and `/spectate` (or the spectator menu on
@@ -1876,6 +1890,7 @@ piglin trades, the tablet and the HUD), World and Lobby.
 
 | Setting | Default | Why you might change it |
 |---|---|---|
+| `match.win-scene-seconds` | `10` | After a crew or impostor win, how long everyone stands in the meeting room with the winners in the middle. `0` = no scene. |
 | `match.crew-wins-when-impostors-gone` | `false` | `true` = the crew wins as soon as no impostor is left in the match, instead of having to go on and kill the dragon. A match that never had an impostor (a test alone) is not ended by it. |
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
@@ -1926,6 +1941,7 @@ piglin trades, the tablet and the HUD), World and Lobby.
 | `match.announce-impostor-count` | `true` | Everyone is told at the start how many impostors the match has; `/roles` repeats it. |
 | `meeting.pause-match-timer` | `true` | Meetings do not eat into the 40 minutes. |
 | `meeting.freeze-world` | `true` | Mobs, furnaces and the dragon stop while everyone is away. |
+| `meeting.eject-animation` | `true` | The player voted out is shot out of the room for everyone to watch, and the verdict comes when they are gone; the Jester goes up like a firework. `false` = a ghost at once. |
 | `meeting.pause-potion-effects` | `true` | Potion effects have as much time left after a meeting as before it. |
 | `meeting.bring-spectators` | `true` | Eliminated players are brought to the meeting room to listen, then put back. |
 | `checkpoints.respawn-countdown-seconds` | `30` | The wait before respawning when keep-inventory is on. `0` for none. |

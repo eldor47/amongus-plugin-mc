@@ -4,6 +4,40 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-01: version 1.9.2
+
+Version 1.9.1 is tagged and its jar kept; this one is `speedrunimpostor-1.9.2.jar`. Remove the
+older jar from `plugins` when you upload it. One restart. Both new settings are on by default,
+also for a host `config.yml` that does not have them.
+
+### Added
+- **The ejected player is shot out of the room.** When the vote is counted, a blast lifts the
+  player voted out out of their seat and fires them over the wall; they fall away below the
+  platform, with a trail of smoke left hanging in the frozen air. Everyone watches, and they
+  see it from their own eyes. The verdict and the ghost come when they are gone, about three
+  and a half seconds later, and the results are shown that much longer. Nothing hurts them on
+  the way. `meeting.eject-animation: false` leaves it out.
+- **The Jester's firework.** A Jester voted out goes straight up with a fuse trail and bursts
+  in purple and green with a witch's laugh; then the Jester wins. The world is unfrozen for
+  it, since the match is over.
+- **The win scene.** After a crew or an impostor win, everyone is brought up to the meeting
+  room for 10 seconds (`match.win-scene-seconds`, 0 = none). The winners still standing glow
+  in a row in the middle under a big "CREW WINS" or "IMPOSTORS WIN", the living who lost
+  stand in front of them and the ghosts look on from above. Fireworks for the crew; lightning,
+  red fireworks and the wither's cry for the impostors. Nobody can be hurt there. Then
+  everyone is put back where they were, and the room is taken down; the return to the lobby
+  waits for it.
+
+### Tested
+- With bots, in newly made match worlds: the player voted out is pushed by the server again
+  and again, stays alive and unhurt while they fly, with the world still frozen, and is a
+  ghost with the verdict told about four seconds later; the meeting ends and the match goes
+  on. A Jester voted out is pushed straight up, the world runs again, and the Jester wins a
+  moment later, with no win scene. When the last impostor is voted out and the crew wins, a
+  winner stands glowing in the meeting room, unhurt, with a ghost looking on from above;
+  afterwards they are back on the ground, no longer glowing, and the room is gone. The
+  ejection test passes as before.
+
 ## 2026-12-01: version 1.9.1
 
 Version 1.9.0 is tagged and its jar kept; this one is `speedrunimpostor-1.9.1.jar`. Remove the
