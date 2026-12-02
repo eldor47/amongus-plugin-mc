@@ -4,6 +4,21 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-02: version 1.9.2.2
+
+Version 1.9.2.1 is tagged and its jar kept; this one is `speedrunimpostor-1.9.2.2.jar`. Remove
+the older jar from `plugins` when you upload it. One restart.
+
+### Fixed
+- **A vote that won the match left everyone blind.** The blindness after a meeting
+  (`meeting.blindness-after-seconds`) was given before the match checked for a win, so the crew
+  or the impostors won by a vote and then watched the win scene blind. It is now given only
+  when the match goes on after the meeting.
+
+### Tested
+- With bots: after a crew win and after an impostor win by a vote, nobody in the win scene is
+  blind; after a vote that does not end the match, the living are blind as before.
+
 ## 2026-12-01: version 1.9.2.1
 
 Version 1.9.2 is tagged and its jar kept; this one is `speedrunimpostor-1.9.2.1.jar`. Remove the

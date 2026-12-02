@@ -1425,7 +1425,8 @@ During a meeting:
 When a meeting ends, every living player is blind for `meeting.blindness-after-seconds` (5).
 Players come back to where they stood, often side by side, and without this the crew can
 simply watch where the impostor walks off to. `meeting.blind-impostors: false` lets the
-impostor see during those seconds; `0` seconds turns the blindness off.
+impostor see during those seconds; `0` seconds turns the blindness off. A meeting whose vote
+ends the match blinds nobody.
 
 ## Checkpoints
 

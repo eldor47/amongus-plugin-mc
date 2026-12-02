@@ -1130,6 +1130,7 @@ public final class MeetingManager {
             bar = null;
         }
         long protectedUntil = System.currentTimeMillis() + plugin.settings().returnProtection * 1000L;
+        List<PlayerData> toBlind = new ArrayList<>();
         for (PlayerData pd : game.participants()) {
             if (pd.returnLocation == null) {
                 continue;
@@ -1144,7 +1145,7 @@ public final class MeetingManager {
                     pd.protectedUntil = protectedUntil;
                     resumeEffects(player);
                     if (resume) {
-                        blind(pd, player);
+                        toBlind.add(pd);
                     }
                 }
             }
@@ -1161,6 +1162,16 @@ public final class MeetingManager {
             game.broadcast(Text.prefixed("<green>The meeting is over. Back to the speedrun!"));
             plugin.tasks().checkMilestones();
             game.afterMeeting();
+            // Only once the match goes on: a vote that won it (or the time running out) ends it
+            // here, and the win scene is not watched blind.
+            if (game.state() == GameState.RUNNING) {
+                for (PlayerData pd : toBlind) {
+                    Player player = pd.player();
+                    if (player != null && pd.alive) {
+                        blind(pd, player);
+                    }
+                }
+            }
         }
     }
 
