@@ -70,7 +70,8 @@ public final class WinScene {
      * standing (the living who lost) face them, watchers (spectators) look on from above.
      */
     void play(Location center, boolean crew, int seconds, List<Player> winners, List<Player> standing, List<Player> watchers) {
-        stop();
+        // A scene still playing ends, but the room stays: this one is about to use it.
+        end(false);
         World world = center.getWorld();
         if (world == null || seconds <= 0) {
             return;
@@ -220,6 +221,10 @@ public final class WinScene {
 
     /** Ends the scene now: everyone back where they were, the room taken down. */
     public void stop() {
+        end(true);
+    }
+
+    private void end(boolean takeDownRoom) {
         if (task != null) {
             task.cancel();
             task = null;
@@ -251,7 +256,7 @@ public final class WinScene {
         boolean had = !returns.isEmpty();
         returns.clear();
         guarded.clear();
-        if (had || !plugin.game().isActive()) {
+        if (takeDownRoom && (had || !plugin.game().isActive())) {
             plugin.meetings().releaseRoom();
         }
     }

@@ -4,6 +4,22 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-01: version 1.9.2.1
+
+Version 1.9.2 is tagged and its jar kept; this one is `speedrunimpostor-1.9.2.1.jar`. Remove the
+older jar from `plugins` when you upload it. One restart.
+
+### Fixed
+- **Everyone fell at the win scene.** The scene took the meeting room down as it began (while
+  clearing up any scene before it), so the players it brought up landed on nothing and fell.
+  The room now stays up until the scene is over.
+
+### Tested
+- With bots, after a crew win and after an impostor win: the winners and the other living
+  players stand in the meeting room with its floor under them, glowing and unhurt; afterwards
+  they are back on the ground and the room is gone. The earlier test did not see the fall,
+  because a test bot does not fall: it now checks the floor under them.
+
 ## 2026-12-01: version 1.9.2
 
 Version 1.9.1 is tagged and its jar kept; this one is `speedrunimpostor-1.9.2.jar`. Remove the
