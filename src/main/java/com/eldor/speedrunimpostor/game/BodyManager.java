@@ -85,6 +85,7 @@ public final class BodyManager {
 
     /** Leaves a body where the victim died, resting on the ground below them when they were airborne. */
     public void spawn(Player victim, Location deathLocation) {
+        plugin.roles().senseDeath(victim, deathLocation);
         Location location = deathLocation.clone();
         Location ground = SafeLocations.findBelow(location, 24);
         if (ground != null) {
@@ -323,6 +324,11 @@ public final class BodyManager {
     }
 
     // ------------------------------------------------------------------ lookup and removal
+
+    /** True while this body still lies where it was left: not reported, cleaned or cleared. */
+    public boolean present(Body body) {
+        return body != null && bodies.get(body.victim) == body;
+    }
 
     /** The body this entity belongs to, or null. */
     public Body fromEntity(Entity entity) {

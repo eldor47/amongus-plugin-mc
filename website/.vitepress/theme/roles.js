@@ -137,6 +137,7 @@ export const ROLES = [
       ['Use', 'Face a player beside you and press the tablet\'s Look button'],
       ['How often', 'Once a match'],
       ['Reach', '3 blocks, in sight'],
+      ['Always on', 'Feels any kill within 40 blocks, and which way'],
       ['Setting', 'roles.seer'],
     ],
   },

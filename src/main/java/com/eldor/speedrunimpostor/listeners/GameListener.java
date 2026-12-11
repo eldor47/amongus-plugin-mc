@@ -154,6 +154,7 @@ public final class GameListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
+        com.eldor.speedrunimpostor.util.Unhurt.joined(plugin, event.getPlayer());
         plugin.game().handleJoin(event.getPlayer());
         plugin.pack().send(event.getPlayer());
         plugin.faces().joined(event.getPlayer());
@@ -245,7 +246,15 @@ public final class GameListener implements Listener {
             if (plugin.roles().cleans(player)) {
                 plugin.roles().clean(player, body);
             } else if (plugin.game().isLiving(player.getUniqueId()) && plugin.game().isRunning()) {
-                plugin.meetings().report(player, body);
+                PlayerData reporter = plugin.game().get(player);
+                if (reporter != null && reporter.isImpostor()) {
+                    // A click on a body can land through a wall or by accident; an impostor who
+                    // reports one by mistake starts a meeting about their own kill. Nobody else
+                    // can see the question, so it gives nothing away.
+                    ConfirmMenu.openReport(plugin, player, body);
+                } else {
+                    plugin.meetings().report(player, body);
+                }
             }
         } else if (plugin.meetings().isStation(clicked)) {
             if (plugin.settings().meetingsPerPlayer > 0) {

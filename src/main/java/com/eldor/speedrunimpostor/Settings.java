@@ -244,6 +244,8 @@ public final class Settings {
     /** The Seer's looks per match, and the wait after one. */
     public int seerUses;
     public int seerCooldown;
+    /** Blocks within which the Seer feels a death, and which way it was. 0 = never. */
+    public int seerSenseRange;
     /** The player's own role on the HUD strip. */
     public boolean hudRole;
     /** Advancements in chat during a match: "vanilla", "all", "progress" or "off". */
@@ -479,6 +481,7 @@ public final class Settings {
         engineerCooldown = Math.max(0, c.getInt("roles.engineer.cooldown-seconds", 120));
         seerUses = Math.max(1, c.getInt("roles.seer.uses", 1));
         seerCooldown = Math.max(0, c.getInt("roles.seer.cooldown-seconds", 180));
+        seerSenseRange = Math.max(0, c.getInt("roles.seer.sense-range", 40));
         trackerUpdate = Math.max(1, c.getInt("roles.tracker.update-seconds", 5));
         trackerSwitch = Math.max(0, c.getInt("roles.tracker.switch-cooldown-seconds", 60));
         protectorSeconds = Math.max(1, c.getInt("roles.protector.seconds", 300));

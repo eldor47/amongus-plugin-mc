@@ -364,7 +364,7 @@ The server runs in online mode, so each tester needs their own Minecraft account
 | Sabotage | - | `/sabotage` menu, eighteen abilities: see [Sabotages](#sabotages) |
 | Morph | - | The Morphling only: look like another player for a while. See [Morph](#morph) |
 | Tasks | Right-click the tablet, or `/tasks` | Same list, but fake: never adds crew progress |
-| Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same |
+| Meetings | `/report` or right-click a body; one emergency meeting each, from the bell on the tablet | Same, but a right-click on a body asks "Report the body?" first |
 | Skip the discussion | The `[Skip to voting]` button in chat, the tablet, or `/ready` | Same |
 | Voting | Menu opens automatically; the tablet reopens it; or `/vote <player\|skip>` | Same |
 
@@ -663,7 +663,7 @@ Sniper the crossbow, so they have no button.
 | Protector | crew | Picks a player, and for 5 minutes the next kill aimed at that player fails: an impostor's kill, a Sniper's bolt or a Sheriff's shot. The killer's cooldown is spent all the same, and the killer is told the player was protected. A kill it stops uses the protection up; the Protector and the player it saved are told. One cast a minute. Everyone is told "A guardian angel has cast a protection on someone", never who cast it or on whom. **Eliminated, the Protector keeps going:** `/ability` lists the living players as buttons in chat, and while they are watching a player (left-click them) it protects that one. It does not stop a vote or an ordinary death. The Protector cannot pick themselves, and the player they pick is not told |
 | Mayor | crew | Their vote counts twice at every meeting, a skip too (`roles.mayor.votes`). Nobody is told whose vote it was |
 | Engineer | crew | The ability button ends the sabotage that is running, from anywhere, as a meeting would. Two fixes a match, two minutes apart; everyone is told an engineer fixed it, never who |
-| Seer | crew | Facing a player within kill range and in sight, the ability button tells the Seer alone whether that player is an impostor (a Traitor is, a Jester is not). One look a match |
+| Seer | crew | Facing a player within kill range and in sight, the ability button tells the Seer alone whether that player is an impostor (a Traitor is, a Jester is not). One look a match. Always on: a kill within 40 blocks (`roles.seer.sense-range`) tells the Seer which way it was, never who |
 | Jester | alone | Plays as a crewmate and wins alone, ending the match, if the crew votes them out. The impostors can kill them, and a Sheriff who shoots them does not die |
 
 **Who gets one.** Every impostor is dealt one of the impostor roles (`roles.impostor-role-chance`),
@@ -793,7 +793,9 @@ Every player holds three tasks at a time. They are in a file of their own,
 [`tasks.yml`](src/main/resources/tasks.yml), next to `config.yml`.
 
 - **Every task is done at a site.** A [site](#sites) is a marked place the plugin builds
-  near the players, and a task names the one it belongs to. There are five kinds of task:
+  near the players, and a task names the kind it is done at. **Any site of that kind will
+  do**: a fire task is done at whichever Signal Fire is handiest. The tablet shows the nearest
+  one and its coordinates. There are five kinds of task:
 
   | Task | Done by |
   |---|---|

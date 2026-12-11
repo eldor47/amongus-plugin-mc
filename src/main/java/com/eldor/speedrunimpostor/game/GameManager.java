@@ -554,6 +554,8 @@ public final class GameManager {
         }
         player.leaveVehicle();
         player.setGameMode(GameMode.SURVIVAL);
+        // Everyone in a match can be hurt, whatever an earlier match or another plugin left behind.
+        player.setInvulnerable(false);
         if (plugin.settings().resetAdvancements) {
             resetAdvancements(player);
         }

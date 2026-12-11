@@ -440,6 +440,9 @@ roles:
     enabled: true
     uses: 1                       # looks per match
     cooldown-seconds: 180         # from one look to the next, when uses is more than 1
+    # Always on: a kill within this many blocks of the Seer tells them which way it was (never
+    # who). 0 = off.
+    sense-range: 40
 
   # --- on nobody's side
   # Jester: plays as a crewmate, and wins alone, ending the match, if voted out.

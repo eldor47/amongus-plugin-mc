@@ -998,6 +998,30 @@ public final class TaskManager implements Listener {
         return null;
     }
 
+    /**
+     * Any site of its kind will do for a task, so it always points at the nearest one: that is the
+     * one the tablet shows and the one a bounty's mob waits at. Not while a two-site task is under
+     * way: the disk or the mob already came from its first site, and a calibration is being held.
+     */
+    private void retarget(Player player, PlayerTask task) {
+        if (task.site == null || task.site.kind == Sites.Kind.PARKOUR || task.held > 0) {
+            return;
+        }
+        boolean underway = task.carrying || task.escort != null;
+        if (!underway) {
+            Sites.Site near = sites.nearest(player.getLocation(), task.site.kind);
+            if (near != null) {
+                task.site = near;
+            }
+        }
+        if (task.site2 != null) {
+            Sites.Site second = underway ? sites.nearest(player.getLocation(), task.site2.kind) : secondFor(player, task.site, task.site2.kind);
+            if (second != null) {
+                task.site2 = second;
+            }
+        }
+    }
+
     /** The second site of a task that starts at this one: of the same set, or else the nearest of its kind. */
     private Sites.Site secondFor(Player player, Sites.Site first, Sites.Kind kind) {
         Sites.Site same = sites.sibling(first, kind);
@@ -1290,6 +1314,7 @@ public final class TaskManager implements Listener {
             int refreshed = 0;
             // A copy, because finishing or replacing a task changes the list.
             for (PlayerTask task : List.copyOf(pd.tasks)) {
+                retarget(player, task);
                 if (task.def.type == TaskType.COLLECT) {
                     advance(pd, task, countItems(player, task.def));
                 } else if (task.def.type == TaskType.DELIVER) {
@@ -1458,7 +1483,7 @@ public final class TaskManager implements Listener {
     /** True when the player holds a task that is done at this site. */
     boolean holds(Player player, Sites.Site site) {
         PlayerData pd = plugin.game().get(player);
-        return pd != null && pd.tasks.stream().anyMatch(task -> task.site == site);
+        return pd != null && pd.tasks.stream().anyMatch(task -> task.site != null && task.site.kind == site.kind);
     }
 
     /** The depot was clicked: every delivery for it that the player carries enough for is handed in. */
@@ -1470,7 +1495,8 @@ public final class TaskManager implements Listener {
         PlayerTask lacking = null;
         boolean handedIn = false;
         for (PlayerTask task : List.copyOf(pd.tasks)) {
-            if (task.def.type != TaskType.DELIVER || task.site != site) {
+            // Any depot takes it.
+            if (task.def.type != TaskType.DELIVER || task.site == null) {
                 continue;
             }
             if (countItems(player, task.def) < task.def.amount) {
@@ -1517,7 +1543,9 @@ public final class TaskManager implements Listener {
             return;
         }
         for (PlayerTask task : List.copyOf(pd.tasks)) {
-            if (task.def.type == TaskType.LIGHT && task.site == site) {
+            if (task.def.type == TaskType.LIGHT && task.site != null) {
+                // Any fire will do; the flare goes up from this one.
+                task.site = site;
                 advance(pd, task, 1);
             }
         }
@@ -1534,7 +1562,7 @@ public final class TaskManager implements Listener {
         }
         boolean any = false;
         for (PlayerTask task : List.copyOf(pd.tasks)) {
-            if (task.def.type == TaskType.PARKOUR && task.site == site) {
+            if (task.def.type == TaskType.PARKOUR && task.site != null) {
                 advance(pd, task, 1);
                 any = true;
             }
@@ -1550,7 +1578,7 @@ public final class TaskManager implements Listener {
         }
         boolean any = false;
         for (PlayerTask task : List.copyOf(pd.tasks)) {
-            if (task.def.type == TaskType.DIG && task.site == site) {
+            if (task.def.type == TaskType.DIG && task.site != null) {
                 advance(pd, task, 1);
                 any = true;
             }
@@ -1565,7 +1593,7 @@ public final class TaskManager implements Listener {
             return false;
         }
         for (PlayerTask task : List.copyOf(pd.tasks)) {
-            if (task.def == def && task.site == den) {
+            if (task.def == def && task.site != null) {
                 advance(pd, task, task.progress + 1);
                 return true;
             }

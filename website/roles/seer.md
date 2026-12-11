@@ -23,6 +23,18 @@ is not an impostor.
 
 or, in red, that they are.
 
+## Feeling a death
+
+Always on, nothing to press: when someone is killed within 40 blocks of you, you alone
+feel it, with the direction.
+
+```
+You felt a death to the north-west.
+```
+
+Never who, and never at a meeting. A body nobody has found yet is still a body you know is
+out there: go and look, or call a meeting.
+
 ## Good to know
 
 - **Once a match.** Choose who you look at.
@@ -37,6 +49,7 @@ or, in red, that they are.
 
 ## Playing against a Seer
 
+- A kill within 40 blocks of the Seer tells them which way to look. Kill far from the others.
 - You cannot tell that you have been looked at. A player who walks up, faces you and stops
   may just have done it.
 - A crewmate who is suddenly sure about you, with nothing to show for it, may be the Seer.
@@ -50,6 +63,7 @@ roles:
     enabled: true
     uses: 1                  # looks per match
     cooldown-seconds: 180    # from one look to the next, when uses is more than 1
+    sense-range: 40          # a kill this close: you feel which way. 0 = off
 ```
 
 The reach is `kill.range`, the same as a kill.

@@ -152,7 +152,7 @@ final class Ejection {
         player.setGliding(false);
         player.setFallDistance(0f);
         // Nothing on the way hurts them: the fall, a wall, the firework.
-        player.setInvulnerable(true);
+        com.eldor.speedrunimpostor.util.Unhurt.keep(plugin, player);
     }
 
     /** The flight is over, or cut short: what comes after runs now. */
@@ -166,7 +166,7 @@ final class Ejection {
         flier = null;
         then = null;
         if (player != null) {
-            player.setInvulnerable(wasInvulnerable);
+            com.eldor.speedrunimpostor.util.Unhurt.release(plugin, player, wasInvulnerable);
             player.setFallDistance(0f);
         }
         if (after != null) {

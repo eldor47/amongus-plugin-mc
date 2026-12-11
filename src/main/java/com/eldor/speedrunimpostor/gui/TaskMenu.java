@@ -174,8 +174,11 @@ public final class TaskMenu implements ClickMenu {
                 lore.add(Icons.line("<gray>Difficulty: " + task.def.difficulty.color + task.def.difficulty.display
                         + (task.def.stage == TaskManager.Stage.ANY ? "" : " <dark_gray>| <gray>" + task.def.stage.display)));
                 if (task.site != null) {
-                    lore.add(Icons.line("<gray>Where: " + task.site.kind.color + "<site> <gray>at <white><coords>",
+                    lore.add(Icons.line("<gray>Nearest: " + task.site.kind.color + "<site> <gray>at <white><coords>",
                             "site", task.site.name(), "coords", task.site.coords()));
+                    if (task.site.kind != Sites.Kind.PARKOUR) {
+                        lore.add(Icons.line("<dark_gray>Any " + task.site.kind.title + " will do."));
+                    }
                     if (task.site2 != null) {
                         lore.add(Icons.line("<gray>And: " + task.site2.kind.color + "<site> <gray>at <white><coords>",
                                 "site", task.site2.name(), "coords", task.site2.coords()));

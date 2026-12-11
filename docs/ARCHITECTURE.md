@@ -51,7 +51,8 @@ speedrunimpostor
   hooks/                   the only classes that name WorldEdit or WorldGuard, used when those are there
   gui/                     the tablet item and the chest menus
   hud/                     the on-screen strip, the resource pack, the sound effects
-  util/                    text formatting, safe teleport spots, loot table lines
+  util/                    text formatting, safe teleport spots, loot table lines, Unhurt (a
+                           moment kept from harm that a disconnect cannot leave behind)
 ```
 
 There is one instance of each manager, created in `SpeedrunImpostorPlugin.onEnable` and

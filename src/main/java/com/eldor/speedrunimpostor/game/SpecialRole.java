@@ -48,8 +48,8 @@ public enum SpecialRole {
             "Fix the sabotage that is running, from wherever you are: the ability button on your tablet. You have a few fixes a match.",
             "Tablet button: fix a running sabotage from anywhere."),
     SEER("Seer", Role.CREWMATE,
-            "Face a player beside you and press the ability button on your tablet: you alone learn whether they are an impostor. Once a match, by default.",
-            "Tablet button, facing a player: learn if they are evil."),
+            "Face a player beside you and press the ability button on your tablet: you alone learn whether they are an impostor. Once a match, by default. And you feel every kill near you, and which way it was.",
+            "Tablet button, facing a player: learn if they are evil. You feel kills nearby."),
     /** Plays as a crewmate and is treated as one by everything but the vote. */
     JESTER("Jester", Role.CREWMATE,
             "You win, alone, if the crew votes you out. Get yourself suspected.",

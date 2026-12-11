@@ -11,8 +11,8 @@ reports it, and no meeting starts because of it.
 
 ## How to use it
 
-- **Sneak and right-click the body.** Without sneaking, a right-click reports the body like
-  anyone else's would, and that starts a meeting.
+- **Sneak and right-click the body.** Without sneaking, a right-click asks whether to report
+  the body, as it does for every impostor: Cancel, and nothing happens.
 - Or stand within 4 blocks of the body and press the **ability button** on the tablet (or
   sneak + right-click with the tablet in your hand).
 

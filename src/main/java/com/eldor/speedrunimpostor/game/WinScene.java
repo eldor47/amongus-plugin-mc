@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.util.SafeLocations;
 import com.eldor.speedrunimpostor.util.Teleports;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.util.Unhurt;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
@@ -187,7 +188,7 @@ public final class WinScene {
         player.setVelocity(new Vector(0, 0, 0));
         if (player.getGameMode() != GameMode.SPECTATOR) {
             if (!player.isInvulnerable()) {
-                player.setInvulnerable(true);
+                Unhurt.keep(plugin, player);
                 guarded.add(player.getUniqueId());
             }
             if (winner) {
@@ -242,7 +243,7 @@ public final class WinScene {
                 continue;
             }
             if (guarded.contains(entry.getKey())) {
-                player.setInvulnerable(false);
+                Unhurt.release(plugin, player, false);
             }
             player.removePotionEffect(PotionEffectType.GLOWING);
             plugin.meetings().clearAway(player);

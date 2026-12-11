@@ -4,6 +4,40 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-10: version 1.9.3
+
+Version 1.9.2.2 is tagged and its jar kept; this one is `speedrunimpostor-1.9.3.jar`. Remove the
+older jar from `plugins` when you upload it. One restart. The new setting has its default also
+for a host `config.yml` that does not have it.
+
+### Added
+- **The Seer feels deaths.** Always on, on top of the one look a match: when someone is killed
+  within 40 blocks of the Seer, the Seer alone is told which way it was ("You felt a death to
+  the north-west"), with a chime. Never who, and not at a meeting.
+  `roles.seer.sense-range` (40; 0 = off).
+
+### Changed
+- **Any site of the right kind will do for a task.** A task used to belong to one site, and
+  with a few sets of sites around, the players had to check the coordinates to find the right
+  Signal Fire. Now a fire task is done at any Signal Fire, a delivery at any Depot, a dig at
+  any Dig Site, and a bounty's mob waits at the nearest Bounty Den. The tablet shows the
+  nearest site of the kind and says that any will do. A carry, an escort or a calibration
+  that is under way keeps the sites it started with.
+- **An impostor asks before reporting a body.** A right-click on a body, which can land
+  through a wall, opens "Report the body? / Cancel" for an impostor. Crewmates report at once
+  as before, and nobody can see the question. `/report` is typed on purpose and asks nothing.
+
+### Fixed
+- **A player could stay unable to take damage.** The ejection flight and the win scene keep
+  players from harm for a moment. A player who left or lost the connection during one of them
+  kept it, because the game saves it with the player. It is now undone when they join again,
+  and every player can be hurt again when a match starts.
+
+### Tested
+- Built and checked by reading the changes only. The test bots could not run this time: the
+  scratch copy of the test rig is gone. Worth a look in the next match: a fire task done at a
+  fire other than the nearest, an impostor's right-click on a body, and the Seer's message.
+
 ## 2026-12-02: version 1.9.2.2
 
 Version 1.9.2.1 is tagged and its jar kept; this one is `speedrunimpostor-1.9.2.2.jar`. Remove

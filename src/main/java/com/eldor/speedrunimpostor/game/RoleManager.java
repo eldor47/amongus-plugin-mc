@@ -395,6 +395,10 @@ public final class RoleManager implements Listener {
             if (pd.special == SpecialRole.SEER) {
                 player.sendMessage(Text.mm("<gray> - <white><n></white> " + (settings().seerUses == 1 ? "look" : "looks") + " this match. The player must be within <white><range></white> blocks and in sight. A Traitor shows as an impostor, a Jester as not one.",
                         "n", String.valueOf(settings().seerUses), "range", String.valueOf((int) Math.round(settings().killRange))));
+                if (settings().seerSenseRange > 0) {
+                    player.sendMessage(Text.mm("<gray> - Always on: when someone is killed within <white><range></white> blocks of you, you feel which way it was. Never who.",
+                            "range", String.valueOf(settings().seerSenseRange)));
+                }
             }
             if (pd.special == SpecialRole.MORPHLING && plugin.game().elapsed() < settings().morphUnlock) {
                 player.sendMessage(Text.mm("<gray> - It unlocks <white><time></white> into the match.", "time", Text.time(settings().morphUnlock)));
@@ -1488,6 +1492,39 @@ public final class RoleManager implements Listener {
             return "<red>No looks left this match.";
         }
         return game.elapsed() < pd.abilityReadyAt ? "<yellow>Ready again in " + Text.time(pd.abilityReadyAt - game.elapsed()) + "." : null;
+    }
+
+    /**
+     * Someone was just killed here. A living Seer close enough feels it: the direction alone, to
+     * them alone, never who. Not at a meeting, where everyone sees it happen.
+     */
+    void senseDeath(Player victim, Location where) {
+        int range = settings().seerSenseRange;
+        GameManager game = plugin.game();
+        if (range <= 0 || !game.isRunning() || plugin.meetings().active()) {
+            return;
+        }
+        for (PlayerData pd : game.living()) {
+            Player seer = pd.player();
+            if (pd.special != SpecialRole.SEER || pd.isImpostor() || seer == null || seer.isDead()
+                    || seer.getUniqueId().equals(victim.getUniqueId()) || seer.getWorld() != where.getWorld()
+                    || seer.getLocation().distanceSquared(where) > (double) range * range) {
+                continue;
+            }
+            double dx = where.getX() - seer.getX();
+            double dz = where.getZ() - seer.getZ();
+            String way = dx * dx + dz * dz < 16 ? "right beside you" : "to the " + compass(dx, dz);
+            seer.sendMessage(Text.prefixed("<light_purple>You felt a death <white><way></white>.", "way", way));
+            seer.sendActionBar(Text.mm("<light_purple>You felt a death <white><way></white>.", "way", way));
+            seer.playSound(seer.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.5f);
+        }
+    }
+
+    /** One of eight ways, from a step along x (east) and z (south). */
+    static String compass(double dx, double dz) {
+        String[] ways = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
+        double degrees = Math.toDegrees(Math.atan2(dx, -dz));
+        return ways[(int) Math.floorMod(Math.round(degrees / 45.0), 8)];
     }
 
     private void look(Player player, PlayerData pd) {
