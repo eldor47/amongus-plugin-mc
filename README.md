@@ -1449,6 +1449,10 @@ In order, on a normal run:
 Leaving the Nether earlier (before both objectives are done) does not make a blind, and once it
 is set, later trips through a portal do not move it.
 
+With `tasks.enabled: false` there are no crew objectives on the tablet, but the checkpoints
+still come in the same order: the objectives are watched for quietly, with no line in chat for
+them and no reward, only the "Checkpoint:" line.
+
 - **Dying takes you there.** After the first checkpoint, a player who dies respawns at it
   rather than at world spawn, so nobody has to be teleported back to the group by hand.
   `checkpoints.override-beds: false` lets a player's own bed or respawn anchor win.

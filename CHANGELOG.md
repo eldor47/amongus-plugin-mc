@@ -4,6 +4,22 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-12: version 1.9.3.2
+
+Version 1.9.3.1 is tagged and its jar kept; this one is `speedrunimpostor-1.9.3.2.jar`. Remove
+the older jar from `plugins` when you upload it. One restart, no new settings.
+
+### Fixed
+- **No checkpoints with tasks switched off.** The checkpoint moves when a crew objective is
+  done (the Nether, the fortress, the bastion, the stronghold, and the blind after those), and
+  with `tasks.enabled: false` the objectives were not looked at at all, so only the End portal
+  ever set one. They are now watched for quietly when tasks are off: the checkpoint moves as
+  before, with its "Checkpoint:" line, but there is no objective line in chat, no reward and no
+  intel.
+
+### Tested
+- Built and checked by reading the change only; the test bots are not set up again yet.
+
 ## 2026-12-12: version 1.9.3.1
 
 Version 1.9.3 is tagged and its jar kept; this one is `speedrunimpostor-1.9.3.1.jar`. Remove the

@@ -1300,10 +1300,14 @@ public final class TaskManager implements Listener {
         int now = plugin.game().elapsed();
         sites.tick(now);
         bounties.tick(now);
-        if (!plugin.settings().tasksEnabled || jammed()) {
+        boolean checkStructures = now % 2 == 0;
+        if (!plugin.settings().tasksEnabled) {
+            objectivesForCheckpoints(checkStructures);
             return;
         }
-        boolean checkStructures = now % 2 == 0;
+        if (jammed()) {
+            return;
+        }
         ghosts.tick(checkStructures);
         for (PlayerData pd : plugin.game().living()) {
             Player player = pd.player();
@@ -1377,6 +1381,33 @@ public final class TaskManager implements Listener {
     }
 
     /** True when the player is standing where a FIND_STRUCTURE or ENTER task wants them. */
+    /**
+     * With tasks switched off there are no crew objectives to announce or reward, but the
+     * checkpoint still moves with them (the Nether portal, the fortress, the bastion, the
+     * stronghold, and the blind after those), so they are watched for quietly.
+     */
+    private void objectivesForCheckpoints(boolean checkStructures) {
+        if (!plugin.settings().checkpointsEnabled || special.isEmpty()) {
+            return;
+        }
+        for (PlayerData pd : plugin.game().living()) {
+            Player player = pd.player();
+            if (player == null || player.isDead()) {
+                continue;
+            }
+            for (TaskDef def : special) {
+                if (specialDone.contains(def.id)) {
+                    continue;
+                }
+                boolean complete = def.type == TaskType.COLLECT ? countItems(player, def) >= def.amount : reached(player, def, checkStructures);
+                if (complete) {
+                    specialDone.add(def.id);
+                    plugin.checkpoints().objectiveCompleted(def, pd);
+                }
+            }
+        }
+    }
+
     private boolean reached(Player player, TaskDef def, boolean checkStructures) {
         if (def.type == TaskType.ENTER) {
             return def.dimensions.contains(player.getWorld().getEnvironment());
