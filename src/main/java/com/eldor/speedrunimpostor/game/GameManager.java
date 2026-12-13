@@ -656,7 +656,7 @@ public final class GameManager {
         Settings settings = plugin.settings();
         if (pd.isImpostor()) {
             if (withTitle) {
-                player.showTitle(Title.title(Text.mm("<red><bold>IMPOSTOR"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>Stop the speedrun. Don't get caught."),
+                player.showTitle(Title.title(Text.mm("<red><bold>IMPOSTOR"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>" + (pd.special != null ? "Don't get caught." : "Stop the speedrun. Don't get caught.")),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
                 roleCard(player, pd, "<red>");
                 Sfx.ROLE_IMPOSTOR.play(plugin, player);
@@ -685,7 +685,7 @@ public final class GameManager {
             player.sendMessage(Text.mm("<gray> - To everyone else you are a crewmate, with a crewmate's tasks. The impostors can kill you."));
         } else {
             if (withTitle) {
-                player.showTitle(Title.title(Text.mm("<aqua><bold>CREWMATE"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>Beat the dragon. Find the impostor."),
+                player.showTitle(Title.title(Text.mm("<aqua><bold>CREWMATE"), Text.mm((pd.special != null ? "<gold>" + pd.special.display() + "</gold> <dark_gray>- " : "") + "<gray>" + (pd.special != null ? "Find the impostor." : "Beat the dragon. Find the impostor.")),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
                 roleCard(player, pd, "<gold>");
                 Sfx.ROLE_CREW.play(plugin, player);

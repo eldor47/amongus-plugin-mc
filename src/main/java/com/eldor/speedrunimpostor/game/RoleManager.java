@@ -663,7 +663,7 @@ public final class RoleManager implements Listener {
         game.traitorTurned();
         plugin.getLogger().info(pd.name + " has turned traitor.");
         if (player != null) {
-            player.showTitle(Title.title(Text.mm("<red><bold>TRAITOR"), Text.mm("<gray>The impostors are gone. You take their place."),
+            player.showTitle(Title.title(Text.mm("<red><bold>TRAITOR"), Text.mm("<gray>You take the impostors' place."),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
             Sfx.ROLE_IMPOSTOR.play(plugin, player);
             game.showRole(player, pd, false);
@@ -862,7 +862,7 @@ public final class RoleManager implements Listener {
         }
         boolean inHand = isRoleItem(player.getInventory().getItemInMainHand());
         player.showTitle(Title.title(Component.empty(), Text.mm(inHand ? "<red>Crossbow loaded: <white>right-click</white> to shoot"
-                : "<red>Crossbow loaded: <white>hold it and right-click</white> to shoot"),
+                : "<red>Crossbow loaded: <white>hold it, right-click"),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(600))));
         player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 0.8f, 1f);
         if (sniperTold.add(player.getUniqueId())) {

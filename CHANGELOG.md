@@ -4,6 +4,30 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-12: version 1.9.3.1
+
+Version 1.9.3 is tagged and its jar kept; this one is `speedrunimpostor-1.9.3.1.jar`. Remove the
+older jar from `plugins` when you upload it. One restart, no new settings.
+
+### Fixed
+- **Role text ran off the screen.** The second card at the start (the special role's name and
+  what to do with it) had lines too wide for the subtitle at the usual GUI scale on a 1080p
+  screen; the Seer's was nearly twice too long. Every role's line is shorter now, and so are
+  the Sniper's "Crossbow loaded" line, the Janitor's clean-up line, the Traitor's card and the
+  side card's line under IMPOSTOR or CREWMATE for a player with a special role. The full
+  description is still in chat.
+- **A player could be sent to spawn after a meeting.** When the spot a player came from did
+  not count as safe to stand on and there was nowhere safe within 8 blocks, they went to the
+  Overworld spawn, from the Nether and the End too. The search now looks 16 blocks around and
+  24 up and down, then for the ground in that column. Only then is the fallback used, and in
+  the Nether or the End it is that dimension's spawn. The console logs a line each time it
+  happens ("Meeting return: no safe place near ...").
+
+### Not yet found
+- A player put back after a meeting near where someone had died, not where they had been.
+  Nothing in the code was found that does it. The new console line, and the "Could not move"
+  warning a refused teleport already writes, are the places to look in the host's log.
+
 ## 2026-12-10: version 1.9.3
 
 Version 1.9.2.2 is tagged and its jar kept; this one is `speedrunimpostor-1.9.3.jar`. Remove the

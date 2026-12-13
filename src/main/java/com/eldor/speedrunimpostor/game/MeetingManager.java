@@ -655,7 +655,7 @@ public final class MeetingManager {
             }
         }
         player.setFallDistance(0f);
-        Teleports.go(plugin, player, resolve(original));
+        Teleports.go(plugin, player, resolve(player, original));
     }
 
     public void showBar(Player player) {
@@ -1138,7 +1138,7 @@ public final class MeetingManager {
             Player player = pd.player();
             if (player != null) {
                 player.setFallDistance(0f);
-                Teleports.go(plugin, player, resolve(pd.returnLocation));
+                Teleports.go(plugin, player, resolve(player, pd.returnLocation));
                 player.getPersistentDataContainer().remove(returnKey);
                 player.setFallDistance(0f);
                 if (pd.alive) {
@@ -1175,13 +1175,39 @@ public final class MeetingManager {
         }
     }
 
-    /** Where to put a player back: their old spot if it is still safe, otherwise the configured fallback. */
-    private Location resolve(Location original) {
+    /**
+     * Where to put a player back: their old spot if it is still safe, otherwise the nearest safe
+     * place around it, otherwise the ground in that column. Only when all of that fails (or the
+     * spot is gone) do they go to the configured fallback or a spawn point, and the console says so.
+     */
+    private Location resolve(Player player, Location original) {
         Location safe = SafeLocations.resolveReturn(original);
+        if (safe == null && original != null && original.getWorld() != null) {
+            safe = SafeLocations.findNear(original, 16, 24);
+            if (safe == null) {
+                World world = original.getWorld();
+                safe = SafeLocations.surface(world, original.getBlockX(), original.getBlockZ(), world.getMaxHeight() - 3);
+                if (safe != null) {
+                    safe.setYaw(original.getYaw());
+                    safe.setPitch(original.getPitch());
+                }
+            }
+        }
         if (safe != null) {
             return safe;
         }
         Location fallback = plugin.settings().fallbackLocation;
-        return fallback != null && fallback.getWorld() == plugin.worlds().overworld() ? fallback.clone() : plugin.worlds().spawnPoint();
+        Location to;
+        if (original != null && original.getWorld() != null && original.getWorld() != plugin.worlds().overworld()) {
+            // A Nether or End spot with nowhere safe near it: that dimension's spawn, not the Overworld's.
+            to = plugin.worlds().spawnPoint(original.getWorld());
+        } else {
+            to = fallback != null && fallback.getWorld() == plugin.worlds().overworld() ? fallback.clone() : plugin.worlds().spawnPoint();
+        }
+        plugin.getLogger().warning("Meeting return: no safe place near " + player.getName() + "'s spot "
+                + (original == null || original.getWorld() == null ? "(unknown)" : original.getWorld().getName() + " "
+                + original.getBlockX() + " " + original.getBlockY() + " " + original.getBlockZ())
+                + ", sent to " + to.getWorld().getName() + " " + to.getBlockX() + " " + to.getBlockY() + " " + to.getBlockZ() + ".");
+        return to;
     }
 }
