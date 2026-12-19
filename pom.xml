@@ -11,6 +11,25 @@
 
     <name>SpeedrunImpostor</name>
     <description>Co-op Ender Dragon speedrun where one player is secretly the impostor</description>
+    <url>https://amongus-plugin-mc.vercel.app</url>
+
+    <licenses>
+        <license>
+            <name>GPL-3.0-only</name>
+            <url>https://www.gnu.org/licenses/gpl-3.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <scm>
+        <url>https://github.com/eldor47/amongus-plugin-mc</url>
+        <connection>scm:git:https://github.com/eldor47/amongus-plugin-mc.git</connection>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/eldor47/amongus-plugin-mc/issues</url>
+    </issueManagement>
 
     <developers>
         <developer>

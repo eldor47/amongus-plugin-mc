@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wiki
+    url: https://amongus-plugin-mc.vercel.app
+    about: Roles, rules, commands, settings and the hosting guide.

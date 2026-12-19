@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in a match or on the server does not work as it should
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: The number in the jar's name, or `/version SpeedrunImpostor`.
+      placeholder: 1.9.3.2
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server software and version
+      placeholder: Paper 26.3 build 253
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, the role you had, and how many players were in the match.
+  - type: textarea
+    id: log
+    attributes:
+      label: Console log
+      description: Any error or warning from the server console around that time. Leave out IP addresses.
+      render: text

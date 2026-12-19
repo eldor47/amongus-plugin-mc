@@ -4,6 +4,16 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-19: open source, no new version
+
+The plugin is the same as 1.9.3.2; nothing to upload.
+
+### Changed
+- **The code is public, under the GPL-3.0.** The source is on
+  [GitHub](https://github.com/eldor47/amongus-plugin-mc), with the license in `LICENSE`. Bug
+  reports and ideas go in its issues, which have a form for each.
+- **Every push and pull request is built** by GitHub Actions, and the jar is kept with the run.
+
 ## 2026-12-12: version 1.9.3.2
 
 Version 1.9.3.1 is tagged and its jar kept; this one is `speedrunimpostor-1.9.3.2.jar`. Remove

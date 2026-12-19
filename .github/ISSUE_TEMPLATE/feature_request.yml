@@ -1,0 +1,16 @@
+name: Idea or feature request
+description: A new role, sabotage, task or setting, or a change to one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What it is and how it would play in a match.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it would fix or add to the game.

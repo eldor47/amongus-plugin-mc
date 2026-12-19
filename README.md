@@ -7,6 +7,7 @@ eliminates crewmates at close range, triggers sabotages and lies through the mee
 - **Server:** Paper 26.3 (built against `paper-api 26.3.build.253-stable`)
 - **Java:** 25
 - **Dependencies:** none
+- **License:** [GPL-3.0](LICENSE)
 
 ## Where to start
 
@@ -40,7 +41,8 @@ Contents of this page:
 [Settings worth knowing](#settings-worth-knowing) ·
 [The game room](#the-game-room) ·
 [Things the plugin cannot enforce](#things-the-plugin-cannot-enforce) ·
-[Website](#website)
+[Website](#website) ·
+[License](#license)
 
 ## Build and install
 
@@ -2022,3 +2024,10 @@ The icons are Minecraft's own item textures, in `website/public/items/` and name
 as a 3D model, such as the shield or a player head, has no such file, so pick another. The
 textures are Mojang's, used as fan content, which is why the footer says the site is not an
 official Minecraft product.
+
+## License
+
+SpeedrunImpostor is free software under the [GNU General Public License v3.0](LICENSE).
+You can run it, change it and share it, also changed copies, as long as what you share is
+under the same license with its source. Bug reports and ideas are welcome in the
+[issues](https://github.com/eldor47/amongus-plugin-mc/issues).
