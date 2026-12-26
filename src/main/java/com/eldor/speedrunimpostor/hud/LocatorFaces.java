@@ -11,6 +11,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.profile.PlayerProfile;
+import org.bukkit.scheduler.BukkitTask;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -45,7 +46,8 @@ import java.util.zip.ZipOutputStream;
  * with a colour. A pack cannot look a skin up, so the faces are put into a pack of their own:
  * the server fetches a player's skin when they first join, cuts the face out of it and keeps it
  * in {@code plugins/SpeedrunImpostor/faces}. That pack changes when a face is new, and everyone
- * has to load it again then, which takes a moment: so it is only sent out between matches.
+ * has to load it again then, which takes a moment: so it is only sent out between matches, and
+ * once for all the faces that are new within a few seconds of each other.
  *
  * <p>Which face a player shows is decided by the look they carry at that moment, not by who
  * they are. A Morphling in someone's shape shows that player's face, and Identity Scramble
@@ -69,21 +71,30 @@ public final class LocatorFaces {
     private static final int ICON = 9;
     /** No more faces than this are kept: the newest ones, should a server ever see that many players. */
     private static final int KEPT = 300;
-
+    /** The pack goes out when no new face has come for this long, and at the latest this long after the first, in ticks. */
+    private static final int GATHER = 20 * 10;
+    private static final int GATHER_AT_MOST = 20 * 30;
 
     private final SpeedrunImpostorPlugin plugin;
-    /** Every face there is a picture for: key -> eight pixels square. */
-    private final Map<String, BufferedImage> faces = new TreeMap<>();
+    /** Every face there is a picture for: key -> the picture at each of the SIZES, as the pack carries it. */
+    private final Map<String, byte[][]> faces = new TreeMap<>();
     /** Skins that are being fetched right now. */
     private final Set<String> fetching = ConcurrentHashMap.newKeySet();
     private final CommandSender quiet = Bukkit.createCommandSender(feedback -> { });
-    private byte[] zip;
+    /** Read by the pack server's threads. */
+    private volatile byte[] zip;
     private String sha1 = "";
-    /** True when the pack changed during a match and has not been sent out yet. */
+    /** True when there is something new for the pack and it has not been sent out yet. */
     private boolean unsent;
+    /** Sends the pack out once the new faces are gathered; null when nothing is waiting for it. */
+    private BukkitTask gathering;
+    /** The tick by which the faces being gathered go out, whoever else joins. */
+    private int gatherUntil;
     private boolean warnedNoServer;
     /** The textures the pack names for the sites of the tasks, as it was last built: kind -> texture. */
     private Map<String, String> builtIcons = Map.of();
+    /** The faces in the pack as it was last built. One that is not in it yet is still a dot. */
+    private Set<String> builtFaces = Set.of();
 
     public LocatorFaces(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
@@ -103,7 +114,7 @@ public final class LocatorFaces {
                                 BufferedImage face = ImageIO.read(file.toFile());
                                 String name = file.getFileName().toString();
                                 if (face != null && face.getWidth() == 8 && face.getHeight() == 8 && name.matches("[a-z0-9]{2,40}\\.png")) {
-                                    faces.put(name.substring(0, name.length() - 4), face);
+                                    faces.put(name.substring(0, name.length() - 4), sprites(face));
                                 }
                             } catch (IOException e) {
                                 plugin.getLogger().warning("Locator bar faces: could not read " + file + " (" + e + ").");
@@ -183,9 +194,17 @@ public final class LocatorFaces {
                 BufferedImage face = from == null ? null : fetch(from, name);
                 boolean real = face != null;
                 BufferedImage picture = real ? face : drawn(key);
+                byte[][] sprites;
+                try {
+                    sprites = sprites(picture);
+                } catch (IOException | RuntimeException e) {
+                    fetching.remove(key);
+                    plugin.getLogger().warning("Locator bar faces: could not make the pictures of " + name + " (" + e + ").");
+                    return;
+                }
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     fetching.remove(key);
-                    faces.put(key, picture);
+                    faces.put(key, sprites);
                     if (real) {
                         try {
                             ImageIO.write(picture, "png", plugin.getDataFolder().toPath().resolve(FOLDER).resolve(key + ".png").toFile());
@@ -270,20 +289,45 @@ public final class LocatorFaces {
 
     // ------------------------------------------------------------------ the pack
 
-    /** A face is new: the pack is built again and goes out, at once or when the match is over. */
+    /**
+     * Something is new for the pack. During a match it waits for the end of it. Otherwise it waits a
+     * few seconds for more, so that a lobby that fills up loads the pack once and not once for every
+     * newcomer. While a match is being started there is no waiting: it goes out before the match does.
+     */
     private void changed() {
-        try {
-            rebuild();
-        } catch (IOException | RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "Locator bar faces: the pack could not be built again.", e);
+        unsent = true;
+        if (plugin.game().isActive()) {
             return;
         }
-        if (plugin.game().isActive()) {
-            unsent = true;
-        } else {
-            sendAll();
+        if (plugin.game().starting() || plugin.worlds().preparing()) {
+            handOut();
+            return;
         }
-        // Whoever carries that look was a plain dot until now.
+        int now = Bukkit.getCurrentTick();
+        if (gathering == null) {
+            gatherUntil = now + GATHER_AT_MOST;
+        } else {
+            gathering.cancel();
+        }
+        gathering = Bukkit.getScheduler().runTaskLater(plugin, this::handOut, Math.clamp(gatherUntil - now, 1, GATHER));
+    }
+
+    /** Builds the pack with everything new in it and sends it to everyone. Never during a match. */
+    private void handOut() {
+        if (gathering != null) {
+            gathering.cancel();
+            gathering = null;
+        }
+        if (plugin.game().isActive()) {
+            return;
+        }
+        try {
+            rebuild();
+            sendAll();
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Locator bar faces: the pack could not be built again.", e);
+        }
+        // Whoever carries a new look was a plain dot until now.
         refreshAll();
     }
 
@@ -294,12 +338,20 @@ public final class LocatorFaces {
         }
     }
 
-    /** The match is over, or reset: a pack that changed meanwhile goes out now. */
+    /** A match has been asked for: faces that are still being gathered go out now, and not into the match. */
+    public void matchStarting() {
+        if (gathering != null) {
+            handOut();
+        }
+    }
+
+    /** The match is over, or reset: what is new for the pack since then goes out now. */
     public void matchOver() {
         if (unsent) {
-            sendAll();
+            handOut();
+        } else {
+            refreshAll();
         }
-        refreshAll();
     }
 
     private void sendAll() {
@@ -333,11 +385,11 @@ public final class LocatorFaces {
         Map<String, byte[]> files = new TreeMap<>();
         files.put("pack.mcmeta", ("{\"pack\":{\"description\":\"SpeedrunImpostor faces\",\"min_format\":" + PACK_FORMAT
                 + ",\"max_format\":" + PACK_FORMAT + "}}").getBytes(StandardCharsets.UTF_8));
-        for (Map.Entry<String, BufferedImage> face : faces.entrySet()) {
+        for (Map.Entry<String, byte[][]> face : faces.entrySet()) {
             StringBuilder sprites = new StringBuilder();
             for (int i = 0; i < SIZES.length; i++) {
                 String sprite = face.getKey() + "_" + i;
-                files.put("assets/" + NAMESPACE + "/textures/gui/sprites/hud/locator_bar_dot/" + sprite + ".png", png(icon(face.getValue(), SIZES[i])));
+                files.put("assets/" + NAMESPACE + "/textures/gui/sprites/hud/locator_bar_dot/" + sprite + ".png", face.getValue()[i]);
                 sprites.append(i > 0 ? "," : "").append('"').append(NAMESPACE).append(':').append(sprite).append('"');
             }
             files.put("assets/" + NAMESPACE + "/waypoint_style/" + face.getKey() + ".json",
@@ -358,6 +410,7 @@ public final class LocatorFaces {
             files.put("assets/minecraft/atlases/gui.json", ("{\"sources\":[" + sources + "]}").getBytes(StandardCharsets.UTF_8));
         }
         builtIcons = Map.copyOf(icons);
+        builtFaces = Set.copyOf(faces.keySet());
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream out = new ZipOutputStream(bytes)) {
             for (Map.Entry<String, byte[]> file : files.entrySet()) {
@@ -375,6 +428,15 @@ public final class LocatorFaces {
             throw new IOException(e);
         }
         Files.write(plugin.getDataFolder().toPath().resolve(FILE_NAME), zip);
+    }
+
+    /** A face at each of the SIZES. They are kept like this, so that a new face does not have all the others drawn again. */
+    private static byte[][] sprites(BufferedImage face) throws IOException {
+        byte[][] sprites = new byte[SIZES.length][];
+        for (int i = 0; i < SIZES.length; i++) {
+            sprites[i] = png(icon(face, SIZES[i]));
+        }
+        return sprites;
     }
 
     /** The face at this size in the middle of the bar's nine pixels, each pixel taken from the nearest one of the eight. */
@@ -456,7 +518,7 @@ public final class LocatorFaces {
     /** The picture and the colour: a face (white, so that it is not tinted), a white dot, or the game's own. */
     private void icon(LivingEntity entity, String face, boolean white) {
         String who = entity.getUniqueId().toString();
-        Bukkit.dispatchCommand(quiet, "waypoint modify " + who + (face != null && faces.containsKey(face)
+        Bukkit.dispatchCommand(quiet, "waypoint modify " + who + (face != null && builtFaces.contains(face)
                 ? " style set " + NAMESPACE + ":" + face : " style reset"));
         Bukkit.dispatchCommand(quiet, "waypoint modify " + who + (white ? " color hex FFFFFF" : " color reset"));
     }

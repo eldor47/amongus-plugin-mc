@@ -4,6 +4,27 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## Unreleased
+
+### Changed
+- **New faces on the locator bar go out together.** Every player the server had not seen before
+  made it draw all the faces again and everyone load the faces pack again: fifteen newcomers
+  one after another were 120 loads between them. The pack now goes out ten seconds after the
+  last new face, and at the latest half a minute after the first, so fifteen newcomers a second
+  apart are one load each. Starting a match sends what is waiting before the world is made, and
+  nothing is sent during a match, as before. The faces are kept ready made, so a new one costs
+  the server a few milliseconds instead of the drawing of all of them.
+
+### Fixed
+- **One slow download held up everybody's resource packs.** The plugin's pack server handed the
+  packs out one after another, so a player on a bad connection, or anything that connected and
+  sent only half a request, kept the others waiting. Each download now has a thread of its own.
+
+### Tested
+- Without a server, with the plugin's own classes and pretended players: for the same faces (up
+  to 301) the pack is byte for byte the one from before, nothing is sent while a match is on,
+  and packs are handed out while half a request is left hanging. Not yet seen in the game.
+
 ## 2026-12-19: open source, no new version
 
 The plugin is the same as 1.9.3.2; nothing to upload.

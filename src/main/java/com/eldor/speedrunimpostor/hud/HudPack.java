@@ -32,6 +32,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -77,6 +79,8 @@ public final class HudPack implements Listener {
     /** The owner's packs from the packs folder, by the name they are asked for by. */
     private final Map<String, Extra> extras = new TreeMap<>();
     private HttpServer server;
+    /** A thread for each download: without it they are served one after another, and one slow player holds up the rest. */
+    private ExecutorService downloads;
     private boolean warnedNoHost;
 
     public HudPack(SpeedrunImpostorPlugin plugin) {
@@ -143,6 +147,8 @@ public final class HudPack implements Listener {
                     }
                 }
             });
+            downloads = Executors.newVirtualThreadPerTaskExecutor();
+            server.setExecutor(downloads);
             server.start();
             plugin.getLogger().info("HUD resource pack: serving it to players on port " + settings.packPort + ".");
         } catch (IOException | LinkageError e) {
@@ -156,6 +162,8 @@ public final class HudPack implements Listener {
         if (server != null) {
             server.stop(0);
             server = null;
+            // Not waited for: whoever is still downloading was cut off by the stop.
+            downloads.shutdownNow();
         }
         loaded.clear();
         extras.clear();

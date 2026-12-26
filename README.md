@@ -1386,8 +1386,10 @@ each player's **face** in place of a coloured dot (`hud.locator-heads`, on by de
   gets a simple drawn face in a colour of their own.
 - **When the pack is sent.** Together with the HUD pack when a player joins. When somebody new
   joins, the pack has a new face in it and everyone loads it again, which takes a second or
-  two; during a match that waits until `/impostor reset`, and the newcomer is a plain dot
-  until then.
+  two. It goes out ten seconds after the last new face, and at the latest half a minute after
+  the first, so that a few newcomers in a row are one load and not one each; starting a match
+  sends what is waiting at once. During a match it waits until `/impostor reset`. The newcomer
+  is a plain dot until the pack is out.
 - **It shows the look, not the player.** A Morphling in someone's shape shows that player's
   face, and Identity Scramble swaps the faces along with the skins.
 - **Ghosts are not on the bar.** Neither is a Wraith who has left their body: the body is,

@@ -352,6 +352,7 @@ public final class GameManager {
             return;
         }
         cancelReturn();
+        plugin.faces().matchStarting();
         // The lobby map's datapacks go off first, and the world is made once the server is done with that.
         starting = true;
         plugin.datapacks().off(() -> {
