@@ -4,6 +4,22 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## Unreleased
+
+### Changed
+- **The structure compass searches less far for nothing.** "Village" and "Ruined portal" are
+  five and six kinds of structure, one for each sort of land, and every kind was searched for up
+  to 24 rings of the game's grid away even when another had been found next door. Once one is
+  found, the others are only looked for as far as they could still be nearer. The compass and
+  the hints point to the same structure as before. This holds for the game's own structures in
+  the Overworld; with a datapack that has structure sets of its own, or that comes from another
+  plugin, the search is the old one, as it may put the game's structures closer together.
+
+### Tested
+- Without a server, the plugin's own search on 240 places with the game's structure grids and
+  biomes: the same structure every time, with a third fewer places asked about for villages and
+  three quarters fewer for ruined portals. Not yet seen in the game.
+
 ## 2026-12-19: open source, no new version
 
 The plugin is the same as 1.9.3.2; nothing to upload.

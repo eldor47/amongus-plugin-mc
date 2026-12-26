@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.hud.Sfx;
 import com.eldor.speedrunimpostor.util.Loot;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.world.CustomGen;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import io.papermc.paper.math.Position;
 import net.kyori.adventure.text.Component;
@@ -1774,7 +1775,12 @@ public final class TaskManager implements Listener {
                             continue;
                         }
                     } else {
-                        StructureSearchResult result = world.locateNearestStructure(origin, structure, radius, false);
+                        // With one found, another kind only counts when it is nearer still: what is in
+                        // ring n is more than n - 1 squares of the grid away, so it is not looked for
+                        // further out than that. A kind this land has none of is a search of every ring.
+                        int rings = best != null && plugin.customGen().onGrid(world, structure)
+                                ? Math.min(radius, (int) (bestDistance / CustomGen.GRID) + 1) : radius;
+                        StructureSearchResult result = world.locateNearestStructure(origin, structure, rings, false);
                         if (result == null) {
                             continue;
                         }

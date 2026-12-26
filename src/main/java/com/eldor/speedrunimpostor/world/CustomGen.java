@@ -3,6 +3,8 @@ package com.eldor.speedrunimpostor.world;
 import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.TaskManager;
 import com.eldor.speedrunimpostor.util.SafeLocations;
+import io.papermc.paper.datapack.Datapack;
+import io.papermc.paper.datapack.DatapackSource;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Bukkit;
@@ -35,6 +37,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,6 +61,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -118,6 +122,13 @@ public final class CustomGen implements Listener {
      * more than eight blocks outside it. What keeps other chests out is the name of their loot.
      */
     private static final int CHEST_MARGIN = 16;
+    /**
+     * The game puts at most one structure of a kind in each square of a grid, and in the Overworld
+     * no grid is finer than this, in blocks: the ocean ruins' 20 chunks. A village has 34.
+     */
+    public static final int GRID = 20 * 16;
+    /** But for these, which may be in any chunk. */
+    private static final Set<String> ANY_CHUNK = Set.of("mineshaft", "mineshaft_mesa", "buried_treasure");
 
     private final SpeedrunImpostorPlugin plugin;
     /**
@@ -141,6 +152,8 @@ public final class CustomGen implements Listener {
     private boolean loaded;
     /** True when the datapack on disk is newer than what the server loaded at its start. */
     private boolean restartNeeded;
+    /** True when the game's own structures stand on the grids the game gives them, as far as can be told. */
+    private boolean usualGrids;
 
     public CustomGen(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
@@ -152,6 +165,7 @@ public final class CustomGen implements Listener {
     public void install(File jar) {
         loadSettings();
         loaded = structure(NAMESPACE, "village_plains") != null;
+        usualGrids = usualGrids();
         if (!plugin.settings().customGen) {
             return;
         }
@@ -431,6 +445,49 @@ public final class CustomGen implements Listener {
         Map<String, Location> built = world == null || key == null ? null : places.get(world.getName());
         Location at = built == null ? null : built.get(key.toString());
         return at == null ? null : at.clone();
+    }
+
+    /** True for a structure that stands on a grid in this world, and on one whose squares are no smaller than {@link #GRID}. */
+    public boolean onGrid(World world, Structure structure) {
+        if (!usualGrids || world.getEnvironment() != World.Environment.NORMAL) {
+            return false;
+        }
+        NamespacedKey key = key(structure);
+        return key != null && key.getNamespace().equals(NamespacedKey.MINECRAFT) && !ANY_CHUNK.contains(key.getKey());
+    }
+
+    /**
+     * False when a datapack may have put the game's structures closer together: one that has
+     * structure sets, whatever is in them, or one that cannot be looked into, such as another
+     * plugin's. The plugin's own has them for its own structures only. Asked once, at startup,
+     * as that is when the server reads them.
+     */
+    private boolean usualGrids() {
+        for (Datapack pack : Bukkit.getDatapackManager().getPacks()) {
+            String name = pack.getName();
+            boolean ofTheGame = pack.getSource() == DatapackSource.BUILT_IN || pack.getSource() == DatapackSource.FEATURE;
+            if (!ofTheGame && !name.equals("file/" + NAMESPACE)
+                    && (!name.startsWith("file/") || structureSets(datapacks().resolve(name.substring(5))))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** True for a datapack, a folder or a .zip, that has structure sets, and for one that cannot be read. */
+    private static boolean structureSets(Path pack) {
+        try {
+            if (Files.isDirectory(pack)) {
+                try (Stream<Path> walk = Files.walk(pack, FileVisitOption.FOLLOW_LINKS)) {
+                    return walk.anyMatch(path -> path.endsWith(Path.of("worldgen", "structure_set")));
+                }
+            }
+            try (ZipFile zip = new ZipFile(pack.toFile())) {
+                return zip.stream().anyMatch(entry -> entry.getName().contains("/worldgen/structure_set/"));
+            }
+        } catch (IOException | RuntimeException e) {
+            return true;
+        }
     }
 
     /** True for a match world that was made with custom generation on. */
