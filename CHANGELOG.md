@@ -4,6 +4,22 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## Unreleased
+
+Only the seed finder; the plugin is the same.
+
+### Changed
+- **The seed finder has no Paper of its own any more.** `find-seeds.bat` copied the test
+  server's `paper.jar`, `libraries`, `versions` and `cache`, about 217 MB. It now starts from
+  the ones in `test-server`. What was copied before can be deleted by hand from
+  `tools\seedfinder\server` (not the `plugins` folder). Without a test server Paper is
+  downloaded as before, and `find-seeds.bat ownpaper` works with a copy as before.
+
+### Tested
+- The script with a stand-in for Paper, and Paper's own launcher up to the point where it would
+  start the server: it finds all its files in the other folder and writes nothing. A search has
+  not been run this way yet.
+
 ## 2026-12-19: open source, no new version
 
 The plugin is the same as 1.9.3.2; nothing to upload.

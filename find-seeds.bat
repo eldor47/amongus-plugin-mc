@@ -5,6 +5,7 @@ rem
 rem    find-seeds.bat            search until 10 seeds are found
 rem    find-seeds.bat 25         search until 25 seeds are found
 rem    find-seeds.bat nobuild    use the finder jar that is already built
+rem    find-seeds.bat ownpaper   use a copy of Paper of its own, not the test server's
 rem
 rem  It runs a small server of its own in tools\seedfinder\server (port 25597,
 rem  nobody can join it), builds a throwaway world for every promising seed and
@@ -28,15 +29,17 @@ set "PAPER_URL=https://fill-data.papermc.io/v1/objects/f9df8e19f4bdee97dbded4809
 set "PAPER_SHA256=f9df8e19f4bdee97dbded48095391ea69c64342a4e19624db4f5e0d0136dfe0b"
 
 set "BUILD=1"
+set "OWN_PAPER=0"
 set "COUNT="
 
 :parse_args
 if "%~1"=="" goto args_done
 if /i "%~1"=="nobuild" (set "BUILD=0" & shift & goto parse_args)
+if /i "%~1"=="ownpaper" (set "OWN_PAPER=1" & shift & goto parse_args)
 echo %~1| findstr /r "^[1-9][0-9]*$" >nul
 if not errorlevel 1 (set "COUNT=%~1" & shift & goto parse_args)
 echo Unknown option: %~1
-echo Usage: find-seeds.bat [number of seeds] [nobuild]
+echo Usage: find-seeds.bat [number of seeds] [nobuild] [ownpaper]
 goto fail
 
 :args_done
@@ -89,7 +92,19 @@ if not exist "%SERVER_DIR%\plugins\SeedFinder\config.yml" (
     copy /y "%TOOL%\src\main\resources\config.yml" "%SERVER_DIR%\plugins\SeedFinder\config.yml" >nul
 )
 
-rem ---- Paper: borrowed from the test server when it has one ------------------
+rem ---- Paper: the test server's own files when it has all of them --------------
+rem  Paper looks for its libraries, versions and cache in bundlerRepoDir. Worlds, plugins,
+rem  settings and logs stay in the folder it is started from, which is the search server's.
+set "PAPER=paper.jar"
+set "PAPER_ARG="
+if "%OWN_PAPER%"=="1" goto own_paper
+for %%F in (paper.jar libraries versions cache) do if not exist "%DONOR%\%%F" goto own_paper
+set "PAPER=%DONOR%\paper.jar"
+set PAPER_ARG="-DbundlerRepoDir=%DONOR%"
+goto have_paper
+
+rem ---- or a copy of its own: from the test server, or downloaded --------------
+:own_paper
 if exist "%SERVER_DIR%\paper.jar" goto have_paper
 if exist "%DONOR%\paper.jar" (
     copy /y "%DONOR%\paper.jar" "%SERVER_DIR%\paper.jar" >nul
@@ -144,7 +159,7 @@ if not "%COUNT%"=="" set "COUNT_ARG=-Dseedfinder.count=%COUNT%"
 echo [3/3] Searching...  (type "stop" to end early; what is found so far is kept)
 echo.
 cd /d "%SERVER_DIR%"
-"%JAVA%" -Xms1G -Xmx%MEMORY% -Dseedfinder.auto=true %COUNT_ARG% -jar paper.jar --nogui
+"%JAVA%" -Xms1G -Xmx%MEMORY% -Dseedfinder.auto=true %COUNT_ARG% %PAPER_ARG% -jar "%PAPER%" --nogui
 cd /d "%ROOT%"
 echo.
 if not exist "%RESULTS%" (

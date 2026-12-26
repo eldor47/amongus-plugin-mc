@@ -294,10 +294,15 @@ bastion close to where a portal built at spawn comes out, and a fortress close t
 ```
 find-seeds.bat            search until 10 seeds are found
 find-seeds.bat 25         search until 25 are found
+find-seeds.bat ownpaper   use a copy of Paper of its own, not the test server's
 ```
 
 It runs a small Paper server of its own in `tools\seedfinder\server` (port 25597, nobody can
-join), so it never touches the test server or the one you play on. The results are written to
+join), so it never touches the worlds and settings of the test server or the one you play on.
+It starts from the Paper files in `test-server` when they are there (`paper.jar`, `libraries`,
+`versions` and `cache`), so there is no second copy of them. Copies that an earlier version put
+in `tools\seedfinder\server`, about 217 MB, are not used any more and can be deleted; leave the
+`plugins` folder there, which has your settings and the seeds found. The results are written to
 `found-seeds.txt` next to the script, best first, with the lines to paste into `world.seeds`.
 Seeds from earlier runs stay in the list. Type `stop` in its window to end early.
 
