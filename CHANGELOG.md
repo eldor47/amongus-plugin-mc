@@ -42,6 +42,16 @@ This is the first outside contribution, by jjeastside (pull request #4).
 - If the area around a new match world's spawn fails to load, the match now does not start,
   instead of going on.
 
+### Website
+These changes need no new jar.
+- **The wiki did not build after the merge.** A link in the README was split across two lines,
+  so the generator did not rewrite it, and the site build stopped on the dead link. Links to
+  other files of the repository, such as `config.yml`, now lead to the file's page on GitHub
+  instead of being dropped.
+- **Security alerts fixed.** The site's build tools are updated to Vite 6.4.6 and esbuild
+  0.25: the ten Dependabot alerts were all in Vite's and esbuild's local development server,
+  which the published site never runs. `npm audit` finds nothing.
+
 ### Tested
 - Tested by the contributor on Paper 26.3, with normal and inverted matches on several seeds.
   That includes a rejected seed that was retried, and a fresh server with both generation

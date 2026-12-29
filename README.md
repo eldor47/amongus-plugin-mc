@@ -202,8 +202,8 @@ settings are not modified and apply again when the mode is off.
 The plugin selects a safe fungus-bearing start and, if a match border is enabled, widens
 it to cover the closest essential structures in both realms (or leaves it open if they
 cannot be located). Built-in task stages, compass choices and the blind checkpoint follow
-the inverted route. Custom task definitions keep their configured stages. See [implementation and smoke
-test notes](docs/INVERTED_REALMS.md).
+the inverted route. Custom task definitions keep their configured stages. See
+[implementation and smoke test notes](docs/INVERTED_REALMS.md).
 
 ### Custom world generation
 

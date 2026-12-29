@@ -41,6 +41,7 @@ const DROPPED_SUBSECTIONS = ['Finding seeds', 'Local test server'];
 const ELSEWHERE = { 'roles': '/roles/', 'build-and-install': '/install', 'where-to-start': '/' };
 const HOSTING = '/server/hosting';
 const CHANGELOG = '/changelog';
+const SOURCE = 'https://github.com/eldor47/amongus-plugin-mc/blob/main/';
 
 const slug = heading => heading.toLowerCase().replace(/`/g, '').replace(/[^a-z0-9 _-]/g, '').trim().replace(/ /g, '-');
 
@@ -121,6 +122,8 @@ function target(url) {
     images.add(name.startsWith('docs/') ? name : 'docs/' + name);
     return '/img/' + path.basename(name);
   }
+  // Any other file of the repository (config.yml, LICENSE, a doc): its page on GitHub.
+  if (name && fs.existsSync(path.join(repo, name))) return SOURCE + name + (anchor ? '#' + anchor : '');
   return null;
 }
 
