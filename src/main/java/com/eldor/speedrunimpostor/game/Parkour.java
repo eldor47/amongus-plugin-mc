@@ -1220,6 +1220,12 @@ public final class Parkour implements Listener {
         return null;
     }
 
+    /** The realm the player is actually running in, even during a temporary parkour visit. */
+    World rewardWorld(Player player) {
+        Visit visit = visits.get(player.getUniqueId());
+        return visit != null && visit.back != null ? visit.back.getWorld() : player.getWorld();
+    }
+
     /** True when this player came to the house by teleport and has not been taken back yet. */
     public boolean visiting(Player player) {
         Visit visit = visits.get(player.getUniqueId());

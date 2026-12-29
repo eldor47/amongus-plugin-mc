@@ -219,6 +219,145 @@ rewards:
       - {item: DIAMOND_SWORD, enchant: sharpness, level: 3, weight: 1}
       - {item: DIAMOND_CHESTPLATE, enchant: protection, level: 2, weight: 1}
 
+# Inverted matches use these tables instead of the normal rewards above. The names describe
+# the physical dimensions: overworld = Nether terrain, nether = Overworld cavern terrain.
+# One weighted bundle per finished personal task or bounty roll. Even if ordinary rewards
+# are off, these are on by default; disable either switch here to opt out of inverted payouts.
+# Empty/invalid item tables fall back to the shipped realm table rather than paying nothing.
+# Crew objectives pay one easy bundle to each living player, grouped by their current realm.
+# Milestones pay one bundle of the listed difficulty per living player in their current realm.
+inverted-rewards:
+  enabled: true
+  objectives-enabled: true
+  milestones:
+    25: easy
+    50: medium
+    75: medium
+    100: hard
+  overworld:
+    easy:
+      about: "iron, obsidian, pearls, fire resistance or food"
+      items:
+        - {item: IRON_INGOT, min: 3, max: 5, weight: 4}
+        - {item: OBSIDIAN, min: 2, max: 3, weight: 3}
+        - {item: ENDER_PEARL, min: 1, max: 2, weight: 2}
+        - {item: POTION, potion: FIRE_RESISTANCE, weight: 2}
+        - {item: GOLD_INGOT, min: 4, max: 6, weight: 2}
+        - {item: COOKED_PORKCHOP, min: 6, max: 8, weight: 2}
+        - {item: FLINT_AND_STEEL, weight: 1}
+    medium:
+      about: "iron gear, obsidian, pearls, blaze rods or fire resistance"
+      items:
+        - {item: IRON_INGOT, min: 6, max: 8, weight: 3}
+        - {item: OBSIDIAN, min: 4, max: 6, weight: 3}
+        - {item: ENDER_PEARL, min: 2, max: 3, weight: 3}
+        - {item: POTION, potion: LONG_FIRE_RESISTANCE, weight: 3}
+        - {item: GOLD_INGOT, min: 10, max: 14, weight: 2}
+        - {item: BLAZE_ROD, weight: 2}
+        - {item: IRON_PICKAXE, weight: 1, with: [{item: SHIELD}]}
+        - {item: BOW, weight: 1, with: [{item: ARROW, amount: 16}]}
+        - {item: IRON_CHESTPLATE, weight: 1}
+    hard:
+      about: "a portal, eyes, blaze rods, pearls or enchanted gear"
+      items:
+        - {item: OBSIDIAN, amount: 10, weight: 3, with: [{item: FLINT_AND_STEEL}]}
+        - {item: ENDER_PEARL, min: 4, max: 6, weight: 3}
+        - {item: BLAZE_ROD, min: 2, max: 3, weight: 3}
+        - {item: ENDER_EYE, min: 2, max: 3, weight: 2}
+        - {item: POTION, potion: LONG_FIRE_RESISTANCE, weight: 2, with: [{item: IRON_INGOT, amount: 4}]}
+        - {item: GOLDEN_APPLE, amount: 2, weight: 2}
+        - {item: IRON_CHESTPLATE, enchant: protection, level: 2, weight: 1}
+        - {item: DIAMOND_PICKAXE, enchant: efficiency, level: 2, weight: 1}
+    extreme:
+      about: "eyes, a portal bundle, blaze rods or powerful gear"
+      items:
+        - {item: ENDER_EYE, min: 5, max: 6, weight: 3}
+        - {item: ENDER_PEARL, min: 6, max: 8, weight: 2, with: [{item: POTION, potion: LONG_FIRE_RESISTANCE}]}
+        - {item: OBSIDIAN, amount: 10, weight: 2, with: [{item: FLINT_AND_STEEL}, {item: IRON_INGOT, amount: 4}]}
+        - {item: BLAZE_ROD, min: 3, max: 4, weight: 2}
+        - {item: ENCHANTED_GOLDEN_APPLE, weight: 2}
+        - {item: DIAMOND_CHESTPLATE, enchant: protection, level: 2, weight: 1}
+        - {item: DIAMOND_SWORD, enchant: sharpness, level: 3, weight: 1}
+  nether:
+    easy:
+      about: "pearls, food, beds, torches or arrows"
+      items:
+        - {item: ENDER_PEARL, min: 1, max: 2, weight: 3}
+        - {item: COOKED_BEEF, min: 6, max: 8, weight: 3}
+        - {item: WHITE_BED, amount: 2, weight: 2}
+        - {item: ARROW, min: 12, max: 16, weight: 2}
+        - {item: TORCH, amount: 16, weight: 2}
+        - {item: WATER_BUCKET, weight: 1}
+        - {item: IRON_INGOT, min: 3, max: 5, weight: 1}
+    medium:
+      about: "eyes, pearls, water breathing, healing or dragon supplies"
+      items:
+        - {item: ENDER_EYE, min: 1, max: 2, weight: 3}
+        - {item: ENDER_PEARL, min: 2, max: 3, weight: 3}
+        - {item: BLAZE_ROD, weight: 2}
+        - {item: POTION, potion: LONG_WATER_BREATHING, weight: 2}
+        - {item: WHITE_BED, amount: 3, weight: 2}
+        - {item: BOW, weight: 2, with: [{item: ARROW, amount: 16}]}
+        - {item: POTION, potion: HEALING, weight: 1}
+        - {item: GOLDEN_APPLE, weight: 1}
+        - {item: SHIELD, weight: 1}
+    hard:
+      about: "eyes, beds, slow falling or enchanted gear"
+      items:
+        - {item: ENDER_EYE, min: 2, max: 3, weight: 3}
+        - {item: ENDER_PEARL, min: 4, max: 6, weight: 2}
+        - {item: WHITE_BED, min: 3, max: 4, weight: 2}
+        - {item: BOW, enchant: power, level: 2, weight: 2, with: [{item: ARROW, amount: 24}]}
+        - {item: POTION, potion: LONG_SLOW_FALLING, weight: 2}
+        - {item: GOLDEN_APPLE, amount: 2, weight: 2}
+        - {item: DIAMOND_PICKAXE, enchant: efficiency, level: 2, weight: 1}
+        - {item: IRON_SWORD, enchant: sharpness, level: 2, weight: 1}
+    extreme:
+      about: "more eyes, dragon-fight supplies or diamond gear"
+      items:
+        - {item: ENDER_EYE, min: 5, max: 6, weight: 3}
+        - {item: ENCHANTED_GOLDEN_APPLE, weight: 3}
+        - {item: BOW, enchant: power, level: 4, weight: 2, with: [{item: ARROW, amount: 32}]}
+        - {item: WHITE_BED, amount: 6, weight: 2}
+        - {item: DIAMOND_CHESTPLATE, enchant: protection, level: 2, weight: 1}
+        - {item: DIAMOND_SWORD, enchant: sharpness, level: 3, weight: 1}
+  end:
+    easy:
+      about: "arrows, pearls, food, beds or a water bucket"
+      items:
+        - {item: ARROW, min: 12, max: 16, weight: 3}
+        - {item: ENDER_PEARL, min: 1, max: 2, weight: 3}
+        - {item: COOKED_BEEF, min: 6, max: 8, weight: 2}
+        - {item: WHITE_BED, amount: 2, weight: 2}
+        - {item: WATER_BUCKET, weight: 1}
+    medium:
+      about: "slow falling, pearls, beds, arrows or healing"
+      items:
+        - {item: POTION, potion: SLOW_FALLING, weight: 3}
+        - {item: ENDER_PEARL, min: 2, max: 3, weight: 3}
+        - {item: WHITE_BED, amount: 3, weight: 2}
+        - {item: BOW, weight: 2, with: [{item: ARROW, amount: 16}]}
+        - {item: GOLDEN_APPLE, amount: 2, weight: 2}
+        - {item: POTION, potion: HEALING, weight: 1}
+    hard:
+      about: "long slow falling, enchanted bow, beds or golden apples"
+      items:
+        - {item: POTION, potion: LONG_SLOW_FALLING, weight: 3}
+        - {item: BOW, enchant: power, level: 2, weight: 3, with: [{item: ARROW, amount: 24}]}
+        - {item: WHITE_BED, min: 3, max: 4, weight: 2}
+        - {item: ENDER_PEARL, min: 4, max: 6, weight: 2}
+        - {item: GOLDEN_APPLE, amount: 3, weight: 2}
+        - {item: DIAMOND_SWORD, enchant: sharpness, level: 2, weight: 1}
+    extreme:
+      about: "powerful dragon-fight gear, beds or survival supplies"
+      items:
+        - {item: BOW, enchant: power, level: 4, weight: 3, with: [{item: ARROW, amount: 32}]}
+        - {item: ENCHANTED_GOLDEN_APPLE, weight: 3}
+        - {item: WHITE_BED, amount: 6, weight: 2}
+        - {item: POTION, potion: LONG_SLOW_FALLING, weight: 2, with: [{item: ENDER_PEARL, amount: 4}]}
+        - {item: DIAMOND_CHESTPLATE, enchant: protection, level: 2, weight: 1}
+        - {item: DIAMOND_SWORD, enchant: sharpness, level: 3, weight: 1}
+
 # Player stats: what everyone has done this match, in numbers. Anyone can look them up on the
 # tablet (the spyglass) or with /stats, and the "impostor-stat" clue below is about them.
 #   id       a name of your own for the stat; each one once

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:mineshaft",
+  "biomes": [
+    "inverted:nether_wastes",
+    "inverted:soul_sand_valley",
+    "inverted:crimson_forest",
+    "inverted:warped_forest",
+    "inverted:basalt_deltas"
+  ],
+  "mineshaft_type": "normal",
+  "spawn_overrides": {},
+  "step": "underground_structures"
+}

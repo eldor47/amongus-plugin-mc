@@ -3,6 +3,10 @@
     "minecraft:nether_wastes",
     "minecraft:soul_sand_valley",
     "minecraft:crimson_forest",
-    "minecraft:warped_forest"
+    "minecraft:warped_forest",
+    "inverted:nether_wastes",
+    "inverted:soul_sand_valley",
+    "inverted:crimson_forest",
+    "inverted:warped_forest"
   ]
 }

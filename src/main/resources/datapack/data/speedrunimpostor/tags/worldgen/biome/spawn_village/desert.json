@@ -3,6 +3,10 @@
     "minecraft:desert",
     "minecraft:badlands",
     "minecraft:eroded_badlands",
-    "minecraft:wooded_badlands"
+    "minecraft:wooded_badlands",
+    "inverted:desert",
+    "inverted:badlands",
+    "inverted:eroded_badlands",
+    "inverted:wooded_badlands"
   ]
 }

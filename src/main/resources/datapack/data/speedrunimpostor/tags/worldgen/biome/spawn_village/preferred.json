@@ -13,6 +13,20 @@
     "minecraft:flower_forest",
     "minecraft:cherry_grove",
     "minecraft:sparse_jungle",
-    "minecraft:dappled_forest"
+    "minecraft:dappled_forest",
+    "inverted:plains",
+    "inverted:sunflower_plains",
+    "inverted:meadow",
+    "inverted:desert",
+    "inverted:savanna",
+    "inverted:savanna_plateau",
+    "inverted:snowy_plains",
+    "inverted:taiga",
+    "inverted:forest",
+    "inverted:birch_forest",
+    "inverted:flower_forest",
+    "inverted:cherry_grove",
+    "inverted:sparse_jungle",
+    "inverted:dappled_forest"
   ]
 }

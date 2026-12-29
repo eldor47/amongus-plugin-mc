@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 30084233,
+    "separation": 10,
+    "spacing": 20,
+    "exclusion_zone": {
+      "other_set": "inverted:nether_complexes",
+      "chunk_count": 6
+    }
+  },
+  "structures": [
+    {
+      "structure": "inverted:bastion_remnant",
+      "weight": 1
+    }
+  ]
+}

@@ -77,6 +77,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        com.eldor.speedrunimpostor.world.InvertedWorlds.installFortressHeight();
         matchKey = new NamespacedKey(this, "match");
         settings = new Settings(this);
         crashGuard = new CrashGuard(this);
@@ -99,6 +100,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         tablet = new Tablet(this);
         compass = new StructureCompass(this);
         worlds = new MatchWorlds(this);
+        new com.eldor.speedrunimpostor.world.InvertedFauna(this);
         hats = new com.eldor.speedrunimpostor.gui.HatStation(this);
         lobbyRules = new com.eldor.speedrunimpostor.world.LobbyRules(this);
         courses = new com.eldor.speedrunimpostor.world.LobbyCourses(this);
@@ -155,7 +157,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "parkour", "role", "roles", "hud", "spectate", "lobby", "morph", "ability", "track", "checkpoint"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "parkour", "role", "roles", "hud", "spectate", "lobby", "morph", "ability", "track", "checkpoint", "eyecopy"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");

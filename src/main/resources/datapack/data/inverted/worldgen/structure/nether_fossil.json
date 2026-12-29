@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:nether_fossil",
+  "biomes": [
+    "inverted:desert",
+    "inverted:badlands",
+    "inverted:eroded_badlands",
+    "inverted:wooded_badlands",
+    "inverted:beach",
+    "inverted:snowy_beach",
+    "inverted:river",
+    "inverted:frozen_river",
+    "inverted:deep_dark"
+  ],
+  "height": {
+    "type": "minecraft:uniform",
+    "max_inclusive": {
+      "below_top": 2
+    },
+    "min_inclusive": {
+      "absolute": 32
+    }
+  },
+  "spawn_overrides": {},
+  "step": "underground_decoration",
+  "terrain_adaptation": "beard_thin"
+}

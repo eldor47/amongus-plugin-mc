@@ -169,13 +169,23 @@ public final class Tablet implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent event) {
-        if (!isTablet(event.getItem())
-                || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
-        // Cancelling also stops the block behind the click (a chest, a door) from being used.
+        Player player = event.getPlayer();
+        if (event.getHand() == EquipmentSlot.OFF_HAND && plugin.compass().mainHandClaimsClick(event)) return;
+        // Like the compass, the tablet has no vanilla air-use action. A client
+        // can send a second packet for offhand food after the main-hand click.
+        boolean offhandFallback = event.getHand() == EquipmentSlot.OFF_HAND
+                && isTablet(player.getInventory().getItemInMainHand());
+        if (!isTablet(event.getItem()) && !offhandFallback) return;
+        // Cancelling also stops the block behind the click (a chest, a door).
         event.setCancelled(true);
-        use(event.getPlayer());
+        if ((offhandFallback || event.getHand() == EquipmentSlot.HAND)
+                && player.hasActiveItem() && player.getActiveItemHand() == EquipmentSlot.OFF_HAND) {
+            player.clearActiveItem();
+        }
+        if (!offhandFallback) use(player);
     }
 
     /** Stops the tablet going into item frames, allays and the like; the click opens the menu instead. */
@@ -184,11 +194,13 @@ public final class Tablet implements Listener {
         Player player = event.getPlayer();
         ItemStack held = event.getHand() == EquipmentSlot.OFF_HAND
                 ? player.getInventory().getItemInOffHand() : player.getInventory().getItemInMainHand();
-        if (!isTablet(held) || plugin.isOurs(event.getRightClicked())) {
+        boolean offhandFallback = event.getHand() == EquipmentSlot.OFF_HAND
+                && isTablet(player.getInventory().getItemInMainHand());
+        if ((!isTablet(held) && !offhandFallback) || plugin.isOurs(event.getRightClicked())) {
             return;
         }
         event.setCancelled(true);
-        use(player);
+        if (!offhandFallback) use(player);
     }
 
     @EventHandler(ignoreCancelled = true)

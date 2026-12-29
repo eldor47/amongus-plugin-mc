@@ -520,7 +520,7 @@ public final class SettingsMenu {
             reloadTask.cancel();
             reloadTask = null;
         }
-        if (dirty && !plugin.game().isActive()) {
+        if (dirty && !plugin.game().isActive() && !plugin.worlds().preparing() && !plugin.game().starting()) {
             plugin.reload();
         }
     }
@@ -694,7 +694,10 @@ public final class SettingsMenu {
                 .add(bool(T, "swap.enabled", "Tasks can be swapped", Material.LEAD))
                 .add(num(T, "swap.cooldown-seconds", "Wait between swaps", Material.CLOCK, 0, 600, 10, 60))
                 .add(num(T, "out-of-place-seconds", "Replace a task out of reach after", Material.MAP, 0, 600, 10, 60))
-                .add(bool(T, "rewards.enabled", "Tasks pay out items", Material.GOLD_INGOT))
+                .add(bool(T, "rewards.enabled", "Normal tasks pay out items", Material.GOLD_INGOT))
+                .add(bool(T, "inverted-rewards.enabled", "Inverted tasks pay out items", Material.ENDER_PEARL)
+                        .note("Separate realm-specific rewards for inverted personal tasks, open bounties and milestones."))
+                .add(bool(T, "inverted-rewards.objectives-enabled", "Inverted objectives pay out items", Material.OBSIDIAN))
                 .add(bool(T, "stats.enabled", "Stat clues", Material.SPYGLASS))
                 .add(num(T, "stats.suspects-left", "Clues always fit at least", Material.PLAYER_HEAD, 1, 10, 1, 1)
                         .note("Clues add up to a short list, never to a name: at least this many living players fit all of them."))
@@ -705,7 +708,7 @@ public final class SettingsMenu {
                         .note("No Nether portal lights and no eye goes into the End portal until the crew meter is far enough."))
                 .add(choice(C, "tasks.locks.nether", "Nether portal opens at", Material.OBSIDIAN, percents()))
                 .add(choice(C, "tasks.locks.end", "End portal opens at", Material.END_PORTAL_FRAME, percents()))
-                .add(bool(C, "tasks.special-rewards.enabled", "Objectives pay out items", Material.CHEST))
+                .add(bool(C, "tasks.special-rewards.enabled", "Normal objectives pay out items", Material.CHEST))
                 .add(bool(C, "tasks.hint-distance", "Hints say how far", Material.COMPASS))
                 .add(new Page("Task mix", Material.HOPPER, "How often a new task is of each kind, and of each difficulty. Higher = more often.")
                         .add(num(T, "mix.depot", "Depot deliveries", Material.BARREL, 0, 20, 1, 5))
@@ -790,15 +793,21 @@ public final class SettingsMenu {
                         .note("64 = 1024 blocks across. 0 = no border."))
                 .add(bool(C, "world.border-opens-for-stronghold", "Border opens for the stronghold", Material.END_PORTAL_FRAME))
                 .add(choice(C, "world.seed-order", "Seed order", Material.WHEAT_SEEDS, "cycle", "random"))
+                .add(bool(C, "world.inverted-world-mode", "Inverted World Mode", Material.WARPED_NYLIUM)
+                        .note("Swap Overworld and Nether contents. Plugin-added starting structures, portal-side structures and extra pools are automatically off; saved normal settings stay intact."))
+                .add(bool(C, "world.inverted-cavern-fauna", "Inverted cavern animals", Material.WHEAT)
+                        .note("Small groups of Overworld animals can appear on dark grass in inverted Nether caverns. Normal matches are unaffected."))
                 .add(bool(C, "world.surface-portals", "Nether portals on the surface", Material.OBSIDIAN))
                 .add(bool(C, "world.custom-generation.enabled", "The plugin's world changes", Material.GRASS_BLOCK)
-                        .note("Off = every match world is exactly what its seed gives in the plain game."))
+                        .note("Off = no plugin-added starting structures or landscaping. Always off in inverted matches; this saved value applies to normal matches."))
                 .add(num(C, "world.custom-generation.structure-distance", "Structures near the start (blocks)", Material.BELL, 0, 1000, 10, 50))
                 .add(num(C, "world.custom-generation.iron", "Extra iron", Material.RAW_IRON, 0, 10, 1, 2))
                 .add(num(C, "world.custom-generation.lava-pools", "Lava pools near the start", Material.LAVA_BUCKET, 0, 10, 1, 2))
-                .add(bool(C, "world.custom-generation.lava-pools-when-off", "Lava pools with custom generation off", Material.BUCKET))
+                .add(bool(C, "world.custom-generation.lava-pools-when-off", "Lava pools with custom generation off", Material.BUCKET)
+                        .note("Always off in inverted matches."))
                 .add(bool(C, "world.custom-generation.wood", "Trees near the start", Material.OAK_LOG))
-                .add(bool(C, "world.custom-generation.nether-structures", "Nether structures near the portal", Material.NETHER_BRICKS))
+                .add(bool(C, "world.custom-generation.nether-structures", "Nether structures near the portal", Material.NETHER_BRICKS)
+                        .note("Always off in inverted matches; naturally generated inverted structures are unaffected."))
                 .add(bool(C, "world.custom-generation.nether-open", "Open Nether", Material.NETHERRACK)));
 
         top.add(new Page("Lobby", Material.RED_BED, "The rules of the lobby, between matches.")

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:ruined_portal",
+  "biomes": [
+    "inverted:nether_wastes",
+    "inverted:soul_sand_valley",
+    "inverted:crimson_forest",
+    "inverted:warped_forest",
+    "inverted:basalt_deltas"
+  ],
+  "setups": [
+    {
+      "air_pocket_probability": 1.0,
+      "can_be_cold": true,
+      "mossiness": 0.2,
+      "overgrown": false,
+      "placement": "underground",
+      "replace_with_blackstone": false,
+      "vines": false,
+      "weight": 0.5
+    }
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

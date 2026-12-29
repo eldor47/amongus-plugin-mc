@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "inverted:nether_wastes",
+    "inverted:crimson_forest",
+    "inverted:warped_forest",
+    "inverted:soul_sand_valley",
+    "inverted:basalt_deltas"
+  ]
+}

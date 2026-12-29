@@ -1,0 +1,280 @@
+{
+  "type": "minecraft:sequence",
+  "sequence": [
+    "minecraft:bedrock_floor",
+    {
+      "type": "minecraft:condition",
+      "if_true": "minecraft:on_floor",
+      "then_run": {
+        "type": "minecraft:condition",
+        "if_true": "minecraft:not_underwater",
+        "then_run": {
+          "type": "minecraft:sequence",
+          "sequence": [
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:biome",
+                "biome_is": [
+                  "inverted:desert",
+                  "inverted:meadow",
+                  "inverted:plains",
+                  "inverted:savanna",
+                  "inverted:savanna_plateau",
+                  "inverted:sunflower_plains",
+                  "inverted:windswept_savanna",
+                  "inverted:dark_forest",
+                  "inverted:snowy_plains",
+                  "inverted:ice_spikes",
+                  "inverted:swamp",
+                  "inverted:windswept_forest",
+                  "inverted:old_growth_pine_taiga",
+                  "inverted:old_growth_spruce_taiga",
+                  "inverted:windswept_hills",
+                  "inverted:windswept_gravelly_hills"
+                ]
+              },
+              "then_run": {
+                "type": "minecraft:sequence",
+                "sequence": [
+                  {
+                    "type": "minecraft:condition",
+                    "if_true": {
+                      "type": "minecraft:noise_threshold",
+                      "noise": "minecraft:surface",
+                      "min_threshold": 0.4,
+                      "max_threshold": 1000000.0
+                    },
+                    "then_run": {
+                      "type": "minecraft:block",
+                      "result_state": "minecraft:warped_nylium"
+                    }
+                  },
+                  {
+                    "type": "minecraft:block",
+                    "result_state": "minecraft:netherrack"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:biome",
+                "biome_is": [
+                  "inverted:flower_forest",
+                  "inverted:jungle",
+                  "inverted:sparse_jungle",
+                  "inverted:bamboo_jungle",
+                  "inverted:dappled_forest",
+                  "inverted:lush_caves",
+                  "inverted:forest",
+                  "inverted:cherry_grove"
+                ]
+              },
+              "then_run": {
+                "type": "minecraft:block",
+                "result_state": "minecraft:crimson_nylium"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:biome",
+                "biome_is": [
+                  "inverted:pale_garden",
+                  "inverted:taiga",
+                  "inverted:snowy_taiga",
+                  "inverted:grove",
+                  "inverted:mangrove_swamp",
+                  "inverted:mushroom_fields",
+                  "inverted:birch_forest",
+                  "inverted:old_growth_birch_forest"
+                ]
+              },
+              "then_run": {
+                "type": "minecraft:block",
+                "result_state": "minecraft:warped_nylium"
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:biome",
+                "biome_is": [
+                  "inverted:badlands",
+                  "inverted:eroded_badlands",
+                  "inverted:wooded_badlands",
+                  "inverted:beach",
+                  "inverted:snowy_beach",
+                  "inverted:river",
+                  "inverted:frozen_river",
+                  "inverted:deep_dark"
+                ]
+              },
+              "then_run": {
+                "type": "minecraft:sequence",
+                "sequence": [
+                  {
+                    "type": "minecraft:condition",
+                    "if_true": {
+                      "type": "minecraft:noise_threshold",
+                      "noise": "minecraft:surface",
+                      "min_threshold": 0.7,
+                      "max_threshold": 1000000.0
+                    },
+                    "then_run": {
+                      "type": "minecraft:block",
+                      "result_state": "minecraft:crimson_nylium"
+                    }
+                  },
+                  {
+                    "type": "minecraft:condition",
+                    "if_true": {
+                      "type": "minecraft:noise_threshold",
+                      "noise": "minecraft:surface",
+                      "min_threshold": 0.0,
+                      "max_threshold": 1000000.0
+                    },
+                    "then_run": {
+                      "type": "minecraft:block",
+                      "result_state": "minecraft:soul_sand"
+                    }
+                  },
+                  {
+                    "type": "minecraft:block",
+                    "result_state": "minecraft:soul_soil"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "minecraft:condition",
+              "if_true": {
+                "type": "minecraft:biome",
+                "biome_is": [
+                  "inverted:jagged_peaks",
+                  "inverted:stony_peaks",
+                  "inverted:frozen_peaks",
+                  "inverted:snowy_slopes",
+                  "inverted:stony_shore",
+                  "inverted:dripstone_caves",
+                  "inverted:sulfur_caves"
+                ]
+              },
+              "then_run": {
+                "type": "minecraft:sequence",
+                "sequence": [
+                  {
+                    "type": "minecraft:condition",
+                    "if_true": {
+                      "type": "minecraft:noise_threshold",
+                      "noise": "minecraft:surface",
+                      "min_threshold": 0.7,
+                      "max_threshold": 1000000.0
+                    },
+                    "then_run": {
+                      "type": "minecraft:block",
+                      "result_state": "minecraft:warped_nylium"
+                    }
+                  },
+                  {
+                    "type": "minecraft:condition",
+                    "if_true": {
+                      "type": "minecraft:noise_threshold",
+                      "noise": "minecraft:surface",
+                      "min_threshold": 0.0,
+                      "max_threshold": 1000000.0
+                    },
+                    "then_run": {
+                      "type": "minecraft:block",
+                      "result_state": "minecraft:basalt"
+                    }
+                  },
+                  {
+                    "type": "minecraft:block",
+                    "result_state": "minecraft:blackstone"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "minecraft:block",
+              "result_state": "minecraft:netherrack"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:condition",
+      "if_true": "minecraft:under_floor",
+      "then_run": {
+        "type": "minecraft:condition",
+        "if_true": {
+          "type": "minecraft:biome",
+          "biome_is": [
+            "inverted:badlands",
+            "inverted:eroded_badlands",
+            "inverted:wooded_badlands",
+            "inverted:beach",
+            "inverted:snowy_beach",
+            "inverted:river",
+            "inverted:frozen_river",
+            "inverted:deep_dark"
+          ]
+        },
+        "then_run": {
+          "type": "minecraft:block",
+          "result_state": "minecraft:soul_soil"
+        }
+      }
+    },
+    {
+      "type": "minecraft:condition",
+      "if_true": "minecraft:under_floor",
+      "then_run": {
+        "type": "minecraft:condition",
+        "if_true": {
+          "type": "minecraft:biome",
+          "biome_is": [
+            "inverted:jagged_peaks",
+            "inverted:stony_peaks",
+            "inverted:frozen_peaks",
+            "inverted:snowy_slopes",
+            "inverted:stony_shore",
+            "inverted:windswept_gravelly_hills",
+            "inverted:windswept_hills",
+            "inverted:dripstone_caves",
+            "inverted:sulfur_caves"
+          ]
+        },
+        "then_run": {
+          "type": "minecraft:block",
+          "result_state": "minecraft:blackstone"
+        }
+      }
+    },
+    {
+      "type": "minecraft:condition",
+      "if_true": {
+        "type": "minecraft:vertical_gradient",
+        "random_name": "inverted:depth",
+        "true_at_and_below": {
+          "absolute": -12
+        },
+        "false_at_and_above": {
+          "absolute": 4
+        }
+      },
+      "then_run": {
+        "type": "minecraft:block",
+        "result_state": "minecraft:blackstone"
+      }
+    },
+    {
+      "type": "minecraft:block",
+      "result_state": "minecraft:netherrack"
+    }
+  ]
+}

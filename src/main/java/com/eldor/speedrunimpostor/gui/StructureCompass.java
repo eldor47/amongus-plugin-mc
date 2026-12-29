@@ -4,6 +4,9 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.game.GameManager;
 import com.eldor.speedrunimpostor.game.TaskManager;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.world.InvertedWorlds;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -122,6 +125,7 @@ public final class StructureCompass implements Listener {
     private final SpeedrunImpostorPlugin plugin;
     private final NamespacedKey key;
     private final Map<World.Environment, List<Kind>> kinds = new EnumMap<>(World.Environment.class);
+    private final Map<World.Environment, List<Kind>> invertedKinds = new EnumMap<>(World.Environment.class);
     private final Map<UUID, Tracking> tracking = new HashMap<>();
     /** Right-click fires once per hand; this keeps one click from counting twice. */
     private final Map<UUID, Integer> lastUsed = new HashMap<>();
@@ -145,6 +149,41 @@ public final class StructureCompass implements Listener {
         read(World.Environment.NORMAL, "overworld");
         read(World.Environment.NETHER, "nether");
         read(World.Environment.THE_END, "end");
+        buildInvertedKinds();
+    }
+
+    // Each configured kind follows the dimension where its inverted structure actually
+    // generates. Unsupported types (e.g. shipwrecks) are not offered in inverted mode.
+    private void buildInvertedKinds() {
+        invertedKinds.clear();
+        List<Kind> first = new ArrayList<>(), second = new ArrayList<>();
+        var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE);
+        for (World.Environment source : List.of(World.Environment.NETHER, World.Environment.NORMAL)) {
+            for (Kind kind : kinds.getOrDefault(source, List.of())) {
+                List<Structure> a = new ArrayList<>(), b = new ArrayList<>();
+                for (Structure structure : kind.structures()) {
+                    NamespacedKey id = registry.getKey(structure);
+                    if (id == null) continue;
+                    if (id.equals(NamespacedKey.minecraft("stronghold"))) { b.add(structure); continue; }
+                    if (!id.getNamespace().equals("inverted")) continue;
+                    if (List.of("bastion_remnant", "fortress", "nether_fossil", "ruined_portal_nether").contains(id.getKey())) a.add(structure);
+                    else b.add(structure);
+                }
+                if (!a.isEmpty() && first.stream().noneMatch(k -> k.name().equals(kind.name()))) first.add(new Kind(kind.name(), a, kind.stronghold(), kind.icon()));
+                if (!b.isEmpty() && second.stream().noneMatch(k -> k.name().equals(kind.name()))) second.add(new Kind(kind.name(), b, kind.stronghold(), kind.icon()));
+            }
+        }
+        invertedKinds.put(World.Environment.NORMAL, first);
+        invertedKinds.put(World.Environment.NETHER, second);
+        invertedKinds.put(World.Environment.THE_END, kinds.getOrDefault(World.Environment.THE_END, List.of()));
+    }
+
+    private List<Kind> kindsFor(World.Environment environment, boolean inverted) {
+        return (inverted ? invertedKinds : kinds).getOrDefault(environment, List.of());
+    }
+
+    private List<Kind> kindsFor(Player player) {
+        return kindsFor(player.getWorld().getEnvironment(), InvertedWorlds.isInverted(player.getWorld()));
     }
 
     private void read(World.Environment environment, String name) {
@@ -298,7 +337,7 @@ public final class StructureCompass implements Listener {
     /** The kind this player's compass is on: the one chosen, or the next after it that can be pointed to right now. */
     private Kind kind(Player player, Tracking mine) {
         World.Environment environment = player.getWorld().getEnvironment();
-        List<Kind> list = kinds.getOrDefault(environment, List.of());
+        List<Kind> list = kindsFor(player);
         for (int step = 0; step < list.size(); step++) {
             int index = Math.floorMod(mine.choice[environment.ordinal()] + step, list.size());
             if (open(list.get(index))) {
@@ -323,11 +362,13 @@ public final class StructureCompass implements Listener {
         if (!plugin.settings().compassEnabled || !plugin.settings().compassStrongholdAfterBlind) {
             return;
         }
-        List<Kind> list = kinds.getOrDefault(World.Environment.NORMAL, List.of());
+        boolean inverted = InvertedWorlds.isInverted(plugin.worlds().overworld());
+        World.Environment environment = inverted ? World.Environment.NETHER : World.Environment.NORMAL;
+        List<Kind> list = kindsFor(environment, inverted);
         for (int index = 0; index < list.size(); index++) {
             if (list.get(index).stronghold()) {
                 for (Player player : plugin.game().onlineLiving()) {
-                    tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking()).choice[World.Environment.NORMAL.ordinal()] = index;
+                    tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking()).choice[environment.ordinal()] = index;
                 }
                 plugin.game().broadcast(Text.prefixed("<gold>The structure compass points to the <white>stronghold</white> now."));
                 return;
@@ -422,21 +463,50 @@ public final class StructureCompass implements Listener {
 
     // ------------------------------------------------------------------ using it
 
+    /** Whether the main-hand compass owns this click rather than a usable block. */
+    boolean mainHandClaimsClick(PlayerInteractEvent event) {
+        return isCompass(event.getPlayer().getInventory().getItemInMainHand()) && compassClick(event);
+    }
+
+    private boolean compassClick(PlayerInteractEvent event) {
+        Block clicked = event.getClickedBlock();
+        return clicked == null || clicked.getType() == Material.LODESTONE
+                || !clicked.getType().isInteractable() || event.getPlayer().isSneaking();
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent event) {
-        if (!isCompass(event.getItem())
-                || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
-        Block clicked = event.getClickedBlock();
-        if (clicked != null && clicked.getType() != Material.LODESTONE && clicked.getType().isInteractable()
-                && !event.getPlayer().isSneaking()) {
+        Player player = event.getPlayer();
+        if (event.getHand() == EquipmentSlot.OFF_HAND && plugin.tablet().isTablet(player.getInventory().getItemInMainHand())) return;
+        // A compass has no vanilla air-use action, so the client can send a second
+        // use packet for the offhand even when the main-hand compass click was
+        // cancelled on the server. The compass owns that click, not the food (or
+        // other item) in the offhand. Do not depend on packet order or a tick window.
+        boolean offhandFallback = event.getHand() == EquipmentSlot.OFF_HAND
+                && isCompass(player.getInventory().getItemInMainHand());
+        if (!isCompass(event.getItem()) && !offhandFallback) {
+            return;
+        }
+        if (!compassClick(event)) {
             // A chest, a door, a crafting table: the click is for the block, not for the compass.
             return;
         }
         // Cancelling also keeps the compass from being tied to a real lodestone.
         event.setCancelled(true);
-        Player player = event.getPlayer();
+        if (offhandFallback || event.getHand() == EquipmentSlot.HAND) {
+            // If a previous use has already raised the offhand, stop it without
+            // finishing/consuming the item. Paper resynchronizes the denied use.
+            if (player.hasActiveItem() && player.getActiveItemHand() == EquipmentSlot.OFF_HAND) {
+                player.clearActiveItem();
+            }
+        }
+        if (offhandFallback) {
+            // The main-hand event alone opens/cycles the compass. Never run it twice.
+            return;
+        }
         int now = Bukkit.getCurrentTick();
         Integer last = lastUsed.put(player.getUniqueId(), now);
         if ((last == null || now - last > 3) && plugin.game().isRunning() && entitled(player)
@@ -453,7 +523,7 @@ public final class StructureCompass implements Listener {
     private void openMenu(Player player) {
         Tracking mine = tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking());
         World.Environment environment = player.getWorld().getEnvironment();
-        List<Kind> list = kinds.getOrDefault(environment, List.of());
+        List<Kind> list = kindsFor(player);
         Kind current = kind(player, mine);
         if (list.isEmpty() || current == null) {
             player.sendActionBar(status(null, null, player.getLocation()));
@@ -486,7 +556,9 @@ public final class StructureCompass implements Listener {
             } else if (locked) {
                 lore.add("<red>Not yet.");
                 lore.add("<gray>Every compass turns to it when the crew");
-                lore.add("<gray>leaves the Nether for the stronghold.");
+                lore.add(InvertedWorlds.isInverted(player.getWorld())
+                        ? "<gray>enters the second realm after the bastion and fortress."
+                        : "<gray>leaves the Nether for the stronghold.");
             } else {
                 lore.add("<yellow>Click <gray>to point the compass here.");
             }
@@ -515,7 +587,7 @@ public final class StructureCompass implements Listener {
 
     /** A click on the screen: the compass goes to that kind, if it still can. */
     private void choose(Player player, World.Environment environment, int index) {
-        List<Kind> list = kinds.getOrDefault(environment, List.of());
+        List<Kind> list = kindsFor(player);
         if (!player.isOnline() || index >= list.size() || player.getWorld().getEnvironment() != environment
                 || !plugin.game().isRunning() || !entitled(player) || player.getGameMode() == GameMode.SPECTATOR) {
             player.closeInventory();
@@ -536,7 +608,7 @@ public final class StructureCompass implements Listener {
     private void next(Player player) {
         Tracking mine = tracking.computeIfAbsent(player.getUniqueId(), id -> new Tracking());
         World.Environment environment = player.getWorld().getEnvironment();
-        if (kinds.getOrDefault(environment, List.of()).size() > 1) {
+        if (kindsFor(player).size() > 1) {
             mine.choice[environment.ordinal()]++;
         }
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);

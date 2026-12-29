@@ -152,9 +152,6 @@ public final class CustomGen implements Listener {
     public void install(File jar) {
         loadSettings();
         loaded = structure(NAMESPACE, "village_plains") != null;
-        if (!plugin.settings().customGen) {
-            return;
-        }
         try {
             Path folder = datapacks().resolve(NAMESPACE);
             Map<String, byte[]> files = read(jar);
@@ -206,7 +203,7 @@ public final class CustomGen implements Listener {
 
     /** One line for an admin about where custom generation stands, or null when there is nothing to say. */
     public String notice() {
-        if (!plugin.settings().customGen || !plugin.settings().freshWorld) {
+        if ((!plugin.settings().customGen && !InvertedWorlds.enabled(plugin)) || !plugin.settings().freshWorld) {
             return null;
         }
         if (!loaded) {
@@ -379,6 +376,14 @@ public final class CustomGen implements Listener {
      * the worlds exist: the chunks around their spawn are generated while they are made.
      */
     public boolean begin(List<String> worldNames) {
+        // An inverted match uses its own natural generation. Do not create a custom
+        // generation plan for any of its dimensions: the structure event then rejects
+        // the plugin-added starting structures and portal-side fortress/bastion.
+        // The saved settings and any pending normal seed type are left untouched.
+        if (InvertedWorlds.isInvertedName(worldNames.getFirst())) {
+            plugin.getLogger().info("Inverted Realms: plugin custom generation and extra start lava pools are automatically disabled for this match.");
+            return false;
+        }
         if (!plugin.settings().customGen) {
             return false;
         }
@@ -442,9 +447,24 @@ public final class CustomGen implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onStructure(AsyncStructureSpawnEvent event) {
         NamespacedKey key = key(event.getStructure());
-        if (key == null || !namespaces.contains(key.getNamespace())) {
+        if (key == null) return;
+        // Keep the entire footprint of native inverted starter-realm complexes
+        // away from the origin, independently of the later safe-spawn selection.
+        // Paper fires this before it registers the StructureStart. Cancelling
+        // here prevents all pieces, rather than removing blocks after generation.
+        if (InvertedWorlds.isInverted(event.getWorld())
+                && event.getWorld().getName().endsWith("_the_nether")
+                && key.getNamespace().equals("inverted")
+                && (key.getKey().equals("bastion_remnant") || key.getKey().equals("fortress"))) {
+            var box = event.getBoundingBox();
+            double dx = Math.max(0, Math.max(box.getMinX(), -(box.getMaxX() + 1.0)));
+            double dz = Math.max(0, Math.max(box.getMinZ(), -(box.getMaxZ() + 1.0)));
+            if (Math.hypot(dx, dz) < InvertedWorlds.ORIGIN_CLEARANCE) {
+                event.setCancelled(true);
+            }
             return;
         }
+        if (!namespaces.contains(key.getNamespace())) return;
         Plan plan = worlds.get(event.getWorld().getName());
         if (plan == null) {
             // The lobby, or a match that is to be what its seed gives.
@@ -571,6 +591,7 @@ public final class CustomGen implements Listener {
      * take the server's attention while the players arrive in the Overworld.
      */
     public void openNether(World nether) {
+        if (InvertedWorlds.isInvertedName(nether.getName())) return;
         Map<String, GeneratedStructure> built = netherBuilt.remove(nether.getName());
         if (built == null || built.isEmpty() || !plugin.settings().netherOpen) {
             return;
@@ -933,6 +954,8 @@ public final class CustomGen implements Listener {
      * none, and a look into the structure's chests for the iron.
      */
     public void finish(World world) {
+        // Inverted worlds also skip the independent "lava pools when off" fallback.
+        if (InvertedWorlds.isInvertedName(world.getName())) return;
         // Custom generation is on for this world when it was planned for (begin).
         boolean custom = worlds.containsKey(world.getName());
         Site site = sites.containsKey(world.getName()) ? sites.get(world.getName()) : plainStart(world, custom);
