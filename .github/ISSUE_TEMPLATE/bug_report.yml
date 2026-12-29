@@ -7,7 +7,7 @@ body:
     attributes:
       label: Plugin version
       description: The number in the jar's name, or `/version SpeedrunImpostor`.
-      placeholder: 1.9.3.2
+      placeholder: 1.9.4
     validations:
       required: true
   - type: input

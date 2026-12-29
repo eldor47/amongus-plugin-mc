@@ -4,6 +4,51 @@ What changed in the plugin, newest first. Each entry is one day of work. Setting
 are explained in the [README](README.md) and in the comments of
 [`config.yml`](src/main/resources/config.yml).
 
+## 2026-12-29: version 1.9.4
+
+Version 1.9.3.2 is tagged and its jar kept; this one is `speedrunimpostor-1.9.4.jar`. Remove
+the older jar from `plugins` when you upload it. The bundled datapack changed: after the first
+start with this jar, restart once more so the server loads it. New settings, all off or
+harmless by default.
+
+This is the first outside contribution, by jjeastside (pull request #4).
+
+### Added
+- **Inverted Realms, an optional game mode.** The starting world gets Nether blocks, biomes,
+  mobs, bastions and fortresses. Through the portal is an Overworld underground with ores,
+  water, animals, cave villages and the strongholds. The End stays normal.
+  - **Turning it on:** `/impostor inverted on|off|status`, or **/impostor settings → World →
+    Inverted World Mode**. It needs `world.fresh-each-match: true` and applies to the next
+    match. It runs on Minecraft 26.3 only; on any other version it says so and stays off.
+  - **Generation:** the plugin's own custom generation is skipped in these matches. The saved
+    settings are left alone.
+  - **Seeds:** the plugin looks for a safe start near trees, and tries another seed up to
+    three times when one lacks the structures the mode needs.
+  - **Gameplay:** tasks, the compass and the blind checkpoint follow the swapped route. The
+    world border widens to cover the needed structures.
+  - **New settings:** `world.inverted-world-mode` (default `false`) and
+    `world.inverted-cavern-fauna`. The mode's own rewards are in `tasks.yml` under
+    `inverted-rewards`; a `tasks.yml` without them uses the built-in ones.
+  - See [Inverted Realms](README.md#inverted-realms-optional) and
+    [`docs/INVERTED_REALMS.md`](docs/INVERTED_REALMS.md).
+- **`/eyecopy`** in the mode's stronghold world copies an eye-of-ender reading for Ninjabrain
+  Bot.
+
+### Fixed
+- **The compass and the tablet could eat offhand food.** A right-click with either in the main
+  hand no longer also uses what is in the offhand.
+
+### Changed
+- If the area around a new match world's spawn fails to load, the match now does not start,
+  instead of going on.
+
+### Tested
+- Tested by the contributor on Paper 26.3, with normal and inverted matches on several seeds.
+  That includes a rejected seed that was retried, and a fresh server with both generation
+  options off.
+- Reviewed here and built; the review checked that a match world in use is never deleted.
+  Not yet played here with several players.
+
 ## 2026-12-19: open source, no new version
 
 The plugin is the same as 1.9.3.2; nothing to upload.
