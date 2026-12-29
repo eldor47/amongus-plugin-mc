@@ -1,6 +1,9 @@
 {
   "type": "minecraft:ruined_portal",
-  "biomes": "#minecraft:has_structure/ruined_portal_desert",
+  "biomes": [
+    "inverted:desert",
+    "minecraft:desert"
+  ],
   "setups": [
     {
       "air_pocket_probability": 0.0,

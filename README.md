@@ -177,6 +177,34 @@ the fortress and the bastion have to be inside the Nether border.
 
 The border needs `fresh-each-match`; in the server's own world use `/worldborder` yourself.
 
+### Inverted Realms (optional)
+
+Minecraft 26.3 only. Inverted World Mode keeps the Overworld and Nether terrain shapes, but
+swaps their natural blocks, fluids, biomes, mobs and many structures. The starting realm has
+Nether materials, fungus groves, open netherrack plains, scattered fires, lava, bastions and
+fortresses, without the earlier extra water and iron deposits. The second realm contains
+Overworld materials, ores, water, waterlogged and shoreline oaks, brighter cavern lighting,
+cave springs and original dry cavern villages with beds, crops and villagers. Strongholds
+generate there. Eyes of Ender find the relocated strongholds there; the End stays
+normal. This does **not** reverse player gravity, camera or controls.
+
+Enable or disable it between matches in **/impostor settings → World → Inverted World Mode**,
+or use `/impostor inverted on`, `/impostor inverted off` and `/impostor inverted status`.
+The setting is off by default, needs `world.fresh-each-match: true`, and applies only to newly
+created match worlds. The lobby, existing chunks and normal matches do not use inverted
+world-generation settings. The bundled datapack must be loaded at startup: after first
+installing this update, restart once after the plugin extracts it. No client mods are needed.
+
+When the mode is on, the plugin automatically bypasses its custom generation (starting seed
+types, extra portal-side fortress/bastion, landscaping and extra iron), including the separate
+extra lava pools setting. Natural inverted structures still generate. The saved custom-generation
+settings are not modified and apply again when the mode is off.
+The plugin selects a safe fungus-bearing start and, if a match border is enabled, widens
+it to cover the closest essential structures in both realms (or leaves it open if they
+cannot be located). Built-in task stages, compass choices and the blind checkpoint follow
+the inverted route. Custom task definitions keep their configured stages. See [implementation and smoke
+test notes](docs/INVERTED_REALMS.md).
+
 ### Custom world generation
 
 Match worlds can be more than what their seed gives. Every match gets a **seed type**: a
@@ -184,7 +212,7 @@ structure to start next to that gets the run into the Nether, the way speedrunne
 seeds. With it come the iron for a bucket and a flint and steel, a pool of lava, and wood.
 
 - **The plain game is one setting away.** `world.custom-generation.enabled: false` makes
-  every match world exactly what its seed gives in the plain game, block for block, with the
+  every normal match world exactly what its seed gives in the plain game, block for block, with the
   spawn where the game puts it. The setting is read when a match world is made, so it can be
   changed between two matches with `/impostor reload`: no restart.
 - **It takes one restart to begin with.** The plugin carries a datapack and puts it in the
@@ -1903,7 +1931,8 @@ piglin trades, the tablet and the HUD), World and Lobby.
 | `match.crew-wins-when-impostors-gone` | `false` | `true` = the crew wins as soon as no impostor is left in the match, instead of having to go on and kill the dragon. A match that never had an impostor (a test alone) is not ended by it. |
 | `match.hide-tab-list` | `true` | Spectators show in italics in the tab list, which would reveal deaths early. This hides participants from each other's list. |
 | `match.hide-nametags` | `false` | Name tags are visible through walls; hiding them makes kills harder to witness. |
-| `world.custom-generation.enabled` | `true` | `false` = every match world is exactly what its seed gives in the plain game. Read when a match world is made. See [Custom world generation](#custom-world-generation). |
+| `world.inverted-world-mode` | `false` | Swap the Overworld and Nether contents in fresh match worlds (Minecraft 26.3). See [Inverted Realms](#inverted-realms-optional). |
+| `world.custom-generation.enabled` | `true` | `false` = normal generation without the plugin's custom starting structures and landscaping. Inverted World Mode is independent. Read when a match world is made. See [Custom world generation](#custom-world-generation). |
 | `world.custom-generation.seed-types` | all five | What a match may start next to: `village`, `shipwreck`, `buried-treasure`, `ruined-portal`, `desert-temple`. One is picked for each match. `[]` = none. |
 | `world.custom-generation.stronghold-distance` | `[400, 600]` | How far from the game's nearest stronghold the match starts: nearest and furthest. `0` = near the middle of the world. |
 | `world.border-size-chunks` | `64` | The width of the world border. `0` = none. See [World border](#world-border). |

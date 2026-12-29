@@ -1,6 +1,11 @@
 {
   "type": "minecraft:ruined_portal",
-  "biomes": "#minecraft:has_structure/ruined_portal_swamp",
+  "biomes": [
+    "inverted:mangrove_swamp",
+    "inverted:swamp",
+    "minecraft:mangrove_swamp",
+    "minecraft:swamp"
+  ],
   "setups": [
     {
       "air_pocket_probability": 0.0,

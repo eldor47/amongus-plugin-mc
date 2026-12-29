@@ -1,6 +1,13 @@
 {
   "type": "minecraft:ruined_portal",
-  "biomes": "#minecraft:has_structure/ruined_portal_jungle",
+  "biomes": [
+    "inverted:bamboo_jungle",
+    "inverted:jungle",
+    "inverted:sparse_jungle",
+    "minecraft:bamboo_jungle",
+    "minecraft:jungle",
+    "minecraft:sparse_jungle"
+  ],
   "setups": [
     {
       "air_pocket_probability": 0.0,

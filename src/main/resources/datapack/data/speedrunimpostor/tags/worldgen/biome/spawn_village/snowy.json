@@ -8,6 +8,15 @@
     "minecraft:grove",
     "minecraft:frozen_peaks",
     "minecraft:jagged_peaks",
-    "minecraft:frozen_river"
+    "minecraft:frozen_river",
+    "inverted:snowy_plains",
+    "inverted:ice_spikes",
+    "inverted:snowy_taiga",
+    "inverted:snowy_beach",
+    "inverted:snowy_slopes",
+    "inverted:grove",
+    "inverted:frozen_peaks",
+    "inverted:jagged_peaks",
+    "inverted:frozen_river"
   ]
 }

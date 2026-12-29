@@ -166,8 +166,11 @@ public final class CheckpointManager implements Listener {
         }
         World.Environment from = event.getFrom().getWorld().getEnvironment();
         World.Environment into = to.getWorld().getEnvironment();
-        if (!leftForBlind && event.getCause() == TeleportCause.NETHER_PORTAL && from == World.Environment.NETHER
-                && into == World.Environment.NORMAL && plugin.tasks().readyForBlind()) {
+        boolean inverted = com.eldor.speedrunimpostor.world.InvertedWorlds.isInverted(event.getFrom().getWorld());
+        World.Environment beforeBlind = inverted ? World.Environment.NORMAL : World.Environment.NETHER;
+        World.Environment afterBlind = inverted ? World.Environment.NETHER : World.Environment.NORMAL;
+        if (!leftForBlind && event.getCause() == TeleportCause.NETHER_PORTAL && from == beforeBlind
+                && into == afterBlind && plugin.tasks().readyForBlind()) {
             leftForBlind = true;
             plugin.compass().strongholdOpened();
         }
@@ -179,14 +182,14 @@ public final class CheckpointManager implements Listener {
             Location beside = SafeLocations.findNear(event.getFrom(), 4, 2);
             set(beside != null ? beside : event.getFrom(), "the End portal");
             endReached = true;
-        } else if (event.getCause() == TeleportCause.NETHER_PORTAL && from == World.Environment.NETHER
-                && into == World.Environment.NORMAL && plugin.settings().blindCheckpoint && !blindReached
+        } else if (event.getCause() == TeleportCause.NETHER_PORTAL && from == beforeBlind
+                && into == afterBlind && plugin.settings().blindCheckpoint && !blindReached
                 && plugin.tasks().readyForBlind()) {
             blindReached = true;
             // Where they come out is only known once the game has found, or built, the portal there.
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!player.isOnline() || !plugin.game().isActive() || endReached
-                        || player.getWorld().getEnvironment() != World.Environment.NORMAL) {
+                        || player.getWorld().getEnvironment() != afterBlind) {
                     blindReached = false;
                     return;
                 }

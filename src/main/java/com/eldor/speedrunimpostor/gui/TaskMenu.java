@@ -194,7 +194,7 @@ public final class TaskMenu implements ClickMenu {
                         lore.add(Icons.line("<gray>brought back afterwards. <green>/parkour <gray>does the same."));
                     }
                 }
-                String pays = tasks.rewardAbout(task.def.difficulty);
+                String pays = tasks.rewardAbout(player, task.def.difficulty);
                 if (!pays.isEmpty()) {
                     lore.add(Icons.line("<gray>Reward: <white><pays>", "pays", pays));
                 }

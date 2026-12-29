@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:mineshaft",
+  "biomes": [
+    "inverted:soul_sand_valley"
+  ],
+  "mineshaft_type": "mesa",
+  "spawn_overrides": {},
+  "step": "underground_structures"
+}

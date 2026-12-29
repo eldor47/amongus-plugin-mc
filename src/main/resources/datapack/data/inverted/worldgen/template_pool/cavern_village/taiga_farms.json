@@ -1,0 +1,23 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "minecraft:village/taiga/houses/taiga_large_farm_1",
+        "processors": "minecraft:farm_taiga",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "minecraft:village/taiga/houses/taiga_large_farm_2",
+        "processors": "minecraft:farm_taiga",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

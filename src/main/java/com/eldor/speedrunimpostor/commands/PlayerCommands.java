@@ -82,6 +82,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             case "vote" -> vote(player, args);
             case "ready" -> plugin.meetings().readyToVote(player);
             case "tasks" -> TaskMenu.open(plugin, player);
+            case "eyecopy" -> eyeCopy(player);
             case "intel" -> IntelBook.open(plugin, player);
             case "stats" -> com.eldor.speedrunimpostor.gui.StatsMenu.open(plugin, player);
             case "sites" -> com.eldor.speedrunimpostor.gui.SitesMenu.open(plugin, player);
@@ -106,6 +107,22 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             }
         }
         return true;
+    }
+
+    /** Ninjabrain expects vanilla Overworld coordinates. Copy a measurement, never teleport. */
+    private void eyeCopy(Player player) {
+        if (!com.eldor.speedrunimpostor.world.InvertedWorlds.isInverted(player.getWorld())
+                || player.getWorld().getEnvironment() != org.bukkit.World.Environment.NETHER) {
+            player.sendMessage(Text.prefixed("<red>/eyecopy is for the stronghold realm in Inverted World Mode."));
+            return;
+        }
+        var at = player.getLocation();
+        float yaw = (at.getYaw() % 360 + 540) % 360 - 180;
+        String measurement = String.format(Locale.ROOT, "/execute in minecraft:overworld run tp @s %.2f %.2f %.2f %.2f %.2f",
+                at.getX(), at.getY(), at.getZ(), yaw, at.getPitch());
+        player.sendMessage(Component.text("[Click to copy eye measurement]", NamedTextColor.AQUA)
+                .clickEvent(ClickEvent.copyToClipboard(measurement))
+                .hoverEvent(HoverEvent.showText(Component.text(measurement))));
     }
 
     /** Eliminated players and onlookers: jump to a living player, by name or from a clickable list. */

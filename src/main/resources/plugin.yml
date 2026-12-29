@@ -39,6 +39,10 @@ commands:
     usage: /ready
     aliases: [skipdiscussion]
     permission: speedrunimpostor.play
+  eyecopy:
+    description: Copy an inverted stronghold eye measurement for Ninjabrain Bot
+    usage: /eyecopy
+    permission: speedrunimpostor.play
   tasks:
     description: Show your tasks and the crew's progress
     usage: /tasks

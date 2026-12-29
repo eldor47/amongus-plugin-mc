@@ -1,0 +1,32 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "minecraft:village/desert/houses/desert_large_farm_1",
+        "processors": "minecraft:farm_desert",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "minecraft:village/desert/houses/desert_farm_1",
+        "processors": "minecraft:farm_desert",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "minecraft:village/desert/houses/desert_farm_2",
+        "processors": "minecraft:farm_desert",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

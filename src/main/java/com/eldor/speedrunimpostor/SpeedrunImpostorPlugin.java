@@ -155,7 +155,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         AdminCommand admin = new AdminCommand(this);
         bind("impostor", admin, admin);
         PlayerCommands player = new PlayerCommands(this);
-        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "parkour", "role", "roles", "hud", "spectate", "lobby", "morph", "ability", "track", "checkpoint"}) {
+        for (String name : new String[] {"eliminate", "sabotage", "report", "meeting", "vote", "ready", "tasks", "intel", "stats", "sites", "seedvote", "parkour", "role", "roles", "hud", "spectate", "lobby", "morph", "ability", "track", "checkpoint", "eyecopy"}) {
             bind(name, player, player);
         }
         getLogger().info("SpeedrunImpostor enabled. Use /impostor start to begin a match.");
@@ -368,7 +368,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public void reload() {
         settings.load();
-        customGen.loadSettings();
+        customGen.install(getFile());
         faces.refreshAll();
         tasks.loadDefinitions();
         locks.load();

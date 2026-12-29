@@ -52,6 +52,8 @@ seed-vote:
 # is deleted when the next match starts or on /impostor reset. The server's normal world is
 # then only the lobby players wait in.
 world:
+  inverted-world-mode: false     # swap Overworld/Nether contents for newly generated matches only
+  inverted-cavern-fauna: true    # bounded animal groups on dark grassy cavern floors
   fresh-each-match: true          # false = play in the server's own world, as before
   # The difficulty of the match worlds: peaceful, easy, normal or hard. Empty = what the
   # server's own world was on before the plugin made it peaceful for the lobby (lobby.peaceful).
@@ -69,6 +71,8 @@ world:
   border-size-chunks: 64
   # Custom world generation, for match worlds only (so only with fresh-each-match).
   #   enabled: false = every match world is exactly what its seed gives in the plain game.
+  #   Inverted matches automatically skip custom generation and extra lava pools even if
+  #   they are enabled here. These saved settings still apply to normal matches.
   #   Change it whenever you like: it is read when a match world is made, no restart needed.
   # The plugin carries a datapack and puts it in the server's world/datapacks folder
   # ("speedrunimpostor"). A server reads datapacks only when it starts, so THE SERVER HAS TO BE

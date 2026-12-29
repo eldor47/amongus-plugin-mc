@@ -5,6 +5,12 @@
     "minecraft:old_growth_spruce_taiga",
     "minecraft:windswept_hills",
     "minecraft:windswept_forest",
-    "minecraft:windswept_gravelly_hills"
+    "minecraft:windswept_gravelly_hills",
+    "inverted:taiga",
+    "inverted:old_growth_pine_taiga",
+    "inverted:old_growth_spruce_taiga",
+    "inverted:windswept_hills",
+    "inverted:windswept_forest",
+    "inverted:windswept_gravelly_hills"
   ]
 }

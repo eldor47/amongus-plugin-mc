@@ -4,6 +4,7 @@ import com.eldor.speedrunimpostor.SpeedrunImpostorPlugin;
 import com.eldor.speedrunimpostor.hud.Sfx;
 import com.eldor.speedrunimpostor.util.Loot;
 import com.eldor.speedrunimpostor.util.Text;
+import com.eldor.speedrunimpostor.world.InvertedWorlds;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import io.papermc.paper.math.Position;
 import net.kyori.adventure.text.Component;
@@ -375,6 +376,7 @@ public final class TaskManager implements Listener {
     private final Map<Difficulty, Integer> weights = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, List<Loot>> rewards = new EnumMap<>(Difficulty.class);
     private final Map<Difficulty, String> rewardAbout = new EnumMap<>(Difficulty.class);
+    private final InvertedRewards invertedRewards = new InvertedRewards();
     /** Percent of the crew meter -> the clue it pays. */
     private final TreeMap<Integer, String> milestones = new TreeMap<>();
     /** Percent of the crew meter -> what everyone still playing is handed. */
@@ -445,6 +447,7 @@ public final class TaskManager implements Listener {
             rewards.put(difficulty, table);
             rewardAbout.put(difficulty, table.isEmpty() ? "" : file.getString("rewards." + key + ".about", ""));
         }
+        invertedRewards.load(file, plugin.getLogger());
         milestones.clear();
         // A list the server's own file has replaces the default one as a whole, line for line.
         ConfigurationSection ms = file.contains("milestones", true) || file.getDefaults() == null
@@ -552,6 +555,8 @@ public final class TaskManager implements Listener {
                 continue;
             }
             String prefix = target.trim().toLowerCase(Locale.ROOT);
+            if (com.eldor.speedrunimpostor.world.InvertedWorlds.enabled(plugin)
+                    && def.id.equals("nether") && prefix.equals("bastion")) prefix = "village";
             List<Structure> structures = structuresStartingWith(prefix);
             if (structures.isEmpty()) {
                 plugin.getLogger().warning("tasks.special-hints." + def.id + ": no structure starts with '" + target + "'.");
@@ -599,6 +604,18 @@ public final class TaskManager implements Listener {
                 plugin.getLogger().warning(source + ": task '" + id + "' has unknown stage '" + raw.get("stage")
                         + "' (use overworld, nether, end or any); using any.");
             }
+        }
+        if (com.eldor.speedrunimpostor.world.InvertedWorlds.enabled(plugin)) {
+            stage = switch (id) {
+                case "logs", "planks", "food", "flint", "gravel", "iron_ingots", "string", "leather", "bones", "arrows", "rotten_flesh" -> Stage.ANY;
+                case "cobblestone", "flowers", "wool", "seeds", "coal", "sand", "raw_iron", "hay", "hay_many", "bread", "gunpowder",
+                        "redstone", "emeralds", "diamond", "diamonds", "escort_pig", "ghost_diamond", "ghost_village",
+                        "brood", "deserter", "butcher", "marksman", "hag", "raider", "beast" -> Stage.NETHER;
+                case "netherrack", "quartz", "stems", "magma_blocks", "soul_sand", "glowstone", "ancient_debris", "escort_strider", "ghost_debris",
+                        "gold_nuggets", "gold", "crying_obsidian", "magma_cream", "blackstone", "nether_wart", "gilded_blackstone",
+                        "ghost_fortress", "ghost_bastion", "cinder", "warden", "tusk", "enforcer", "lava", "ghost_lava" -> Stage.OVERWORLD;
+                default -> stage;
+            };
         }
         Difficulty difficulty = Difficulty.EASY;
         if (raw.get("difficulty") != null) {
@@ -1187,12 +1204,16 @@ public final class TaskManager implements Listener {
     /** Every percentage of the crew meter that pays a clue, an item or both, lowest first. */
     public NavigableSet<Integer> milestonePoints() {
         TreeSet<Integer> points = new TreeSet<>(milestones.keySet());
-        points.addAll(milestoneRewards.keySet());
+        points.addAll(invertedMatch() ? invertedRewards.milestones().keySet() : milestoneRewards.keySet());
         return points;
     }
 
     /** "Ender Pearl x2 + Obsidian x4": what everyone is handed at this percentage, or "" for nothing. */
     public String milestoneRewardLabel(int percent) {
+        if (invertedMatch()) {
+            Difficulty difficulty = invertedRewards.milestones().get(percent);
+            return difficulty == null ? "" : difficulty.display + " realm supplies";
+        }
         List<String> labels = new ArrayList<>();
         for (Loot loot : milestoneRewards.getOrDefault(percent, List.of())) {
             labels.add(loot.label());
@@ -1201,8 +1222,25 @@ public final class TaskManager implements Listener {
     }
 
     /** A few words on what finishing a task of this difficulty pays, or "" when it pays nothing. */
-    public String rewardAbout(Difficulty difficulty) {
-        return rewardAbout.getOrDefault(difficulty, "");
+    public String rewardAbout(Player player, Difficulty difficulty) {
+        World world = rewardWorld(player);
+        return InvertedWorlds.isInverted(world) ? invertedRewards.description(world.getEnvironment(), difficulty)
+                : rewardAbout.getOrDefault(difficulty, "");
+    }
+
+    private boolean invertedMatch() {
+        return InvertedWorlds.isInverted(plugin.worlds().overworld());
+    }
+
+    /** A parkour visit is temporary; reward the dimension the player is returning to. */
+    private World rewardWorld(Player player) {
+        return sites.parkour().rewardWorld(player);
+    }
+
+    private List<Loot> rewardTable(Player player, Difficulty difficulty) {
+        World world = rewardWorld(player);
+        return InvertedWorlds.isInverted(world) ? invertedRewards.personal(world.getEnvironment(), difficulty)
+                : rewards.getOrDefault(difficulty, List.of());
     }
 
     public List<TaskDef> specialTasks() {
@@ -1285,7 +1323,7 @@ public final class TaskManager implements Listener {
 
     /** True when completing an objective hands everyone an item. */
     public boolean objectiveGivesItems(TaskDef def) {
-        return !specialRewards.getOrDefault(def.id, List.of()).isEmpty();
+        return invertedMatch() ? invertedRewards.objectivesEnabled() : !specialRewards.getOrDefault(def.id, List.of()).isEmpty();
     }
 
     // ------------------------------------------------------------------ progress
@@ -1456,11 +1494,9 @@ public final class TaskManager implements Listener {
             Component message = Text.prefixed("<green>Task complete: <white><task></white><fake>", "task", task.def.name,
                     "fake", pd.isImpostor() ? " (fake - no crew progress)" : "");
             // The impostor is rewarded like anyone else, so a reward never gives a player away.
-            List<Loot> table = rewards.getOrDefault(task.def.difficulty, List.of());
-            if (!table.isEmpty()) {
-                List<ItemStack> reward = Loot.pick(table).rollAll();
+            List<ItemStack> reward = personalReward(player, task.def.difficulty, 1);
+            if (!reward.isEmpty()) {
                 message = message.append(Text.mm(" <gray>Reward: ")).append(Loot.describe(reward));
-                give(player, reward);
             }
             player.sendMessage(message);
             Sfx.TASK.play(plugin, player);
@@ -1474,24 +1510,44 @@ public final class TaskManager implements Listener {
     }
 
     private static void give(Player player, List<ItemStack> items) {
-        for (ItemStack left : player.getInventory().addItem(items.toArray(new ItemStack[0])).values()) {
+        for (ItemStack left : player.getInventory().addItem(items.stream().map(ItemStack::clone).toArray(ItemStack[]::new)).values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), left);
         }
     }
 
-    /** Hands a player what a task of this difficulty pays, a number of times over, and tells them. */
-    void pay(Player player, Difficulty difficulty, int rolls, String lead) {
-        List<Loot> table = rewards.getOrDefault(difficulty, List.of());
-        if (table.isEmpty()) {
-            return;
-        }
+    /** Both personal completions and open bounties use this single item-delivery path. */
+    private List<ItemStack> personalReward(Player player, Difficulty difficulty, int rolls) {
+        List<Loot> table = rewardTable(player, difficulty);
+        if (table.isEmpty() || rolls <= 0) return List.of();
         List<ItemStack> all = new ArrayList<>();
         for (int i = 0; i < rolls; i++) {
             all.addAll(Loot.pick(table).rollAll());
         }
         give(player, all);
+        return all;
+    }
+
+    /** Hands a player what a task of this difficulty pays, a number of times over, and tells them. */
+    void pay(Player player, Difficulty difficulty, int rolls, String lead) {
+        List<ItemStack> all = personalReward(player, difficulty, rolls);
+        if (all.isEmpty()) return;
         player.sendMessage(Text.prefixed(lead + " ").append(Loot.describe(all)));
         Sfx.TASK.play(plugin, player);
+    }
+
+    /** The same roll for everyone in a realm, including the impostor. Other realms receive
+     * supplies useful there; each recipient sees exactly what was delivered. */
+    private void payInvertedCrew(Difficulty difficulty) {
+        Map<World.Environment, List<ItemStack>> byRealm = new EnumMap<>(World.Environment.class);
+        for (PlayerData living : plugin.game().living()) {
+            Player player = living.player();
+            if (player == null) continue;
+            World.Environment realm = rewardWorld(player).getEnvironment();
+            List<ItemStack> items = byRealm.computeIfAbsent(realm,
+                    where -> Loot.pick(invertedRewards.table(where, difficulty)).rollAll());
+            give(player, items);
+            player.sendMessage(Text.prefixed("<gold>Crew reward: ").append(Loot.describe(items)));
+        }
     }
 
     // ------------------------------------------------------------------ at a site
@@ -1637,7 +1693,10 @@ public final class TaskManager implements Listener {
         Component done = Text.prefixed("<gold>Crew objective complete: <white><task></white> <gray>(<name>)", "task", def.name, "name", pd.name);
         // Something small for everyone still playing, the impostor too, so it gives nobody away.
         List<Loot> rewards = specialRewards.getOrDefault(def.id, List.of());
-        if (rewards.isEmpty()) {
+        if (invertedMatch()) {
+            plugin.game().broadcast(done);
+            if (invertedRewards.objectivesEnabled()) payInvertedCrew(Difficulty.EASY);
+        } else if (rewards.isEmpty()) {
             plugin.game().broadcast(done);
         } else {
             ItemStack reward = Loot.pick(rewards).roll();
@@ -1744,7 +1803,9 @@ public final class TaskManager implements Listener {
      */
     private Location nearest(Location from, List<Structure> structures, int reach) {
         World world = from.getWorld();
-        boolean nether = world.getEnvironment() == World.Environment.NETHER;
+        boolean inverted = com.eldor.speedrunimpostor.world.InvertedWorlds.isInverted(world);
+        boolean nether = (world.getEnvironment() == World.Environment.NETHER && !inverted)
+                || (world.getEnvironment() == World.Environment.NORMAL && inverted);
         List<Location> origins = new ArrayList<>();
         if (nether) {
             for (int x = -1; x <= 1; x++) {
@@ -1762,6 +1823,12 @@ public final class TaskManager implements Listener {
             int radius = nether && attempt == 0 ? 0 : reach;
             for (Location origin : attempt == 0 ? origins : List.of(from)) {
                 for (Structure structure : structures) {
+                    NamespacedKey id = RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE).getKey(structure);
+                    if (id != null) {
+                        boolean customInverted = id.getNamespace().equals("inverted");
+                        if (customInverted && !inverted || inverted && world.getEnvironment() != World.Environment.THE_END
+                                && !customInverted && (id.getNamespace().equals("minecraft") || plugin.customGen().owns(structure))) continue;
+                    }
                     // The plugin's own structures are never searched for. The datapack offers a
                     // place for one in every 12 by 12 chunks of the world and one is built: a
                     // search would have the game ask about thousands of places that are all
@@ -1817,7 +1884,14 @@ public final class TaskManager implements Listener {
                 tellCrewNoting(clueNote, "<gold>Crew tasks reached <white><pct>%</white>! <yellow><clue>", "pct", String.valueOf(point), "clue", said);
             }
             List<Loot> items = milestoneRewards.getOrDefault(point, List.of());
-            if (!items.isEmpty()) {
+            if (invertedMatch()) {
+                Difficulty difficulty = invertedRewards.milestones().get(point);
+                if (difficulty != null) {
+                    tellCrew("<gold>Crew tasks reached <white><pct>%</white>! <gray>Realm supplies awarded.",
+                            "pct", String.valueOf(point));
+                    payInvertedCrew(difficulty);
+                }
+            } else if (!items.isEmpty()) {
                 // For everyone still playing, the impostor too, so it gives nobody away.
                 tellCrew(clue != null ? "<gold>Crew reward: <gray>everyone gets <white><items></white>."
                         : "<gold>Crew tasks reached <white><pct>%</white>! <gray>Everyone gets <white><items></white>.",

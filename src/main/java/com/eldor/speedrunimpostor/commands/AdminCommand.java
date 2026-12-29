@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /impostor - match administration. */
 public final class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "tips", "defaults", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "trades", "course", "gameroom", "stats", "sites", "parkour", "schematics", "bounty", "reload", "settings", "set", "unset");
+    private static final List<String> SUBCOMMANDS = List.of("start", "stop", "reset", "status", "tips", "defaults", "assign", "role", "roles", "picks", "reveal", "skip", "sabotage", "seed", "seedtype", "inverted", "trades", "course", "gameroom", "stats", "sites", "parkour", "schematics", "bounty", "reload", "settings", "set", "unset");
     private static final List<String> LOCATIONS = List.of("room", "button", "fallback");
 
     private final SpeedrunImpostorPlugin plugin;
@@ -109,6 +109,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(Text.prefixed("<green>Configuration reloaded."));
                 }
             }
+            case "inverted" -> inverted(sender, args, label);
             case "settings" -> plugin.settingsMenu().open(sender);
             case "defaults" -> defaults(sender, args, label);
             case "tips" -> {
@@ -121,8 +122,55 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private void inverted(CommandSender sender, String[] args, String label) {
+        if (args.length < 2 || args[1].equalsIgnoreCase("status")) {
+            if (!com.eldor.speedrunimpostor.world.InvertedWorlds.supportedVersion()) {
+                sender.sendMessage(Text.prefixed("<red>Inverted World Mode: unavailable (requires Minecraft 26.3; server is " + Bukkit.getMinecraftVersion() + ")."));
+                return;
+            }
+            sender.sendMessage(Text.prefixed("Inverted World Mode: " + (plugin.getConfig().getBoolean("world.inverted-world-mode") ? "<green>ON" : "<red>OFF") + " <gray>(next fresh match)"));
+            if (com.eldor.speedrunimpostor.world.InvertedWorlds.enabled(plugin)) {
+                if (!com.eldor.speedrunimpostor.world.InvertedWorlds.available()) {
+                    sender.sendMessage(Text.prefixed("<yellow>The inverted datapack is not loaded. Restart the server once."));
+                }
+                sender.sendMessage(Text.prefixed("<gray>Plugin-added starting structures, Nether structures and landscaping are automatically off for this inverted match. Saved normal settings are unchanged."));
+            }
+            return;
+        }
+        if (args.length != 2 || !(args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+            sender.sendMessage(Text.prefixed("<red>Usage: /" + label + " inverted <on|off|status>")); return;
+        }
+        if (plugin.game().isActive() || plugin.game().starting() || plugin.worlds().preparing()) {
+            sender.sendMessage(Text.prefixed("<red>Stop the match first to change Inverted World Mode.")); return;
+        }
+        boolean on = args[1].equalsIgnoreCase("on");
+        if (on && !plugin.settings().freshWorld) {
+            sender.sendMessage(Text.prefixed("<red>Enable fresh match worlds in World settings first.")); return;
+        }
+        if (on && !com.eldor.speedrunimpostor.world.InvertedWorlds.supportedVersion()) {
+            sender.sendMessage(Text.prefixed("<red>Inverted World Mode requires Minecraft 26.3.")); return;
+        }
+        try {
+            plugin.settingsMenu().store(com.eldor.speedrunimpostor.gui.SettingsMenu.Source.CONFIG, "world.inverted-world-mode", on);
+            plugin.reload();
+            if (on && !com.eldor.speedrunimpostor.world.InvertedWorlds.available()) {
+                sender.sendMessage(Text.prefixed("<yellow>Inverted World Mode saved. Restart the server once to load its datapack before starting a match."));
+                return;
+            }
+            sender.sendMessage(Text.prefixed("<green>Inverted World Mode " + (on ? "enabled" : "disabled") + ". Applies to the next fresh match."
+                    + (on ? " Plugin-added structures and extra lava pools are automatically off." : " Normal world-generation settings apply again.")));
+        } catch (java.io.IOException e) {
+            sender.sendMessage(Text.prefixed("<red>Could not save Inverted World Mode. See console."));
+            plugin.getLogger().warning(e.toString());
+        }
+    }
+
     /** What the next match starts next to, whatever the list in the settings says. */
     private void seedType(CommandSender sender, String[] args, String label) {
+        if (com.eldor.speedrunimpostor.world.InvertedWorlds.enabled(plugin)) {
+            sender.sendMessage(Text.prefixed("<yellow>Starting seed types are disabled during Inverted World Mode. Turn the mode off to choose a normal seed type."));
+            return;
+        }
         com.eldor.speedrunimpostor.world.CustomGen gen = plugin.customGen();
         String types = String.join(", ", com.eldor.speedrunimpostor.world.SeedType.ids());
         if (args.length < 2) {
@@ -355,6 +403,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 {"bounty", "call out an open bounty now"},
                 {"course [<name> <start|end|checkpoint|spawn|board|rename|top|reset|remove>]", "timed parkour courses in the lobby: stand on a pressure plate to make it a start or an end, on a spot to make it a checkpoint"},
                 {"gameroom [box|region <name>|pos1|pos2|button|display|seat|lectern|preset <name>|on|off|clear]", "the part of the lobby that says who plays: whoever is in it when a match starts"},
+                {"inverted <on|off|status>", "choose inverted world generation for the next match"},
                 {"settings", "change the settings in a menu (admins only)"},
                 {"reload", "reload config.yml"},
                 {"defaults <config|tasks|all> [section ...]", "put the settings back as they ship; the old file is kept in backups"},
@@ -440,6 +489,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "start" -> options.add("force");
+                case "inverted" -> options.addAll(List.of("on", "off", "status"));
                 case "defaults" -> options.addAll(List.of("config", "tasks", "all"));
                 case "set", "unset" -> options.addAll(LOCATIONS);
                 case "sabotage" -> options.addAll(SabotageType.commands());

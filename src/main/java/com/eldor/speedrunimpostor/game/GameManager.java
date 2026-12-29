@@ -446,6 +446,7 @@ public final class GameManager {
         }
         Location spawn = plugin.worlds().spawnPoint(main);
         int border = settings.freshWorld ? plugin.worlds().applyBorder() : 0;
+        plugin.worlds().startFauna();
         // Before they go: where each of them stands in the game room, a copy of them stays.
         plugin.room().matchStarting(candidates);
         for (Player player : candidates) {
@@ -933,6 +934,7 @@ public final class GameManager {
         }
         GameState previous = state;
         state = GameState.IDLE;
+        plugin.worlds().stopFauna();
         // What an admin changed in the settings menu during the match takes effect now.
         plugin.settingsMenu().matchOver();
         if (ticker != null) {
