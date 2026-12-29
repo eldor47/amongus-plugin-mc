@@ -7,10 +7,9 @@ camera, or require client mods.
 ## Implementation
 
 - All modified biome, noise-setting, dimension-type, feature and structure definitions live
-  under the bundled datapack's `inverted` namespace. The added stronghold is eligible only
-  in inverted second-realm biomes. Its own concentric-ring set is closer to the origin than
-  the vanilla set. The additive eye-of-ender structure tag lets the vanilla item locate it
-  without modifying normal-world stronghold eligibility.
+  under the bundled datapack's `inverted` namespace. The vanilla stronghold retains its
+  native placement and eye lookup, with the inverted second-realm biomes added to its
+  biome tags so normal-world eligibility is preserved.
 - `MatchWorlds` captures the mode in the fresh match's unique `sri_match_inv_...` name,
   using the suffixes according to gameplay progression: `_the_nether` for the open,
   Nether-themed first realm and `_overworld` for the cavern containing the stronghold.
@@ -44,9 +43,18 @@ camera, or require client mods.
   farms and villagers; their one-piece layouts are placed above water inside the cavern.
   The reproducible template source is `tools/generate-inverted-villages.py` (Python 3).
   Only inverted villages use these layouts; normal-generation vanilla villages are unaffected.
-- Safe-start selection searches nearby fungus-bearing land. A configured match border scales
-  to include the nearest bastion, fortress, ruined portal and stronghold, otherwise it is
-  left open. The default compass filters are based on which inverted structures exist in
+- Safe-start selection searches nearby fungus-bearing land and rejects unsuitable seeds.
+  The search retains its progress across ticks, using asynchronous full-chunk requests,
+  a 25 ms cooperative slice, 90-second overall deadline and explicit limits on terrain
+  requests, candidates and native structure starts. One native structure-start load may
+  exceed its slice. A configured match border scales to include verified structures, a
+  ruined portal and the natural stronghold. Initial border verification is bounded to
+  three seconds between native calls and 256 fortress candidates; failure rejects the
+  seed rather than starting an unverified match. If a live eye-target expansion fails,
+  the existing borders stay in place and the server logs a warning. Unsuitable seeds
+  are retried with up to two further distinct seeds. Failed inverted dimension folders
+  are registered for deletion before creation, including partial writes.
+  The default compass filters are based on which inverted structures exist in
   each realm, the blind checkpoint opens on entry into the second realm after the fortress
   and bastion, and task stage adjustments are based on matching built-in task IDs.
 - The game still uses the physical Overworld, Nether and End environments. V7 gives the
@@ -57,8 +65,14 @@ camera, or require client mods.
   wider. Portal search back into the Nether-themed realm respects Paper's usual scaled
   search radius. The End mechanics and ordinary match scales are unchanged.
   Water buckets cannot be used in the first realm, so find obsidian or a ruined portal
-  instead of expecting a normal bucket cast. The V7 datapack must be registered by
-  restarting Paper once after installation.
+  instead of expecting a normal bucket cast.
+- The embedded datapack is installed only when custom generation or supported inverted
+  mode is requested. Enabling inverted mode with an unloaded pack saves the setting and
+  installs the pack for the next startup; restart once before starting an inverted match.
+  The fortress-height registry replacement is deferred until the first inverted world
+  is prepared. Cave fauna's timer is started only for actual inverted matches and
+  stopped when the match ends. On unsupported Minecraft versions the status/menu
+  explain the 26.3 requirement; attempting an inverted match is rejected.
 
 ## Manual smoke test
 
@@ -71,7 +85,7 @@ camera, or require client mods.
    materials. Confirm that the console says custom generation was bypassed; no plugin-added
    starting structures or extra portal-side bastions/fortresses should be built. Check the
    initial spawn is safe. Locate `inverted:bastion_remnant` and `inverted:fortress` in
-   the first realm, and `inverted:stronghold` and `inverted:village_plains` in the
+   the first realm, and `minecraft:stronghold` and `inverted:village_plains` in the
    second. Test water buckets, ore progression, submerged and shoreline trees, fires,
    cave lighting and flowing springs, village access/trading, and Eyes of Ender in the
    second realm. Verify the End and lobby.
@@ -86,3 +100,10 @@ camera, or require client mods.
 
 The smoke test does not replace a full multiplayer match. The data and the per-world settings
 file format depend on the Minecraft 26.3 world-generation schema.
+
+Review regression checks: with both generation options off on a fresh server, no
+plugin datapack should be written and no fortress subclass should be defined. Turn
+inverted mode on, verify the pack is installed and the command requests a restart.
+After restart, the registry must still be untouched until the first inverted
+match. If a seed exceeds the preparation budget, the console should explain the
+failure and try at most two further seeds; players should stay in the lobby.

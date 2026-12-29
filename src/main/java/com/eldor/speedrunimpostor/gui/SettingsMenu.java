@@ -253,6 +253,11 @@ public final class SettingsMenu {
 
     private ItemStack entryIcon(Entry entry) {
         Object now = value(entry);
+        if (entry.path.equals(com.eldor.speedrunimpostor.world.InvertedWorlds.OPTION)
+                && !com.eldor.speedrunimpostor.world.InvertedWorlds.supportedVersion()) {
+            return Icons.item(Material.BARRIER, Icons.line("<red>Inverted World Mode: unavailable"),
+                    Icons.lines("<gray>Requires Minecraft 26.3.", "<gray>Server: " + Bukkit.getMinecraftVersion()));
+        }
         Object def = defaultOf(entry);
         String name = switch (entry.kind) {
             case BOOL -> (Boolean.TRUE.equals(now) ? "<green>" : "<red>") + entry.label + ": " + (Boolean.TRUE.equals(now) ? "On" : "Off");
@@ -299,6 +304,11 @@ public final class SettingsMenu {
             return;
         }
         if (!(item instanceof Entry entry)) {
+            return;
+        }
+        if (entry.path.equals(com.eldor.speedrunimpostor.world.InvertedWorlds.OPTION)
+                && !com.eldor.speedrunimpostor.world.InvertedWorlds.supportedVersion()) {
+            player.sendMessage(Text.prefixed("<red>Inverted World Mode requires Minecraft 26.3."));
             return;
         }
         Object next = next(entry, click);
@@ -794,7 +804,7 @@ public final class SettingsMenu {
                 .add(bool(C, "world.border-opens-for-stronghold", "Border opens for the stronghold", Material.END_PORTAL_FRAME))
                 .add(choice(C, "world.seed-order", "Seed order", Material.WHEAT_SEEDS, "cycle", "random"))
                 .add(bool(C, "world.inverted-world-mode", "Inverted World Mode", Material.WARPED_NYLIUM)
-                        .note("Swap Overworld and Nether contents. Plugin-added starting structures, portal-side structures and extra pools are automatically off; saved normal settings stay intact."))
+                        .note("Minecraft 26.3 only. Swap Overworld and Nether contents. Plugin-added starting structures, portal-side structures and extra pools are automatically off; saved normal settings stay intact."))
                 .add(bool(C, "world.inverted-cavern-fauna", "Inverted cavern animals", Material.WHEAT)
                         .note("Small groups of Overworld animals can appear on dark grass in inverted Nether caverns. Normal matches are unaffected."))
                 .add(bool(C, "world.surface-portals", "Nether portals on the surface", Material.OBSIDIAN))

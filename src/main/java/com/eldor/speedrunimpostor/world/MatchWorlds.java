@@ -46,6 +46,9 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -73,6 +76,10 @@ public final class MatchWorlds implements Listener {
     private List<InvertedWorlds.StructureFootprint> invertedFortresses = List.of();
     private String seedText = "";
     private boolean preparing;
+    private final InvertedFauna fauna;
+    private InvertedWorlds.StartSearch activeSearch;
+    private InvertedWorlds.FortressBorder preparedBorder;
+    private static final int INVERTED_ATTEMPTS = 3;
 
     /** Position in the seed list for the next match. */
     private int nextIndex;
@@ -86,6 +93,7 @@ public final class MatchWorlds implements Listener {
 
     public MatchWorlds(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
+        this.fauna = new InvertedFauna(plugin);
         this.blazeLightKey = new NamespacedKey(plugin, "inverted_blaze_light");
         this.stateFile = new File(plugin.getDataFolder(), "worlds.yml");
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(stateFile);
@@ -105,6 +113,12 @@ public final class MatchWorlds implements Listener {
             plugin.getLogger().warning("Could not write " + stateFile.getName() + ": " + e.getMessage());
         }
     }
+
+    public void startFauna() {
+        if (InvertedWorlds.isInverted(overworld)) fauna.start();
+    }
+
+    public void stopFauna() { fauna.stop(); }
 
     // ------------------------------------------------------------------ queries
 
@@ -279,77 +293,95 @@ public final class MatchWorlds implements Listener {
         return size;
     }
 
-    /** Inverted objectives occur in both realms. Widen a requested border to include
-     * the nearest naturally generated objectives, or leave it open if one cannot be located. */
+    /** The expensive verification is done during preparation, before players or
+     * match state are changed. The verified square is only applied at launch. */
     private int applyInvertedBorder(Location spawn, int requested) {
-        // Keep the two borders over the same geographical area. The first realm now
-        // uses Nether-style coordinates (scale 8) and the stronghold realm scale 1.
-        // Otherwise a perfectly valid blind portal can be clamped to the second border.
+        if (preparedBorder == null || preparedBorder.size() < requested) {
+            // Settings normally cannot change while generating. Retain a verified
+            // border if an administrator changes the requested size unexpectedly.
+            try {
+                preparedBorder = calculateInvertedBorder(overworld, nether, spawn, requested,
+                        invertedBastions, invertedFortresses);
+            } catch (RuntimeException e) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING,
+                        "Inverted Realms: could not recompute the initial border; retaining its verified bounds.", e);
+                if (preparedBorder == null) return 0;
+            }
+        }
         double scale = overworld.getCoordinateScale() / nether.getCoordinateScale();
-        double size = requested;
-        Location second = new Location(nether, spawn.getX() * scale, 64, spawn.getZ() * scale);
-        // Keep the entire generated fortress/bastion footprints inside the border.
-        // Preserve the existing center buffer as a lower bound, and guarantee
-        // at least 32 blocks of playable terrain outside every outermost block.
-        for (List<InvertedWorlds.StructureFootprint> footprints : List.of(invertedBastions, invertedFortresses)) {
-            for (InvertedWorlds.StructureFootprint footprint : footprints) {
-                Location at = footprint.center();
-                double centerRadius = Math.max(Math.abs(at.getX() - spawn.getX()), Math.abs(at.getZ() - spawn.getZ()));
-                double radius = Math.max(centerRadius + BORDER_ROOM, footprint.radiusFrom(spawn) + STRUCTURE_BORDER_ROOM);
-                size = Math.max(size, 2 * radius);
-            }
-        }
-        try {
-            InvertedWorlds.allowNaturalEyeTargets(nether);
-            var target = InvertedWorlds.naturalEyeTarget(second);
-            var portal = InvertedWorlds.structure("ruined_portal_nether");
-            var result = portal == null ? null : overworld.locateNearestStructure(spawn, portal, 24, false);
-            if (target == null || result == null) {
-                return leaveInvertedBorderOpen("no nearby ruined portal or natural stronghold found.");
-            }
-            var hold = InvertedWorlds.strongholdFootprint(target);
-            Location at = result.getLocation();
-            double required = 2 * (Math.max(Math.abs(at.getX() - spawn.getX()),
-                    Math.abs(at.getZ() - spawn.getZ())) + BORDER_ROOM);
-            size = Math.max(size, required);
-            size = Math.max(size, 2 * (hold.radiusFrom(second) + BORDER_ROOM) / scale);
-        } catch (RuntimeException e) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not verify the natural spawn-area stronghold.", e);
-            return leaveInvertedBorderOpen("could not verify the initial stronghold.");
-        }
-        InvertedWorlds.FortressBorder complete = null;
-        try {
-            complete = InvertedWorlds.completeFortressBorder(spawn, size);
-        } catch (RuntimeException e) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not verify the complete fortress border.", e);
-        }
-        if (complete == null) {
-            return leaveInvertedBorderOpen("a safe finite fortress border could not be verified.");
-        }
-        setInvertedBorder(complete, scale);
+        setInvertedBorder(preparedBorder, scale);
         strongholdInside = true;
         borderOn = true;
-        size = complete.size();
+        double size = preparedBorder.size();
         plugin.getLogger().info("Inverted Realms: adaptive borders " + (int) size
                 + " / " + (int) (size * scale) + " blocks across include the complete verified bastions and fortresses, nearest ruined portal and stronghold; no fortress is cut by the border.");
         return (int) Math.ceil(size);
     }
 
-    private void setInvertedBorder(InvertedWorlds.FortressBorder complete, double scale) {
-        overworld.getWorldBorder().setCenter(complete.centerX(), complete.centerZ());
-        nether.getWorldBorder().setCenter(complete.centerX() * scale, complete.centerZ() * scale);
-        // Use the exact checked square; rounding outward could cut another fortress.
-        overworld.getWorldBorder().setSize(complete.size());
-        nether.getWorldBorder().setSize(complete.size() * scale);
+    private InvertedWorlds.FortressBorder calculateInvertedBorder(World first, World secondWorld,
+            Location spawn, int requested, List<InvertedWorlds.StructureFootprint> bastions,
+            List<InvertedWorlds.StructureFootprint> fortresses) {
+        // Bound the initial scan too. Native locate calls cannot be interrupted,
+        // so check the deadline immediately after each returns.
+        long deadline = System.nanoTime() + 3_000_000_000L;
+        double scale = first.getCoordinateScale() / secondWorld.getCoordinateScale();
+        double size = requested;
+        Location second = new Location(secondWorld, spawn.getX() * scale, 64, spawn.getZ() * scale);
+        for (List<InvertedWorlds.StructureFootprint> footprints : List.of(bastions, fortresses)) {
+            for (InvertedWorlds.StructureFootprint footprint : footprints) {
+                Location at = footprint.center();
+                double centerRadius = Math.max(Math.abs(at.getX() - spawn.getX()), Math.abs(at.getZ() - spawn.getZ()));
+                size = Math.max(size, 2 * Math.max(centerRadius + BORDER_ROOM, footprint.radiusFrom(spawn) + STRUCTURE_BORDER_ROOM));
+            }
+        }
+        InvertedWorlds.allowNaturalEyeTargets(secondWorld);
+        var target = InvertedWorlds.naturalEyeTarget(second);
+        checkInitialBorderDeadline(deadline);
+        var portal = InvertedWorlds.structure("ruined_portal_nether");
+        var result = portal == null ? null : first.locateNearestStructure(spawn, portal, 24, false);
+        checkInitialBorderDeadline(deadline);
+        if (target == null || result == null) {
+            throw new InvertedWorlds.SeedRejected("No nearby ruined portal or natural stronghold found; try another seed.");
+        }
+        var hold = InvertedWorlds.strongholdFootprint(target);
+        checkInitialBorderDeadline(deadline);
+        Location at = result.getLocation();
+        size = Math.max(size, 2 * (Math.max(Math.abs(at.getX() - spawn.getX()),
+                Math.abs(at.getZ() - spawn.getZ())) + BORDER_ROOM));
+        size = Math.max(size, 2 * (hold.radiusFrom(second) + BORDER_ROOM) / scale);
+        var complete = InvertedWorlds.completeFortressBorder(spawn, size, deadline);
+        if (complete == null) throw new InvertedWorlds.SeedRejected(
+                "Initial fortress-safe border search exhausted its time or candidate limit; try another seed.");
+        return complete;
     }
 
-    private int leaveInvertedBorderOpen(String reason) {
-        plugin.getLogger().warning("Inverted Realms: " + reason + " Leaving both borders open.");
-        borderOn = false;
-        strongholdInside = false;
-        overworld.getWorldBorder().reset();
-        nether.getWorldBorder().reset();
-        return 0;
+    private static void checkInitialBorderDeadline(long deadline) {
+        if (System.nanoTime() >= deadline) throw new InvertedWorlds.SeedRejected(
+                "Initial inverted border reached its time limit; try another seed.");
+    }
+
+    private void setInvertedBorder(InvertedWorlds.FortressBorder complete, double scale) {
+        var first = overworld.getWorldBorder();
+        var second = nether.getWorldBorder();
+        Location oldFirst = first.getCenter(), oldSecond = second.getCenter();
+        double oldFirstSize = first.getSize(), oldSecondSize = second.getSize();
+        try {
+            first.setCenter(complete.centerX(), complete.centerZ());
+            second.setCenter(complete.centerX() * scale, complete.centerZ() * scale);
+            // Use the exact checked square; rounding outward could cut another fortress.
+            first.setSize(complete.size());
+            second.setSize(complete.size() * scale);
+        } catch (RuntimeException e) {
+            first.setCenter(oldFirst);
+            first.setSize(oldFirstSize);
+            second.setCenter(oldSecond);
+            second.setSize(oldSecondSize);
+            throw e;
+        }
+    }
+
+    private void keepInvertedBorder(String reason) {
+        plugin.getLogger().warning("Inverted Realms: " + reason + " Keeping both existing borders; a later eye throw can retry.");
     }
 
     /** Paper config reloads must not reintroduce border-filtered eyes. Run before
@@ -363,7 +395,7 @@ public final class MatchWorlds implements Listener {
             InvertedWorlds.allowNaturalEyeTargets(nether);
         } catch (RuntimeException e) {
             plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not restore natural eye targeting.", e);
-            if (borderOn) leaveInvertedBorderOpen("natural eye lookup could not be enabled.");
+            if (borderOn) keepInvertedBorder("natural eye lookup could not be enabled.");
         }
     }
 
@@ -381,13 +413,13 @@ public final class MatchWorlds implements Listener {
         try {
             Location target = InvertedWorlds.naturalEyeTarget(eye.getLocation());
             if (target == null) {
-                leaveInvertedBorderOpen("could not verify the eye's natural target.");
+                keepInvertedBorder("could not verify the eye's natural target.");
                 return;
             }
             expandForStronghold(InvertedWorlds.strongholdFootprint(target));
         } catch (RuntimeException e) {
             plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not expand to the natural eye target.", e);
-            leaveInvertedBorderOpen("could not verify the eye's full stronghold footprint.");
+            keepInvertedBorder("could not verify the eye's full stronghold footprint.");
         }
     }
 
@@ -418,7 +450,7 @@ public final class MatchWorlds implements Listener {
                 Math.max(right, maxX), Math.max(bottom, maxZ));
         var complete = InvertedWorlds.completeFortressBorder(center, required);
         if (complete == null) {
-            leaveInvertedBorderOpen("no finite fortress-safe border could include the eye target.");
+            keepInvertedBorder("no finite fortress-safe border could include the eye target.");
             return;
         }
         setInvertedBorder(complete, scale);
@@ -484,102 +516,170 @@ public final class MatchWorlds implements Listener {
      * then runs whenReady. The worlds of the previous match are deleted afterwards.
      */
     public void prepare(CommandSender sender, Runnable whenReady) {
-        if (preparing) {
+        if (preparing) return;
+        if (plugin.getConfig().getBoolean(InvertedWorlds.OPTION, false) && !InvertedWorlds.supportedVersion()) {
+            sender.sendMessage(Text.prefixed("<red>Inverted World Mode requires Minecraft 26.3. Turn it off to start a normal match."));
+            return;
+        }
+        boolean inverted = InvertedWorlds.enabled(plugin);
+        if (inverted && !InvertedWorlds.available()) {
+            sender.sendMessage(Text.prefixed("<red>Inverted datapack is not loaded. Restart the server once before starting."));
             return;
         }
         preparing = true;
-        List<World> old = current();
-        String seed = takeSeed();
-        long numeric = parseSeed(seed);
-        boolean inverted = InvertedWorlds.enabled(plugin);
-        String base = PREFIX + (inverted ? "inv_" : "") + Long.toString(System.currentTimeMillis(), 36);
-        plugin.game().broadcast(Text.prefixed("<yellow>Generating a new world for this match. This takes a few seconds..."));
-        // Before the worlds exist: the chunks around their spawn are generated while they are made.
-        // F3+C exposes the actual dimension key. Ninjabrain Bot classifies it by
-        // suffix, so identify the realm containing pearls/blazes as Nether and the
-        // realm containing the stronghold as Overworld, even when their Bukkit
-        // environments remain NORMAL and NETHER respectively. Paper chooses the
-        // generator from the explicit environment, not this name.
-        List<String> names = List.of(
-                base + (inverted ? "_the_nether" : "_overworld"),
-                base + (inverted ? "_overworld" : "_the_nether"),
-                base + "_the_end");
-        boolean custom = plugin.customGen().begin(names);
-        String notice = plugin.customGen().notice();
-        if (notice != null) {
-            sender.sendMessage(Text.prefixed(notice));
-        }
-        plugin.getLogger().info("Match world seed: " + seed + (seed.equals(String.valueOf(numeric)) ? "" : " (" + numeric + ")")
-                + (custom ? ", with custom generation" : ""));
+        plugin.game().broadcast(Text.prefixed("<yellow>Generating a new world for this match. This may take a moment..."));
+        prepareAttempt(sender, whenReady, current(), inverted, takeSeed(), 1, new HashSet<>());
+    }
 
+    private void prepareAttempt(CommandSender sender, Runnable whenReady, List<World> old,
+                                boolean inverted, String seed, int attempt, Set<Long> tried) {
+        long numeric = parseSeed(seed);
+        tried.add(numeric);
+        String base = PREFIX + (inverted ? "inv_" : "") + Long.toString(System.currentTimeMillis(), 36);
+        // The suffixes communicate the speedrunning role to Ninjabrain Bot.
+        List<String> names = List.of(base + (inverted ? "_the_nether" : "_overworld"),
+                base + (inverted ? "_overworld" : "_the_nether"), base + "_the_end");
         World[] made = new World[3];
         List<InvertedWorlds.StructureFootprint> bastions = new ArrayList<>();
         List<InvertedWorlds.StructureFootprint> fortresses = new ArrayList<>();
-        Runnable fail = () -> {
-            preparing = false;
-            names.forEach(plugin.customGen()::forget);
-            for (World world : made) {
-                if (world != null) {
-                    discard(List.of(world));
+        InvertedWorlds.FortressBorder[] verified = new InvertedWorlds.FortressBorder[1];
+        Consumer<RuntimeException> fail = error -> {
+            if (activeSearch != null) {
+                activeSearch.close();
+                activeSearch = null;
+            }
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not create match world for seed " + seed, error);
+            List<World> failed = new ArrayList<>();
+            for (String name : names) {
+                plugin.customGen().forget(name);
+                World loaded = Bukkit.getWorld(name);
+                if (loaded != null) failed.add(loaded);
+            }
+            // Paths were registered before prepare() could write world settings.
+            // Handle both loaded worlds and folders from a failed createWorld().
+            if (!failed.isEmpty()) discard(failed);
+            else deletePending();
+            if (inverted && error instanceof InvertedWorlds.SeedRejected && attempt < INVERTED_ATTEMPTS) {
+                String next = takeSeed();
+                long number = parseSeed(next);
+                // Cycle/random seed lists may contain just one seed. Avoid retrying it.
+                while (tried.contains(number)) {
+                    number++;
+                    next = Long.toString(number);
                 }
+                String retrySeed = next;
+                sender.sendMessage(Text.prefixed("<yellow>Inverted seed " + seed + " was unsuitable. Trying "
+                        + retrySeed + " (attempt " + (attempt + 1) + "/" + INVERTED_ATTEMPTS + ")."));
+                Bukkit.getScheduler().runTaskLater(plugin,
+                        () -> prepareAttempt(sender, whenReady, old, true, retrySeed, attempt + 1, tried), 4L);
+                return;
             }
-            sender.sendMessage(Text.prefixed("<red>The match world could not be created; see the console. "
-                    + "Set <white>world.fresh-each-match: false</white> to play in the server's own world."));
+            preparing = false;
+            sender.sendMessage(Text.prefixed(inverted
+                    ? "<red>Inverted match could not be prepared. " + (error instanceof InvertedWorlds.SeedRejected
+                        ? "Try another seed; the bounded searches were exhausted." : "See the console for the server error.")
+                    : "<red>The match world could not be created; see the console. Set <white>world.fresh-each-match: false</white> to play in the server's own world."));
         };
-        // The endings matter. F3+C copies "/execute in minecraft:<world name> run tp ...", and
-        // Ninjabrain Bot tells the dimension from how that name ends: "overworld", "the_nether"
-        // or "the_end". With any other ending it ignores the throw.
+
         step(fail, () -> {
-            made[0] = create(names.get(0), World.Environment.NORMAL, numeric);
-            if (InvertedWorlds.isInverted(made[0])) {
-                InvertedWorlds.Objectives objectives = InvertedWorlds.settleStart(made[0]);
-                bastions.addAll(objectives.bastions());
-                fortresses.addAll(objectives.fortresses());
+            // Register the exact server dimension folders early: even a partial
+            // write or a crash during preparation will be cleaned up later.
+            if (inverted) {
+                for (String name : names) {
+                    String path = InvertedWorlds.worldFolder(name).toString();
+                    if (!pendingDelete.contains(path)) pendingDelete.add(path);
+                }
+                saveState();
             }
-            step(fail, () -> {
-                // The start first: where the players come out in the Nether follows from it,
-                // and the Nether is made knowing that. It moves the spawn too.
+            boolean custom = plugin.customGen().begin(names);
+            String notice = plugin.customGen().notice();
+            if (notice != null) sender.sendMessage(Text.prefixed(notice));
+            plugin.getLogger().info("Match world seed: " + seed + (seed.equals(String.valueOf(numeric)) ? "" : " (" + numeric + ")")
+                    + (custom ? ", with custom generation" : ""));
+            made[0] = create(names.get(0), World.Environment.NORMAL, numeric);
+            Runnable remaining = () -> step(fail, () -> {
                 plugin.customGen().settle(made[0]);
                 made[1] = create(names.get(1), World.Environment.NETHER, numeric);
                 if (inverted) InvertedWorlds.allowNaturalEyeTargets(made[1]);
                 step(fail, () -> {
-                    made[2] = create(names.get(2), World.Environment.THE_END, numeric);
+                    if (inverted && plugin.settings().borderChunks > 0) {
+                        int size = Math.max(MIN_BORDER_CHUNKS, plugin.settings().borderChunks) * 16;
+                        verified[0] = calculateInvertedBorder(made[0], made[1], spawnPoint(made[0]), size, bastions, fortresses);
+                    }
                     step(fail, () -> {
-                        plugin.customGen().settleNether(made[0], made[1]);
-                        preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
-                            try {
-                                plugin.customGen().finish(made[0]);
-                            } catch (RuntimeException e) {
-                                plugin.getLogger().log(java.util.logging.Level.WARNING, "Custom world generation: the lava pool or the trees could not be made.", e);
-                            }
-                            plugin.customGen().openNether(made[1]);
-                            overworld = made[0];
-                            invertedBastions = List.copyOf(bastions);
-                            invertedFortresses = List.copyOf(fortresses);
-                            nether = made[1];
-                            end = made[2];
-                            seedText = seed;
-                            preparing = false;
-                            try {
-                                whenReady.run();
-                            } finally {
-                                discard(old);
-                            }
-                        }));
+                        made[2] = create(names.get(2), World.Environment.THE_END, numeric);
+                        step(fail, () -> {
+                            plugin.customGen().settleNether(made[0], made[1]);
+                            preload(made[0]).whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                                if (error != null) {
+                                    fail.accept(new IllegalStateException("Match chunk preload failed", error));
+                                    return;
+                                }
+                                try {
+                                    plugin.customGen().finish(made[0]);
+                                } catch (RuntimeException e) {
+                                    if (inverted) { fail.accept(e); return; }
+                                    plugin.getLogger().log(java.util.logging.Level.WARNING, "Custom world generation could not finish.", e);
+                                }
+                                try {
+                                    plugin.customGen().openNether(made[1]);
+                                } catch (RuntimeException e) {
+                                    fail.accept(e);
+                                    return;
+                                }
+                                overworld = made[0];
+                                invertedBastions = List.copyOf(bastions);
+                                invertedFortresses = List.copyOf(fortresses);
+                                preparedBorder = verified[0];
+                                nether = made[1];
+                                end = made[2];
+                                seedText = seed;
+                                preparing = false;
+                                try {
+                                    whenReady.run();
+                                } finally {
+                                    discard(old);
+                                }
+                            }));
+                        });
                     });
                 });
             });
+            if (inverted) {
+                activeSearch = new InvertedWorlds.StartSearch(plugin, made[0]);
+                pollStart(fail, objectives -> {
+                    bastions.addAll(objectives.bastions());
+                    fortresses.addAll(objectives.fortresses());
+                    remaining.run();
+                });
+            } else remaining.run();
         });
     }
 
-    /** Runs the next step a few ticks later, so keep-alives and chat get through in between. */
-    private void step(Runnable onFailure, Runnable action) {
+    private void pollStart(Consumer<RuntimeException> fail, Consumer<InvertedWorlds.Objectives> ready) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            try {
+                var result = activeSearch.poll();
+                if (result == null) {
+                    pollStart(fail, ready);
+                } else {
+                    activeSearch.close();
+                    activeSearch = null;
+                    ready.accept(result);
+                }
+            } catch (RuntimeException e) {
+                fail.accept(e);
+            }
+        }, 1L);
+    }
+
+    /** Each world creation and the initial border check get their own tick. */
+    private void step(Consumer<RuntimeException> onFailure, Runnable action) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             try {
                 action.run();
             } catch (RuntimeException e) {
-                plugin.getLogger().severe("Could not create the match world: " + e);
-                onFailure.run();
+                onFailure.accept(e);
             }
         }, 4L);
     }
@@ -628,6 +728,8 @@ public final class MatchWorlds implements Listener {
         overworld = null;
         invertedBastions = List.of();
         invertedFortresses = List.of();
+        preparedBorder = null;
+        stopFauna();
         nether = null;
         end = null;
         borderOn = false;
@@ -654,7 +756,7 @@ public final class MatchWorlds implements Listener {
                 player.setFallDistance(0f);
             }
             Path folder = world.getWorldPath().toAbsolutePath();
-            pendingDelete.add(folder.toString());
+            if (!pendingDelete.contains(folder.toString())) pendingDelete.add(folder.toString());
             if (!Bukkit.unloadWorld(world, false)) {
                 plugin.getLogger().warning("Could not unload " + world.getName() + "; its folder is removed at the next restart.");
             }
@@ -671,8 +773,14 @@ public final class MatchWorlds implements Listener {
 
     /** Called on shutdown: the worlds are still loaded, so their folders go at the next start. */
     public void markForDeletion() {
+        stopFauna();
+        if (activeSearch != null) {
+            activeSearch.close();
+            activeSearch = null;
+        }
         for (World world : current()) {
-            pendingDelete.add(world.getWorldPath().toAbsolutePath().toString());
+            String path = world.getWorldPath().toAbsolutePath().toString();
+            if (!pendingDelete.contains(path)) pendingDelete.add(path);
         }
         saveState();
     }

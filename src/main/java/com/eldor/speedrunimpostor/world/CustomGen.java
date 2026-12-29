@@ -141,6 +141,7 @@ public final class CustomGen implements Listener {
     private boolean loaded;
     /** True when the datapack on disk is newer than what the server loaded at its start. */
     private boolean restartNeeded;
+    private boolean installationChecked;
 
     public CustomGen(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
@@ -148,9 +149,11 @@ public final class CustomGen implements Listener {
 
     // ------------------------------------------------------------------ the datapack
 
-    /** Called once at startup, with the plugin's own jar: puts the datapack in place when it is missing or older. */
+    /** At startup or first activation after a settings reload; never install for an unused mode. */
     public void install(File jar) {
         loadSettings();
+        if (!plugin.settings().customGen && !InvertedWorlds.requested(plugin)) return;
+        if (installationChecked) return;
         loaded = structure(NAMESPACE, "village_plains") != null;
         try {
             Path folder = datapacks().resolve(NAMESPACE);
@@ -172,6 +175,7 @@ public final class CustomGen implements Listener {
                 Files.writeString(mark, fingerprint + "\n", StandardCharsets.UTF_8);
                 restartNeeded = true;
             }
+            installationChecked = true;
             if (restartNeeded || !loaded) {
                 plugin.getLogger().warning("Custom world generation: the datapack " + (restartNeeded ? "was put in " : "is in ") + folder
                         + (loaded ? ". The server still runs the older one: restart it once to load this one."

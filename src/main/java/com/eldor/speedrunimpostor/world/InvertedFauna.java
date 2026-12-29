@@ -31,10 +31,25 @@ public final class InvertedFauna {
     private static final int LOCAL_LIMIT = 10;
     private static final int ATTEMPTS = 32;
     private final SpeedrunImpostorPlugin plugin;
+    private org.bukkit.scheduler.BukkitTask task;
 
     public InvertedFauna(SpeedrunImpostorPlugin plugin) {
         this.plugin = plugin;
-        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 100L, 400L);
+    }
+
+    /** Only an actual inverted match needs the timer. */
+    void start() {
+        stop();
+        if (plugin.getConfig().getBoolean("world.inverted-cavern-fauna", true)) {
+            task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 100L, 400L);
+        }
+    }
+
+    public void stop() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
     }
 
     private void tick() {

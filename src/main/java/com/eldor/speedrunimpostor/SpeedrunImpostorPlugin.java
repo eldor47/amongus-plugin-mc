@@ -77,7 +77,6 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        com.eldor.speedrunimpostor.world.InvertedWorlds.installFortressHeight();
         matchKey = new NamespacedKey(this, "match");
         settings = new Settings(this);
         crashGuard = new CrashGuard(this);
@@ -100,7 +99,6 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
         tablet = new Tablet(this);
         compass = new StructureCompass(this);
         worlds = new MatchWorlds(this);
-        new com.eldor.speedrunimpostor.world.InvertedFauna(this);
         hats = new com.eldor.speedrunimpostor.gui.HatStation(this);
         lobbyRules = new com.eldor.speedrunimpostor.world.LobbyRules(this);
         courses = new com.eldor.speedrunimpostor.world.LobbyCourses(this);
@@ -370,7 +368,7 @@ public final class SpeedrunImpostorPlugin extends JavaPlugin {
 
     public void reload() {
         settings.load();
-        customGen.loadSettings();
+        customGen.install(getFile());
         faces.refreshAll();
         tasks.loadDefinitions();
         locks.load();

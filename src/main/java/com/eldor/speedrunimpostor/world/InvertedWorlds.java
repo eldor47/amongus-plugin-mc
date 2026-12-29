@@ -11,7 +11,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Biome;
 import org.bukkit.generator.structure.Structure;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
@@ -39,6 +38,9 @@ import java.util.TreeSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.Chunk;
 
 /**
  * Opt-in, per-match world generation. The datapack uses distinct biome and noise-setting keys
@@ -54,8 +56,16 @@ public final class InvertedWorlds {
     public static final String OPTION = "world.inverted-world-mode";
     private InvertedWorlds() {}
 
+    public static boolean supportedVersion() {
+        return Bukkit.getMinecraftVersion().equals("26.3");
+    }
+
+    public static boolean requested(SpeedrunImpostorPlugin plugin) {
+        return supportedVersion() && plugin.getConfig().getBoolean(OPTION, false);
+    }
+
     public static boolean enabled(SpeedrunImpostorPlugin plugin) {
-        return plugin.settings().freshWorld && plugin.getConfig().getBoolean(OPTION, false);
+        return plugin.settings().freshWorld && requested(plugin);
     }
 
     public static boolean isInvertedName(String name) {
@@ -73,7 +83,7 @@ public final class InvertedWorlds {
 
     /** Require the current swapped registries and balanced structure sets after restart. */
     public static boolean available() {
-        return Registry.BIOME.get(new NamespacedKey("inverted", "plains")) != null
+        return supportedVersion() && Registry.BIOME.get(new NamespacedKey("inverted", "plains")) != null
                 && Registry.BIOME.get(new NamespacedKey("inverted", "nether_wastes")) != null
                 && structure("village_plains") != null
                 && RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE)
@@ -202,56 +212,193 @@ public final class InvertedWorlds {
      * than locate coordinates, which may be on the other side of a long bridge.
      * Never move structures, alter the seed, or change the portal transform.
      */
-    static Objectives settleStart(World world) {
-        Location initial = world.getSpawnLocation();
+    /** A genuinely unsuitable seed or exhausted bounded search, not a server/configuration error. */
+    static final class SeedRejected extends IllegalStateException {
+        SeedRejected(String message) { super(message); }
+    }
+
+    /** Cooperative yield on the main thread; the search state is retained. */
+    private static final class SearchYield extends RuntimeException {
+        SearchYield() { super(null, null, false, false); }
+    }
+
+    private record ScanKey(int x, int z, String set, int limit) {}
+    private record StructureKey(String type, int x, int z) {}
+    private record AreaKey(int x, int z, int radius) {}
+
+    /**
+     * One search belongs to one attempt and runs on the server thread. Full
+     * terrain requests use Paper's async API; only examine loaded chunks.
+     * Structure-start status has no Bukkit async API, so check its slice
+     * before each native load. A single native call may overrun a slice.
+     */
+    static final class StartSearch implements AutoCloseable {
+        private static final long SLICE_NS = 25_000_000L;
+        private static final long TOTAL_NS = 90_000_000_000L;
+        private final SpeedrunImpostorPlugin plugin;
+        private final World world;
+        private final Location initial;
+        private final long deadline = System.nanoTime() + TOTAL_NS;
+        private long slice;
+        private int structureLoads, terrainRequests, candidates;
+        private final Map<ScanKey, List<StructureFootprint>> scans = new HashMap<>();
+        private final Map<StructureKey, Optional<StructureFootprint>> structures = new HashMap<>();
+        private final Map<AreaKey, AreaSearch> areas = new HashMap<>();
+        private final Map<Long, List<Location>> woodByChunk = new HashMap<>();
+        private final Map<Long, Boolean> oceanChunks = new HashMap<>();
+        private final Map<Long, Integer> woodAt = new HashMap<>();
+        private final Set<Long> tickets = new HashSet<>();
+        private final Set<Long> ownedTickets = new HashSet<>();
+        private CompletableFuture<Chunk> loading;
+        private long loadingKey;
+        private Location woodedClimate;
+        private boolean climateChecked;
+        private int climateRing, climateIndex;
+        private boolean closed;
+
+        StartSearch(SpeedrunImpostorPlugin plugin, World world) {
+            this.plugin = plugin;
+            this.world = world;
+            this.initial = world.getSpawnLocation();
+        }
+
+        /** null means more work remains; callers schedule another tick. */
+        Objectives poll() {
+            if (closed) throw new IllegalStateException("Inverted start search is closed");
+            slice = System.nanoTime() + SLICE_NS;
+            try {
+                return settleStart(this);
+            } catch (SearchYield e) {
+                return null;
+            }
+        }
+
+        private void check() {
+            if (System.nanoTime() >= deadline) throw exhausted("90-second search deadline");
+            if (System.nanoTime() >= slice) throw new SearchYield();
+        }
+
+        private SeedRejected exhausted(String reason) {
+            return new SeedRejected("Inverted spawn search reached its " + reason + "; try another seed.");
+        }
+
+        private void structureLoad() {
+            check();
+            if (++structureLoads > 512) throw exhausted("512 structure-start limit");
+        }
+
+        private void candidate() {
+            check();
+            if (++candidates > 3072) throw exhausted("3072 terrain-candidate limit");
+        }
+
+        /** Pin only the chunks this search uses, and release every ticket on completion/failure. */
+        private void terrain(int cx, int cz) {
+            long key = chunkKey(cx, cz);
+            if (tickets.contains(key)) return;
+            check();
+            if (loading != null) {
+                if (!loading.isDone()) throw new SearchYield();
+                Chunk chunk = loading.join();
+                loading = null;
+                if (world.isChunkLoaded(chunk.getX(), chunk.getZ())) {
+                    if (world.addPluginChunkTicket(chunk.getX(), chunk.getZ(), plugin)) ownedTickets.add(loadingKey);
+                    tickets.add(loadingKey);
+                }
+                if (tickets.contains(key)) return;
+            }
+            if (tickets.size() >= 384) throw exhausted("384 terrain-chunk limit");
+            if (world.isChunkLoaded(cx, cz)) {
+                if (world.addPluginChunkTicket(cx, cz, plugin)) ownedTickets.add(key);
+                tickets.add(key);
+                return;
+            }
+            if (++terrainRequests > 384) throw exhausted("384 terrain-chunk request limit");
+            loadingKey = key;
+            loading = world.getChunkAtAsync(cx, cz, true);
+            throw new SearchYield();
+        }
+
+        private void terrainAt(int x, int z) { terrain(x >> 4, z >> 4); }
+
+        /** Bounded, incremental climate probe. Avoid a single huge locateBiome call. */
+        private Location woodedClimate() {
+            if (climateChecked) return woodedClimate;
+            Set<String> woods = Set.of("plains", "sunflower_plains", "forest", "birch_forest",
+                    "flower_forest", "dark_forest", "taiga", "savanna", "jungle", "meadow",
+                    "pale_garden", "old_growth_pine_taiga", "old_growth_spruce_taiga", "cherry_grove");
+            for (; climateRing <= 32; climateRing++, climateIndex = 0) {
+                int r = climateRing, side = 2 * r + 1;
+                for (; climateIndex < side * side; climateIndex++) {
+                    check();
+                    int dx = climateIndex / side - r, dz = climateIndex % side - r;
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    int x = dx * 64, z = dz * 64;
+                    if (woods.contains(world.getComputedBiome(x, 64, z).getKey().getKey())) {
+                        climateChecked = true;
+                        return woodedClimate = new Location(world, x, 64, z);
+                    }
+                }
+            }
+            climateChecked = true;
+            return null;
+        }
+
+        @Override public void close() {
+            if (closed) return;
+            closed = true;
+            // Do not cancel Paper's shared chunk future; no ticket is added after close.
+            for (long key : ownedTickets) world.removePluginChunkTicket((int) (key >> 32), (int) key, plugin);
+            ownedTickets.clear();
+            tickets.clear();
+        }
+    }
+
+    private static long chunkKey(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
+
+    private static Objectives settleStart(StartSearch search) {
+        World world = search.world;
+        Location initial = search.initial;
         Location origin = new Location(world, 0.5, 64, 0.5);
         // A previously generated chunk or unexpected generator must not bypass
         // the origin guard. Check real starts, not predicted placement cells.
         Location zero = new Location(world, 0, 64, 0);
-        var originBastions = nearbyStructures(zero, "bastions", "bastion_remnant", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 512);
-        var originFortresses = nearbyStructures(zero, "nether_complexes", "fortress", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 512);
+        var originBastions = nearbyStructures(search, zero, "bastions", "bastion_remnant", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 512);
+        var originFortresses = nearbyStructures(search, zero, "nether_complexes", "fortress", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 512);
         if (Math.min(clearance(zero, originBastions), clearance(zero, originFortresses)) < ORIGIN_CLEARANCE) {
-            throw new IllegalStateException("A generated inverted structure intersects the protected origin; try another seed.");
+            throw new SeedRejected("A generated inverted structure intersects the protected origin; try another seed.");
         }
-        Map<Long, List<Location>> woodByChunk = new HashMap<>();
-        Start best = searchArea(world, origin, 6, woodByChunk);
-        if (best == null) best = searchArea(world, origin, 10, woodByChunk);
+        Start best = searchArea(search, origin, 6);
+        if (best == null) best = searchArea(search, origin, 10);
 
         // A lava ocean or barren climate can surround the origin. Try the
         // nearest fungus-bearing climate and then the generator's original spawn.
         if (best == null) {
-            List<Biome> woods = new ArrayList<>();
-            for (String name : List.of("plains", "sunflower_plains", "forest", "birch_forest",
-                    "flower_forest", "dark_forest", "taiga", "savanna", "jungle", "meadow",
-                    "pale_garden", "old_growth_pine_taiga", "old_growth_spruce_taiga", "cherry_grove")) {
-                Biome biome = Registry.BIOME.get(new NamespacedKey("inverted", name));
-                if (biome != null) woods.add(biome);
-            }
-            if (woods.isEmpty()) throw new IllegalStateException("Inverted woods are not loaded.");
-            var nearest = world.locateNearestBiome(origin, 2048, 16, 64, woods.toArray(Biome[]::new));
-            if (nearest != null) best = searchArea(world, nearest.getLocation(), 8, woodByChunk);
-            if (best == null) best = searchArea(world, initial, 8, woodByChunk);
+            Location nearest = search.woodedClimate();
+            if (nearest != null) best = searchArea(search, nearest, 8);
+            if (best == null) best = searchArea(search, initial, 8);
         }
         if (best == null) {
-            throw new IllegalStateException("No safe wooded spawn with at least 100 blocks of structure clearance found. Try a different seed.");
+            throw new SeedRejected("No safe wooded spawn with at least 100 blocks of structure clearance found. Try a different seed.");
         }
-        world.setSpawnLocation(best.at());
-        // Verify the actual saved (block-rounded) spawn and all nearby starts,
-        // not only the structures selected for the world-border guarantee.
-        Location at = world.getSpawnLocation();
-        List<StructureFootprint> bastions = nearbyStructures(at, "bastions", "bastion_remnant", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 1024);
-        List<StructureFootprint> fortresses = nearbyStructures(at, "nether_complexes", "fortress", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 1024);
+        // Verify the block-rounded spawn before publishing it. A yielded
+        // search must not mutate the world's spawn on every tick.
+        Location at = best.at().getBlock().getLocation();
+        List<StructureFootprint> bastions = nearbyStructures(search, at, "bastions", "bastion_remnant", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 1024);
+        List<StructureFootprint> fortresses = nearbyStructures(search, at, "nether_complexes", "fortress", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 1024);
         requireStructures(bastions, 2, "bastion");
         requireStructures(fortresses, 1, "fortress");
         double bastionClearance = clearance(at, bastions), fortressClearance = clearance(at, fortresses);
         if (Math.min(bastionClearance, fortressClearance) < MIN_START_CLEARANCE) {
-            throw new IllegalStateException("Inverted spawn too close to a verified structure; try another seed.");
+            throw new SeedRejected("Inverted spawn too close to a verified structure; try another seed.");
         }
         // Keep two bastions and one fortress as required objectives. Include the
         // optional third/second only if already within the preferred range.
         // The border still includes any additional fortress it intersects.
         bastions = objectives(at, bastions, 2);
         fortresses = objectives(at, fortresses, 1);
+        search.check();
+        world.setSpawnLocation(best.at());
         Bukkit.getLogger().info("[SpeedrunImpostor] Inverted start: " + at.getBlockX() + ", " + at.getBlockZ()
                 + " (" + Math.round(flat(at, origin)) + " from origin; natural wood " + Math.round(best.wood())
                 + " safe walking steps; nearest bastion edge " + Math.round(bastionClearance) + " blocks; nearest fortress edge "
@@ -277,15 +424,21 @@ public final class InvertedWorlds {
     /** All starts that could approach any candidate in the search area.
      * Radius <= 10 chunks; even at the far corner the 768-block scan covers the
      * minimum clearance plus the entire native structure reach. */
-    private static Start searchArea(World world, Location center, int radius, Map<Long, List<Location>> woodByChunk) {
-        var bastions = nearbyStructures(center, "bastions", "bastion_remnant", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 768);
-        var fortresses = nearbyStructures(center, "nether_complexes", "fortress", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 768);
-        return searchStart(world, center, radius, bastions, fortresses, woodByChunk);
+    private static Start searchArea(StartSearch search, Location center, int radius) {
+        var key = new AreaKey(center.getBlockX(), center.getBlockZ(), radius);
+        AreaSearch area = search.areas.get(key);
+        if (area == null) {
+            var bastions = nearbyStructures(search, center, "bastions", "bastion_remnant", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 768);
+            var fortresses = nearbyStructures(search, center, "nether_complexes", "fortress", Integer.MAX_VALUE, FOOTPRINT_EXTENT, 768);
+            area = new AreaSearch(center, radius, bastions, fortresses);
+            search.areas.put(key, area);
+        }
+        return area.advance(search);
     }
 
     private static void requireStructures(List<?> found, int minimum, String name) {
         if (found.size() < minimum) {
-            throw new IllegalStateException("Only " + found.size() + " natural " + name
+            throw new SeedRejected("Only " + found.size() + " natural " + name
                     + " start(s) found within 1024 blocks of the inverted spawn (need " + minimum + "); try another seed.");
         }
     }
@@ -304,8 +457,11 @@ public final class InvertedWorlds {
      * starts are genuine, seed-generated, and distinct. Return the nearest desired
      * number, or every start within the scan limit for spawn clearance checks.
      */
-    private static List<StructureFootprint> nearbyStructures(Location spawn, String setName, String structureName,
+    private static List<StructureFootprint> nearbyStructures(StartSearch search, Location spawn, String setName, String structureName,
                                                    int desired, int extent, int limit) {
+        ScanKey scanKey = new ScanKey(spawn.getBlockX(), spawn.getBlockZ(), setName, limit);
+        var cached = search.scans.get(scanKey);
+        if (cached != null) return cached;
         World world = spawn.getWorld();
         try {
             Object level = call(world, "getHandle");
@@ -339,17 +495,29 @@ public final class InvertedWorlds {
                 // be closer than the last result, allowing the structure's extent.
                 if (found.size() >= desired
                         && flat(spawn, candidate) > flat(spawn, found.get(desired - 1).center()) + extent) break;
-                Object chunk = call(chunks, "getChunk", candidate.getBlockX() >> 4, candidate.getBlockZ() >> 4, status, true);
-                Object start = call(chunk, "getStartForStructure", structure);
-                if (start == null || !(boolean) call(start, "isValid")) continue;
-                StructureFootprint footprint = footprint(world, start);
+                int x = candidate.getBlockX() >> 4, z = candidate.getBlockZ() >> 4;
+                var structureKey = new StructureKey(structureName, x, z);
+                var cachedStart = search.structures.get(structureKey);
+                if (cachedStart == null) {
+                    search.structureLoad();
+                    Object chunk = call(chunks, "getChunk", x, z, status, true);
+                    Object start = call(chunk, "getStartForStructure", structure);
+                    cachedStart = Optional.ofNullable(start != null && (boolean) call(start, "isValid") ? footprint(world, start) : null);
+                    search.structures.put(structureKey, cachedStart);
+                }
+                if (cachedStart.isEmpty()) continue;
+                StructureFootprint footprint = cachedStart.get();
                 if (flat(spawn, footprint.center()) <= limit) {
                     found.add(footprint);
                     found.sort(Comparator.comparingDouble(b -> flat(spawn, b.center())));
                     if (found.size() > desired) found.remove(desired);
                 }
             }
-            return List.copyOf(found);
+            var result = List.copyOf(found);
+            search.scans.put(scanKey, result);
+            return result;
+        } catch (SearchYield | SeedRejected e) {
+            throw e;
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new IllegalStateException("Could not verify natural inverted " + structureName + " starts", e);
         }
@@ -371,22 +539,26 @@ public final class InvertedWorlds {
      * candidate buffer exceeds the vanilla fortress piece reach.
      */
     static FortressBorder completeFortressBorder(Location spawn, double initialWidth) {
+        return completeFortressBorder(spawn, initialWidth, System.nanoTime() + 2_000_000_000L);
+    }
+
+    static FortressBorder completeFortressBorder(Location spawn, double initialWidth, long deadline) {
         double half = Math.ceil(initialWidth) / 2;
         return completeFortressBorder(spawn, new FortressBorder(spawn.getX() - half, spawn.getZ() - half,
-                spawn.getX() + half, spawn.getZ() + half), Long.MAX_VALUE);
+                spawn.getX() + half, spawn.getZ() + half), deadline, 4);
     }
 
     /** The required bounds may be a rectangle when adding a newly discovered stronghold.
      * Every previously playable block and the new objective must remain inside the result. */
     static FortressBorder completeFortressBorder(Location spawn, FortressBorder required) {
         // The live eye-throw path must not monopolize the server tick on a
-        // pathological chain of fortresses. Open both borders on exhaustion.
-        return completeFortressBorder(spawn, required, System.nanoTime() + 2_000_000_000L);
+        // pathological chain of fortresses. Retain the old borders on exhaustion.
+        return completeFortressBorder(spawn, required, System.nanoTime() + 2_000_000_000L, 1);
     }
 
-    private static FortressBorder completeFortressBorder(Location spawn, FortressBorder required, long deadline) {
+    private static FortressBorder completeFortressBorder(Location spawn, FortressBorder required, long deadline, int widthStep) {
         final int buffer = 256;
-        final int maxStarts = 2048;
+        final int maxStarts = 256;
         World world = spawn.getWorld();
         try {
             Object level = call(world, "getHandle");
@@ -403,7 +575,6 @@ public final class InvertedWorlds {
             int top = (int) Math.floor(required.minZ()), bottom = (int) Math.ceil(required.maxZ());
             int base = Math.max(right - left, bottom - top);
             int firstWidth = base;
-            int widthStep = deadline == Long.MAX_VALUE ? 4 : 1;
             for (int extension : new int[]{256, 512, 1024, 2048, 4096}) {
                 if (base + extension > 32768) return null;
                 // A rectangular requirement may need extra growth even at base width.
@@ -441,7 +612,7 @@ public final class InvertedWorlds {
                 for (int width = firstWidth; width <= base + extension; width += widthStep) {
                     if (System.nanoTime() > deadline) return null;
                     FortressBorder border = safeSquare(spawn, left, top, right, bottom, width, starts, deadline);
-                    if (border != null) {
+                    if (border != null && System.nanoTime() <= deadline) {
                         Bukkit.getLogger().info("[SpeedrunImpostor] Inverted fortress border: checked "
                                 + checked.size() + " candidate starts; widened by " + (width - base)
                                 + " blocks; no clipped fortress starts.");
@@ -579,41 +750,55 @@ public final class InvertedWorlds {
     /** Filter cheap horizontal geometry first; generate terrain in score order.
      * This avoids filling a huge square with chunks just to find a spawn that
      * is not on a structure. Cache the real nearby wood, not predicted climate. */
-    private static Start searchStart(World world, Location center, int radius,
-                                     List<StructureFootprint> bastions, List<StructureFootprint> fortresses,
-                                     Map<Long, List<Location>> woodByChunk) {
-        int cx = center.getBlockX() >> 4, cz = center.getBlockZ() >> 4;
-        List<StartCandidate> candidates = new ArrayList<>();
-        for (int x = (cx - radius) * 16; x < (cx + radius + 1) * 16; x += 4) {
-            for (int z = (cz - radius) * 16; z < (cz + radius + 1) * 16; z += 4) {
-                Location at = new Location(world, x, 64, z);
-                double b = clearance(at, bastions), f = clearance(at, fortresses);
-                if (Math.min(b, f) < MIN_START_CLEARANCE) continue;
-                double score = Math.hypot(x, z) + structurePenalty(b) + structurePenalty(f);
-                candidates.add(new StartCandidate(x, z, score));
+    private static final class AreaSearch {
+        private final List<StartCandidate> candidates = new ArrayList<>();
+        private int cursor;
+        private Start best;
+        private boolean counted;
+
+        AreaSearch(Location center, int radius, List<StructureFootprint> bastions, List<StructureFootprint> fortresses) {
+            World world = center.getWorld();
+            int cx = center.getBlockX() >> 4, cz = center.getBlockZ() >> 4;
+            for (int x = (cx - radius) * 16; x < (cx + radius + 1) * 16; x += 4) {
+                for (int z = (cz - radius) * 16; z < (cz + radius + 1) * 16; z += 4) {
+                    Location at = new Location(world, x, 64, z);
+                    double b = clearance(at, bastions), f = clearance(at, fortresses);
+                    if (Math.min(b, f) < MIN_START_CLEARANCE) continue;
+                    candidates.add(new StartCandidate(x, z, Math.hypot(x, z) + structurePenalty(b) + structurePenalty(f)));
+                }
             }
+            candidates.sort(Comparator.comparingDouble(StartCandidate::score));
         }
-        candidates.sort(Comparator.comparingDouble(StartCandidate::score));
-        Start best = null;
-        Map<Long, Boolean> oceanChunks = new HashMap<>();
-        for (StartCandidate candidate : candidates) {
-            if (best != null && candidate.score() >= best.score()) break;
-            int chunkX = candidate.x() >> 4, chunkZ = candidate.z() >> 4;
-            long key = ((long) chunkX << 32) ^ (chunkZ & 0xffffffffL);
-            // No trees are placed by ocean climates. Avoid fully generating hundreds
-            // of lava-ocean chunks just to find a shore on a sparse seed.
-            if (oceanChunks.computeIfAbsent(key, unused -> deepOcean(world, chunkX, chunkZ))) continue;
-            Location at = SafeLocations.surface(world, candidate.x(), candidate.z(), world.getMaxHeight() - 3);
-            if (at == null || !walkableStart(at)) continue;
-            // The old 48-block straight-line check could select a stem on a
-            // cliff or across lava. Only count a reachable, exposed stem now.
-            if (nearestWood(world, at, woodByChunk) > WOOD_WALK + 1) continue;
-            int wood = reachableWood(at);
-            if (wood < 0) continue;
-            double score = candidate.score() + wood * 0.65;
-            if (best == null || score < best.score()) best = new Start(at, wood, score);
+
+        Start advance(StartSearch search) {
+            World world = search.world;
+            for (; cursor < candidates.size(); cursor++, counted = false) {
+                search.check();
+                StartCandidate candidate = candidates.get(cursor);
+                if (best != null && candidate.score() >= best.score()) break;
+                int x = candidate.x(), z = candidate.z(), cx = x >> 4, cz = z >> 4;
+                if (search.oceanChunks.computeIfAbsent(chunkKey(cx, cz), unused -> deepOcean(world, cx, cz))) continue;
+                if (!counted) { search.candidate(); counted = true; }
+                search.terrain(cx, cz);
+                Location at = SafeLocations.surface(world, x, z, world.getMaxHeight() - 3);
+                if (at == null) continue;
+                // A single step may cross the edge of the candidate chunk.
+                for (BlockFace face : CARDINAL) search.terrainAt(x + face.getModX(), z + face.getModZ());
+                if (!walkableStart(at)) continue;
+                long key = chunkKey(x, z);
+                Integer wood = search.woodAt.get(key);
+                if (wood == null) {
+                    wood = nearestWood(search, at) <= WOOD_WALK + 1 ? reachableWood(search, at) : -1;
+                    search.woodAt.put(key, wood);
+                }
+                if (wood < 0) continue;
+                double score = candidate.score() + wood * 0.65;
+                if (best == null || score < best.score()) best = new Start(at, wood, score);
+            }
+            // Mark the search finished above the best-score cutoff too.
+            cursor = candidates.size();
+            return best;
         }
-        return best;
     }
 
     private static double structurePenalty(double distance) {
@@ -649,16 +834,20 @@ public final class InvertedWorlds {
     /** Bounded walk using actual solid floors and free headroom. One-block
      * stairs/jumps and drops are allowed, never bridging lava or mining blocks.
      * A path ends where a player can reach a stem from a safe standing block. */
-    private static int reachableWood(Location at) {
+    private static int reachableWood(StartSearch search, Location at) {
         var open = new ArrayDeque<WalkNode>();
         var seen = new HashSet<Block>();
         open.add(new WalkNode(at.getBlock(), 0));
         seen.add(at.getBlock());
+        int visited = 0;
         while (!open.isEmpty()) {
+            // A pathological three-dimensional maze cannot grow without bound.
+            if (++visited > 4096) return -1;
             WalkNode node = open.removeFirst();
             Block feet = node.feet();
             for (BlockFace face : CARDINAL) {
                 Block adjacent = feet.getRelative(face);
+                search.terrainAt(adjacent.getX(), adjacent.getZ());
                 if (isStem(adjacent.getType()) || isStem(adjacent.getRelative(BlockFace.UP).getType())) {
                     return node.steps();
                 }
@@ -679,7 +868,7 @@ public final class InvertedWorlds {
 
     private record WoodChunk(int x, int z, double distance) {}
 
-    private static double nearestWood(World world, Location at, Map<Long, List<Location>> woodByChunk) {
+    private static double nearestWood(StartSearch search, Location at) {
         List<WoodChunk> chunks = new ArrayList<>();
         int cx = at.getBlockX() >> 4, cz = at.getBlockZ() >> 4;
         for (int x = cx - 3; x <= cx + 3; x++) {
@@ -693,8 +882,12 @@ public final class InvertedWorlds {
         double closest = Double.POSITIVE_INFINITY;
         for (WoodChunk chunk : chunks) {
             if (chunk.distance() >= closest) break;
-            long key = ((long) chunk.x() << 32) ^ (chunk.z() & 0xffffffffL);
-            for (Location stem : woodByChunk.computeIfAbsent(key, unused -> stems(world, chunk.x(), chunk.z()))) {
+            long key = chunkKey(chunk.x(), chunk.z());
+            if (!search.woodByChunk.containsKey(key)) {
+                search.terrain(chunk.x(), chunk.z());
+                search.woodByChunk.put(key, stems(search.world, chunk.x(), chunk.z()));
+            }
+            for (Location stem : search.woodByChunk.get(key)) {
                 if (Math.abs(stem.getY() - at.getY()) <= WOOD_WALK + 1) closest = Math.min(closest, flat(at, stem));
             }
         }
@@ -750,8 +943,8 @@ public final class InvertedWorlds {
      * Replace only the inverted:fortress holder, never minecraft:fortress.
      * Resolve this 26.3 implementation at runtime to retain the API-only build.
      */
-    public static void installFortressHeight() {
-        if (!Bukkit.getMinecraftVersion().equals("26.3") || !currentRegistriesLoaded()) return;
+    private static void installFortressHeight() {
+        if (!supportedVersion() || !currentRegistriesLoaded()) return;
         try {
             Object server = staticCall("net.minecraft.server.MinecraftServer", "getServer");
             Object access = call(server, "registryAccess");
@@ -843,11 +1036,11 @@ public final class InvertedWorlds {
         if (!isInvertedName(name) || !name.matches("sri_match_inv_[a-z0-9]+_(overworld|the_nether|the_end)")) {
             throw new IllegalArgumentException("Not a new inverted match dimension: " + name);
         }
+        if (!supportedVersion()) {
+            throw new IllegalStateException("Inverted World Mode is currently supported on Minecraft 26.3 only.");
+        }
         if (!available()) {
             throw new IllegalStateException("Current Inverted World Mode datapack is not loaded. Restart the server after installing.");
-        }
-        if (!Bukkit.getMinecraftVersion().equals("26.3")) {
-            throw new IllegalStateException("Inverted World Mode is currently supported on Minecraft 26.3 only.");
         }
         if (!fortressHeightReady) installFortressHeight();
         if (!fortressHeightReady) {
@@ -884,12 +1077,23 @@ public final class InvertedWorlds {
         int dataVersion = (int) call(call(version, "dataVersion"), "version");
         call(root, "putInt", "DataVersion", dataVersion);
         call(root, "put", "data", encoded);
-        Object storage = server.getClass().getField("storageSource").get(server);
-        Path target = ((Path) call(storage, "getDimensionPath", key("DIMENSION", "minecraft", name)))
-                .resolve("data/minecraft/world_gen_settings.dat");
+        Path target = worldFolder(name).resolve("data/minecraft/world_gen_settings.dat");
         if (Files.exists(target)) throw new IOException("World settings already exist: " + target);
         Files.createDirectories(target.getParent());
         staticCall("net.minecraft.nbt.NbtIo", "writeCompressed", root, target);
+    }
+
+    static Path worldFolder(String name) {
+        if (!isInvertedName(name) || !name.matches("sri_match_inv_[a-z0-9]+_(overworld|the_nether|the_end)")) {
+            throw new IllegalArgumentException("Not an inverted match dimension: " + name);
+        }
+        try {
+            Object server = staticCall("net.minecraft.server.MinecraftServer", "getServer");
+            Object storage = server.getClass().getField("storageSource").get(server);
+            return ((Path) call(storage, "getDimensionPath", key("DIMENSION", "minecraft", name))).toAbsolutePath();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not resolve inverted world folder", e);
+        }
     }
 
     private static Object stem(Object access, String dimension, String climate, String noise)

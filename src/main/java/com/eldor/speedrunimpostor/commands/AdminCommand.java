@@ -124,8 +124,15 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
 
     private void inverted(CommandSender sender, String[] args, String label) {
         if (args.length < 2 || args[1].equalsIgnoreCase("status")) {
+            if (!com.eldor.speedrunimpostor.world.InvertedWorlds.supportedVersion()) {
+                sender.sendMessage(Text.prefixed("<red>Inverted World Mode: unavailable (requires Minecraft 26.3; server is " + Bukkit.getMinecraftVersion() + ")."));
+                return;
+            }
             sender.sendMessage(Text.prefixed("Inverted World Mode: " + (plugin.getConfig().getBoolean("world.inverted-world-mode") ? "<green>ON" : "<red>OFF") + " <gray>(next fresh match)"));
             if (com.eldor.speedrunimpostor.world.InvertedWorlds.enabled(plugin)) {
+                if (!com.eldor.speedrunimpostor.world.InvertedWorlds.available()) {
+                    sender.sendMessage(Text.prefixed("<yellow>The inverted datapack is not loaded. Restart the server once."));
+                }
                 sender.sendMessage(Text.prefixed("<gray>Plugin-added starting structures, Nether structures and landscaping are automatically off for this inverted match. Saved normal settings are unchanged."));
             }
             return;
@@ -140,12 +147,16 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         if (on && !plugin.settings().freshWorld) {
             sender.sendMessage(Text.prefixed("<red>Enable fresh match worlds in World settings first.")); return;
         }
-        if (on && !com.eldor.speedrunimpostor.world.InvertedWorlds.available()) {
-            sender.sendMessage(Text.prefixed("<red>The inverted datapack is not loaded. Restart the server once.")); return;
+        if (on && !com.eldor.speedrunimpostor.world.InvertedWorlds.supportedVersion()) {
+            sender.sendMessage(Text.prefixed("<red>Inverted World Mode requires Minecraft 26.3.")); return;
         }
         try {
             plugin.settingsMenu().store(com.eldor.speedrunimpostor.gui.SettingsMenu.Source.CONFIG, "world.inverted-world-mode", on);
             plugin.reload();
+            if (on && !com.eldor.speedrunimpostor.world.InvertedWorlds.available()) {
+                sender.sendMessage(Text.prefixed("<yellow>Inverted World Mode saved. Restart the server once to load its datapack before starting a match."));
+                return;
+            }
             sender.sendMessage(Text.prefixed("<green>Inverted World Mode " + (on ? "enabled" : "disabled") + ". Applies to the next fresh match."
                     + (on ? " Plugin-added structures and extra lava pools are automatically off." : " Normal world-generation settings apply again.")));
         } catch (java.io.IOException e) {
